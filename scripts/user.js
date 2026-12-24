@@ -1,24 +1,20 @@
 // npm run user -- set-role <tên> <user|admin>
 // npm run user -- reset-password <tên>
 import { randomBytes } from 'node:crypto';
-import { connectDb, disconnectDb } from '../src/config/db.js';
+import { closeDb, openDb } from '../src/config/db.js';
 import { loadConfig, loadDotEnv } from '../src/config/env.js';
-import { ROLES, User } from '../src/models/user.model.js';
-import { revokeAllSessions } from '../src/services/session.service.js';
-import { hashPassword } from '../src/utils/password.js';
+import * as User from '../src/models/user.model.js';
+import { setPassword } from '../src/services/auth.service.js';
 
 const COMMANDS = {
-  async 'set-role'(user, role) {
-    if (!ROLES.includes(role)) throw new Error(`Quyền phải là một trong: ${ROLES.join(', ')}`);
-    user.role = role;
-    await user.save();
+  'set-role': (user, role) => {
+    if (!User.ROLES.includes(role)) throw new Error(`Quyền phải là một trong: ${User.ROLES.join(', ')}`);
+    User.setRole(user.id, role);
     console.log(`${user.username} giờ có quyền ${role}`);
   },
-  async 'reset-password'(user) {
+  'reset-password': async (user) => {
     const password = randomBytes(12).toString('base64url');
-    user.passwordHash = await hashPassword(password);
-    await user.save();
-    await revokeAllSessions(user._id);
+    await setPassword(user.id, password);
     console.log(`Mật khẩu mới của ${user.username}: ${password}`);
   },
 };
@@ -31,13 +27,13 @@ if (!Object.hasOwn(COMMANDS, command ?? '') || !username) {
 
 try {
   loadDotEnv();
-  await connectDb(loadConfig().mongodbUri);
-  const user = await User.findOne({ username: username.toLowerCase() });
+  openDb(loadConfig().dbFile);
+  const user = User.findByUsername(username.toLowerCase());
   if (!user) throw new Error(`Không có tài khoản ${username}`);
   await COMMANDS[command](user, arg);
 } catch (err) {
   console.error(err.message);
   process.exitCode = 1;
 } finally {
-  await disconnectDb();
+  closeDb();
 }

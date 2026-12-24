@@ -36,7 +36,7 @@ export const submitForm = (name) => async (req, res) => {
     return res.status(err.status).render(view, { title, error: err.message, username });
   }
   const { sessionTtlMs, cookieSecure } = req.app.get('config');
-  const { token, expiresAt } = await sessionService.createSession(user, {
+  const { token, expiresAt } = sessionService.createSession(user, {
     ttlMs: sessionTtlMs,
     userAgent: req.get('user-agent'),
     ip: req.ip,
@@ -45,8 +45,8 @@ export const submitForm = (name) => async (req, res) => {
   res.redirect(303, '/play');
 };
 
-export async function logout(req, res) {
-  if (req.session) await sessionService.revokeSession(req.user._id, req.session._id);
+export function logout(req, res) {
+  if (req.session) sessionService.revokeSession(req.user.id, req.session.id);
   res.clearCookie(SESSION_COOKIE);
   res.redirect(303, '/launcher/login.php');
 }

@@ -28,8 +28,8 @@ export function createApp(config, game = null) {
   app.use('/_app', express.static(path.join(ROOT, 'src/public')));
   app.use(express.static(config.gameFilesDir, { index: false }));
 
-  app.get('/healthz', async (req, res) => {
-    const db = await pingDb();
+  app.get('/healthz', (req, res) => {
+    const db = pingDb();
     res.status(db ? 200 : 503).json({ ok: db });
   });
 

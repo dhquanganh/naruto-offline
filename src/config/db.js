@@ -1,26 +1,92 @@
-import mongoose from 'mongoose';
-import { Character } from '../models/character.model.js';
-import { Session } from '../models/session.model.js';
-import { User } from '../models/user.model.js';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
-// Bọc mọi toán tử $ lạ trong bộ lọc thành $eq, chặn NoSQL injection.
-// Truy vấn nào cố ý dùng toán tử phải gọi mongoose.trusted().
-mongoose.set('sanitizeFilter', true);
+/*
+ * Mỗi phần tử nâng database lên một phiên bản. Muốn đổi cấu trúc thì thêm phần tử mới ở cuối,
+ * không sửa phần tử cũ, để dữ liệu của người chơi được giữ lại khi cập nhật.
+ */
+const MIGRATIONS = [
+  `CREATE TABLE users (
+     id            TEXT PRIMARY KEY,
+     username      TEXT NOT NULL UNIQUE,
+     password_hash TEXT NOT NULL,
+     role          TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+     disabled      INTEGER NOT NULL DEFAULT 0,
+     created_at    INTEGER NOT NULL
+   ) STRICT;
 
-export async function connectDb(uri) {
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000, autoIndex: false });
-  // Chờ index xong, vì tính duy nhất của username và tên nhân vật dựa vào index.
-  // syncIndexes còn sửa index do bản cũ để lại, init() thì sẽ báo lỗi.
-  for (const model of [User, Session, Character]) await model.syncIndexes();
+   -- Chỉ lưu SHA-256 của token: lộ database cũng không dùng lại được phiên.
+   CREATE TABLE sessions (
+     id         TEXT PRIMARY KEY,
+     token_hash TEXT NOT NULL UNIQUE,
+     user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     user_agent TEXT NOT NULL,
+     ip         TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX sessions_user ON sessions (user_id);
+   CREATE INDEX sessions_expiry ON sessions (expires_at);
+
+   -- Mỗi tài khoản một nhân vật, giống client gốc.
+   CREATE TABLE characters (
+     id         TEXT PRIMARY KEY,
+     owner_id   TEXT NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
+     name       TEXT NOT NULL UNIQUE,
+     hero_id    INTEGER NOT NULL,
+     sex        INTEGER NOT NULL CHECK (sex IN (0, 1)),
+     level      INTEGER NOT NULL DEFAULT 1,
+     exp        INTEGER NOT NULL DEFAULT 0,
+     gold       INTEGER NOT NULL DEFAULT 0,
+     silver     INTEGER NOT NULL DEFAULT 0,
+     map_id     INTEGER NOT NULL DEFAULT 1,
+     x          INTEGER,
+     y          INTEGER,
+     created_at INTEGER NOT NULL
+   ) STRICT;`,
+];
+
+const UNIQUE_VIOLATION = 2067; // SQLITE_CONSTRAINT_UNIQUE
+export const isUniqueViolation = (err) => err.errcode === UNIQUE_VIOLATION;
+
+let db = null;
+
+function migrate() {
+  const { user_version: version } = db.prepare('PRAGMA user_version').get();
+  if (version > MIGRATIONS.length) throw new Error('file này do bản server mới hơn tạo ra, hãy cập nhật server');
+  for (let i = version; i < MIGRATIONS.length; i += 1) {
+    db.exec(`BEGIN; ${MIGRATIONS[i]} PRAGMA user_version = ${i + 1}; COMMIT;`);
+  }
 }
 
-export const disconnectDb = () => mongoose.disconnect();
-
-export async function pingDb() {
-  if (mongoose.connection.readyState !== 1) return false;
+export function openDb(file) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  db = new DatabaseSync(file);
   try {
-    await mongoose.connection.db.admin().command({ ping: 1 }, { timeoutMS: 2000 });
-    return true;
+    // WAL cho phép chạy "npm run user" trong lúc server đang mở.
+    db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;');
+    migrate();
+  } catch (err) {
+    closeDb();
+    throw err;
+  }
+}
+
+export function closeDb() {
+  db?.close();
+  db = null;
+}
+
+/** Chuẩn bị một câu lệnh. Giá trị luôn truyền riêng qua dấu ?, không ghép vào câu SQL. */
+export function sql(text) {
+  if (!db) throw new Error('Database chưa mở');
+  return db.prepare(text);
+}
+
+export function pingDb() {
+  try {
+    return sql('SELECT 1 AS ok').get().ok === 1;
   } catch {
     return false;
   }

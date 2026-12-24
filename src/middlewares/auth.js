@@ -4,14 +4,14 @@ import { HttpError } from '../utils/http-error.js';
 export const SESSION_COOKIE = 'sid';
 
 /** Gắn req.user và req.session nếu có token hợp lệ (header Bearer hoặc cookie). Không chặn khách. */
-export async function loadSession(req, res, next) {
+export function loadSession(req, res, next) {
   const bearer = req.get('authorization')?.match(/^Bearer ([\w-]+)$/i)?.[1];
   const token = bearer ?? req.cookies[SESSION_COOKIE];
   if (typeof token === 'string' && token) {
-    const session = await findSession(token);
-    if (session) {
-      req.session = session;
-      req.user = session.user;
+    const found = findSession(token);
+    if (found) {
+      req.session = found.session;
+      req.user = found.user;
     }
   }
   next();

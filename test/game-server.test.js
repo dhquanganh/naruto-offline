@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import net from 'node:net';
+import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import { C2S, S2C } from '../src/game/commands.js';
 import { GameServer } from '../src/game/game-server.js';
-import { Character } from '../src/models/character.model.js';
-import { User } from '../src/models/user.model.js';
+import { sql } from '../src/config/db.js';
 import { writeGameFiles } from './fixtures.js';
 import { GameClient, Reader, readBattle, readRole } from './game-client.js';
-import { PASSWORD, startTestServer } from './helpers.js';
+import { PASSWORD, clearDb, startTestServer } from './helpers.js';
 
 let env;
 let game;
@@ -23,7 +23,7 @@ before(async () => {
   await game.listen(0, '127.0.0.1');
 });
 beforeEach(async () => {
-  await Promise.all([User.deleteMany(), Character.deleteMany()]);
+  clearDb();
   app = await env.start({}, game);
 });
 afterEach(() => Promise.all(clients.splice(0).map((c) => c.close())));
@@ -71,7 +71,7 @@ async function newPlayer(username, name = username, { sex = 0, type = 0 } = {}) 
   return c;
 }
 
-const saved = (name) => Character.findOne({ name }).lean();
+const saved = (name) => sql('SELECT * FROM characters WHERE name = ?').get(name);
 const cell = (x, y) => ({ x: x * 50 + 25, y: y * 50 + 25, at: '0', pet: false });
 
 describe('vào game', () => {
@@ -135,10 +135,32 @@ describe('vào game', () => {
 
   it('đăng nhập nơi khác thì nơi cũ bị đẩy ra', async () => {
     const first = await newPlayer('naruto');
+    first.send(C2S.MOVE_END, cell(50, 20));
     const second = await signIn('naruto');
     await second.expect(S2C.LOGIN);
     await first.expect(S2C.KICK);
     await first.closed;
+    second.send(C2S.ENTER_GAME);
+    const self = await second.json(S2C.SELF_OBJECT);
+    assert.deepEqual([self.x, self.y], [2525, 1025], 'nơi mới nhận đúng vị trí vừa đứng');
+  });
+
+  it('tắt server thì vị trí người đang chơi được lưu', async () => {
+    const other = await GameServer.load({ resourceDir: path.join(env.dir, 'cdn_rus/Resource'), allowedHosts: ['localhost'] });
+    await other.listen(0, '127.0.0.1');
+    const main = game;
+    try {
+      game = other;
+      app = await env.start({}, other);
+      const c = await newPlayer('naruto');
+      c.send(C2S.MOVE_END, cell(50, 20));
+      c.send(4485);
+      await new Promise((resolve) => { other.onUnknown = resolve; });
+      await other.close();
+      assert.deepEqual([saved('naruto').x, saved('naruto').y], [2525, 1025]);
+    } finally {
+      game = main;
+    }
   });
 
   it('gói rác làm rớt kết nối đó, server vẫn chạy', async (t) => {
@@ -191,7 +213,7 @@ describe('trong game', () => {
     const [red] = start.red;
     const [blue] = start.blue;
     assert.deepEqual([red.name, blue.name, start.pve, change.red, change.blue], ['naruto', 'Quái 10', true, red.id, blue.id]);
-    assert.equal(red.guid, String((await saved('naruto'))._id));
+    assert.equal(red.guid, saved('naruto').id);
     assert.deepEqual(red.skills.map((s) => [s.id, s.index, s.qte]), [[100, 0, false], [101, 1, true]]);
 
     c.send(C2S.BATTLE_USE_SKILL, { idx: 0, powerup: false });
@@ -220,7 +242,7 @@ describe('trong game', () => {
     const part = new Reader(await c.expect(S2C.PLAYER_PART));
     assert.deepEqual([part.str(), part.str(), part.ints(4), part.str()], ['naruto', '', [0, 0, 0, 0], '160']);
     await c.expect(S2C.OBJECT_DISAPPEAR);
-    const character = await saved('naruto');
+    const character = saved('naruto');
     assert.deepEqual([character.level, String(character.exp), character.silver], [level, exp, 160]);
     c.send(C2S.BATTLE_REQUEST, { id: MONSTER });
     c.send(C2S.MOVE, cell(0, 5));
@@ -241,7 +263,7 @@ describe('trong game', () => {
     assert.deepEqual(readBattle(await c.expect(S2C.BATTLE_DATA)).result, { result: 0, url: '', type: 1 });
     c.send(C2S.MOVE, cell(0, 5));
     await c.expect(S2C.OBJECT_ADJUST);
-    assert.equal((await saved('naruto')).silver, 160);
+    assert.equal((saved('naruto')).silver, 160);
   });
 
   it('bỏ trận giữa chừng thì không có thưởng', async () => {
@@ -251,6 +273,6 @@ describe('trong game', () => {
     c.send(C2S.BATTLE_NEXT_ROUND, { cycle: 0 });
     c.send(C2S.MOVE, cell(0, 5));
     await c.expect(S2C.OBJECT_ADJUST);
-    assert.equal((await saved('naruto')).silver, 0);
+    assert.equal((saved('naruto')).silver, 0);
   });
 });

@@ -1,13 +1,13 @@
 # naruto-offline-server
 
-Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, MongoDB, kiến trúc MVC.
+Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
 **Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi lại, đánh quái bằng đòn thường, kỹ năng hoặc auto, nhận kinh nghiệm và bạc, lên cấp, thoát ra vào lại vẫn còn.
 **Chưa có:** nhiệm vụ, NPC, vật phẩm, trang bị, đồng đội, linh thú, phó bản, các bản đồ khác. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Cài đặt trên Windows
 
-1. Cài [Node.js 22 trở lên](https://nodejs.org) và [MongoDB Community Server](https://www.mongodb.com/try/download/community).
+1. Cài [Node.js](https://nodejs.org) bản 22.13 trở lên. Không cần cài database: SQLite có sẵn trong Node.
 2. Mở cửa sổ lệnh trong thư mục này:
 
    ```bash
@@ -52,11 +52,11 @@ Mật khẩu và token được ẩn, nhưng dữ liệu nhị phân và chữ t
 
 ```
 src/
-  config/       đọc .env, kết nối MongoDB
-  models/       User, Session, Character
+  config/       đọc .env, mở database và cập nhật cấu trúc bảng (db.js)
+  models/       câu lệnh SQL cho tài khoản, phiên đăng nhập, nhân vật
   views/        trang EJS: đăng nhập, đăng ký, chơi, lỗi
   controllers/  nhận yêu cầu, gọi service, trả kết quả
-  services/     nghiệp vụ và truy vấn database
+  services/     nghiệp vụ
   routes/       địa chỉ → middleware → controller
   middlewares/  auth, bảo mật, giới hạn tốc độ, ghi yêu cầu lạ, xử lý lỗi
   game/         server game qua socket TCP
@@ -86,7 +86,16 @@ Gốc là `/api/v1`. Gửi token qua header `Authorization: Bearer <token>`, ho�
 | GET | `/admin/users?page=&limit=` | admin |
 | PATCH | `/admin/users/:id` với `{"disabled": true}` | admin |
 
-`GET /healthz` cho biết server và MongoDB có sống không.
+`GET /healthz` cho biết server và database có hoạt động không.
+
+## Dữ liệu
+
+Tài khoản và nhân vật nằm trong `data/game.db`, tự tạo khi chạy lần đầu.
+
+- **Sao lưu:** tắt server rồi chép thư mục `data`.
+- **Chơi lại từ đầu:** tắt server rồi xóa thư mục `data`.
+- **Xem dữ liệu:** mở file bằng [DB Browser for SQLite](https://sqlitebrowser.org).
+- Đổi chỗ lưu bằng `DB_FILE` trong `.env`.
 
 ## Quản lý tài khoản
 
@@ -103,10 +112,11 @@ npm run user -- reset-password <tên>
 - Vị trí quái và NPC cũng không có trong client, phải tự đặt trong `data/world.js`.
 - Bảng dữ liệu (nhân vật, quái, kỹ năng, vật phẩm...) nằm trong `Resource/ui/newshare/CompressXML.swf`, thực chất là XML nén zlib.
 - Client chỉ đọc được gói tối đa 32.767 byte.
+- Muốn đổi cấu trúc bảng thì thêm một phần tử vào cuối `MIGRATIONS` trong `config/db.js`, không sửa phần tử cũ.
 
 ## Kiểm thử
 
-Cần MongoDB đang chạy. Bộ test dùng database riêng và tự xóa khi xong.
+Bộ test dùng database tạm và tự xóa khi xong, không đụng tới `data/`.
 
 ```bash
 npm test

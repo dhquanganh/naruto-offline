@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { Character } from '../src/models/character.model.js';
-import { Session } from '../src/models/session.model.js';
-import { User } from '../src/models/user.model.js';
-import { PASSWORD, startTestServer } from './helpers.js';
+import { sql } from '../src/config/db.js';
+import * as Character from '../src/models/character.model.js';
+import * as User from '../src/models/user.model.js';
+import { PASSWORD, clearDb, startTestServer } from './helpers.js';
 
 let env;
 let app;
 before(async () => { env = await startTestServer(); });
 beforeEach(async () => {
-  await Promise.all([User.deleteMany(), Session.deleteMany()]);
+  clearDb();
   app = await env.start();
 });
 after(() => env.stop());
@@ -33,8 +33,8 @@ describe('tài khoản', () => {
   it('không để lộ hash mật khẩu, không lưu token hay mật khẩu gốc', async () => {
     const { token, user } = await app.signUp('naruto');
     assert.deepEqual(Object.keys(user).sort(), ['createdAt', 'disabled', 'id', 'role', 'username']);
-    const [u, s] = await Promise.all([User.findOne().select('+passwordHash').lean(), Session.findOne().lean()]);
-    assert.match(u.passwordHash, /^scrypt\$131072\$8\$1\$/);
+    const [u, s] = [sql('SELECT * FROM users').get(), sql('SELECT * FROM sessions').get()];
+    assert.match(u.password_hash, /^scrypt\$131072\$8\$1\$/);
     assert.ok(!JSON.stringify([u, s]).includes(token) && !JSON.stringify([u, s]).includes(PASSWORD));
   });
 
@@ -64,10 +64,12 @@ describe('tài khoản', () => {
     assert.equal((await login('naruto', 'mat-khau-moi-2')).status, 200);
   });
 
-  it('phiên hết hạn không dùng được dù chưa bị MongoDB xóa', async () => {
+  it('phiên hết hạn không dùng được, và được dọn khi có người đăng nhập', async () => {
     const { token } = await app.signUp('naruto');
-    await Session.updateMany({}, { expiresAt: new Date(Date.now() - 1000) });
+    sql('UPDATE sessions SET expires_at = ?').run(Date.now() - 1000);
     assert.equal((await app.api('GET', '/auth/me', { token })).status, 401);
+    await login('naruto');
+    assert.equal(sql('SELECT count(*) AS n FROM sessions').get().n, 1);
   });
 
   it('chỉ hủy được phiên của chính mình', async () => {
@@ -91,7 +93,7 @@ describe('phân quyền', () => {
   it('nhân vật: chỉ chủ mới xem và xóa được', async () => {
     const a = await app.signUp('naruto');
     const b = await app.signUp('sasuke');
-    const { id } = await Character.create({ owner: a.user.id, name: 'Uzumaki', heroId: 1, sex: 0 });
+    const { id } = Character.create({ ownerId: a.user.id, name: 'Uzumaki', heroId: 1, sex: 0 });
     assert.equal((await app.api('GET', '/characters', { token: a.token })).body.characters[0].name, 'Uzumaki');
     assert.deepEqual((await app.api('GET', '/characters', { token: b.token })).body.characters, []);
     assert.equal((await app.api('DELETE', `/characters/${id}`, { token: b.token })).status, 404);
@@ -108,7 +110,7 @@ describe('phân quyền', () => {
 
   it('admin khóa tài khoản thì người đó bị đăng xuất và không vào lại được', async () => {
     const admin = await app.signUp('kakashi');
-    await User.updateOne({ username: 'kakashi' }, { role: 'admin' });
+    User.setRole(admin.user.id, 'admin');
     const user = await app.signUp('naruto');
     const patch = (id, body) => app.api('PATCH', `/admin/users/${id}`, { token: admin.token, body });
 
@@ -123,14 +125,17 @@ describe('phân quyền', () => {
 });
 
 describe('dữ liệu độc hại', () => {
-  it('chặn NoSQL injection', async () => {
+  it('chặn SQL injection và kiểu dữ liệu lạ', async () => {
     await app.signUp('naruto');
     for (const body of [
+      { username: "naruto' --", password: 'x' },
       { username: 'naruto', password: { $ne: null } },
-      { username: { $gt: '' }, password: PASSWORD },
+      { username: ['naruto'], password: PASSWORD },
     ]) assert.equal((await app.api('POST', '/auth/login', { body })).status, 400);
-    // Lớp bảo vệ thứ hai, ngay ở truy vấn.
-    await assert.rejects(User.findOne({ username: { $gt: '' } }), { name: 'CastError' });
+    assert.equal((await login('naruto', "' OR '1'='1")).status, 401);
+    // Lớp bảo vệ thứ hai: ngay cả khi lọt qua kiểm tra, giá trị cũng không bao giờ thành câu lệnh.
+    assert.equal(User.findByUsername("x' OR '1'='1"), undefined);
+    assert.throws(() => User.findByUsername({ a: 1 }));
   });
 
   it('JSON hỏng, quá lớn, ID sai đều trả lỗi 4xx gọn gàng', async () => {

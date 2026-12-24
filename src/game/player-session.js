@@ -1,4 +1,4 @@
-import { User } from '../models/user.model.js';
+import * as User from '../models/user.model.js';
 import * as characterService from '../services/character.service.js';
 import { HttpError } from '../utils/http-error.js';
 import { createCharacterSchema, parse } from '../utils/validators.js';
@@ -51,21 +51,26 @@ export class PlayerSession {
     this.position = null;
     this.battle = null;
     this.timers = new Set();
+    this.disposed = false;
   }
 
   /** Trả về false nếu server chưa biết xử lý mã này. */
-  async handle(cmd, data) {
+  handle(cmd, data) {
+    if (this.disposed) return true;
     if (!this.userId && cmd !== C2S.LOGIN) throw new Error('chưa đăng nhập');
     const handler = this.#handlers[cmd];
     if (!handler) return false;
-    await handler.call(this, data);
+    handler.call(this, data);
     return true;
   }
 
-  async dispose() {
+  /** Kết thúc phiên. Gọi nhiều lần cũng được. */
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
-    await this.#savePosition();
+    this.#savePosition();
   }
 
   get #hero() {
@@ -74,10 +79,10 @@ export class PlayerSession {
 
   // ---- Đăng nhập và tạo nhân vật ----
 
-  async #login({ token }) {
+  #login({ token }) {
     if (this.userId) return;
     const userId = typeof token === 'string' ? this.game.tickets.redeem(token) : null;
-    const user = userId && (await User.findById(userId));
+    const user = userId && User.findById(userId);
     if (!user || user.disabled) {
       this.send([S2C.LOGIN, { success: false, errorCode: 1, first: false }]);
       this.close();
@@ -85,7 +90,7 @@ export class PlayerSession {
     }
     this.userId = user.id;
     this.game.replaceSession(this);
-    this.character = await characterService.findByOwner(user._id);
+    this.character = characterService.findByOwner(user.id);
     if (this.character) this.#loggedIn(false);
     else this.send([S2C.SELECT_SEX, {}]);
   }
@@ -118,11 +123,11 @@ export class PlayerSession {
     }
   }
 
-  async #createRole({ playername, type }) {
+  #createRole({ playername, type }) {
     if (this.character || this.pendingSex === null) return;
     try {
       const { name, school } = parse(createCharacterSchema, { name: playername, school: type });
-      this.character = await characterService.createCharacter(this.userId, { name, school, sex: this.pendingSex });
+      this.character = characterService.createCharacter(this.userId, { name, school, sex: this.pendingSex });
     } catch (err) {
       if (!(err instanceof HttpError)) throw err;
       this.send([S2C.CREATE_ROLE_ERROR, { why: 1 }]);
@@ -170,9 +175,9 @@ export class PlayerSession {
     else this.send(msg.adjustSelf(PLAYER_UID, this.position));
   }
 
-  async #savePosition() {
+  #savePosition() {
     if (!this.character || !this.position) return;
-    await characterService.savePosition(this.character, this.position);
+    characterService.savePosition(this.character, this.position);
   }
 
   // ---- Trận đấu ----
@@ -190,7 +195,7 @@ export class PlayerSession {
     this.send([S2C.BATTLE_DATA, encodeStart(this.battle, { guid: this.character.id, playerName: name, background: 1 })]);
   }
 
-  async #nextTurn() {
+  #nextTurn() {
     const { battle } = this;
     if (!battle || battle.result !== null) return;
     const turn = battle.nextTurn();
@@ -198,7 +203,7 @@ export class PlayerSession {
     // Kỹ năng do người chơi bấm đã báo lúc bấm, chỉ báo thêm kỹ năng do máy chọn.
     const announce = !turn.isRed || battle.auto;
     const packet = encodeTurn(battle, turn, announce);
-    if (battle.result !== null) await this.#reward();
+    if (battle.result !== null) this.#reward();
     this.send([S2C.BATTLE_DATA, packet]);
     if (battle.result !== null) this.#endBattle();
   }
@@ -211,10 +216,10 @@ export class PlayerSession {
     if (this.battle) this.battle.auto = Boolean(enable);
   }
 
-  async #skipBattle() {
+  #skipBattle() {
     if (!this.battle || this.battle.result !== null) return;
     this.battle.finish();
-    await this.#reward();
+    this.#reward();
     this.send([S2C.BATTLE_DATA, encodeResult(this.battle.result)]);
     this.#endBattle();
   }
@@ -223,12 +228,12 @@ export class PlayerSession {
     this.battle = null;
   }
 
-  async #reward() {
+  #reward() {
     const { result, monster } = this.battle;
     if (result !== RED_WIN) return;
     monster.alive = false;
     const reward = monsterReward(monster.data);
-    await characterService.addReward(this.character, reward);
+    characterService.addReward(this.character, reward);
     this.send(msg.award(reward));
   }
 

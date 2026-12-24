@@ -1,5 +1,5 @@
 import { createApp } from './app.js';
-import { connectDb, disconnectDb } from './config/db.js';
+import { closeDb, openDb } from './config/db.js';
 import { loadConfig, loadDotEnv } from './config/env.js';
 import { GameServer, resourceDirOf } from './game/game-server.js';
 import { redact, saveCapture } from './middlewares/capture-unknown.js';
@@ -22,7 +22,11 @@ try {
   fail(err.message);
 }
 
-await connectDb(config.mongodbUri).catch((err) => fail(`Không kết nối được MongoDB: ${err.message}`));
+try {
+  openDb(config.dbFile);
+} catch (err) {
+  fail(`Không mở được database ${config.dbFile}: ${err.message}`);
+}
 
 if (!['127.0.0.1', 'localhost', '::1'].includes(config.host) && !config.cookieSecure) {
   console.warn('CẢNH BÁO: server mở ra ngoài máy này qua HTTP, mật khẩu có thể bị nghe lén trên mạng.');
@@ -61,7 +65,7 @@ function stop() {
   stopping = true;
   server.close(async () => {
     await game?.close();
-    await disconnectDb();
+    closeDb();
     process.exit(0);
   });
   server.closeIdleConnections();

@@ -1,28 +1,34 @@
-import mongoose from 'mongoose';
+import { randomUUID } from 'node:crypto';
+import { sql } from '../config/db.js';
 
-const characterSchema = new mongoose.Schema(
-  {
-    // Mỗi tài khoản một nhân vật, giống client gốc.
-    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
-    name: { type: String, required: true, unique: true },
-    heroId: { type: Number, required: true },
-    sex: { type: Number, enum: [0, 1], required: true },
-    level: { type: Number, default: 1, min: 1 },
-    exp: { type: Number, default: 0, min: 0 },
-    gold: { type: Number, default: 0, min: 0 },
-    silver: { type: Number, default: 0, min: 0 },
-    mapId: { type: Number, default: 1 },
-    position: {
-      type: new mongoose.Schema({ x: Number, y: Number }, { _id: false }),
-      default: undefined,
-    },
-  },
-  { timestamps: true },
-);
+const toCharacter = (row) =>
+  row && {
+    id: row.id,
+    name: row.name,
+    heroId: row.hero_id,
+    sex: row.sex,
+    level: row.level,
+    exp: row.exp,
+    gold: row.gold,
+    silver: row.silver,
+    mapId: row.map_id,
+    position: row.x === null ? null : { x: row.x, y: row.y },
+    createdAt: new Date(row.created_at),
+  };
 
-characterSchema.methods.toPublic = function toPublic() {
-  const { id, name, heroId, sex, level, exp, gold, silver, createdAt } = this;
-  return { id, name, heroId, sex, level, exp, gold, silver, createdAt };
-};
+export function create({ ownerId, name, heroId, sex }) {
+  return toCharacter(
+    sql('INSERT INTO characters (id, owner_id, name, hero_id, sex, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
+      .get(randomUUID(), ownerId, name, heroId, sex, Date.now()),
+  );
+}
 
-export const Character = mongoose.model('Character', characterSchema);
+export const findByOwner = (ownerId) => toCharacter(sql('SELECT * FROM characters WHERE owner_id = ?').get(ownerId));
+
+// Luôn kèm owner_id, để người này không xóa được nhân vật của người khác.
+export const remove = (ownerId, id) =>
+  sql('DELETE FROM characters WHERE id = ? AND owner_id = ?').run(id, ownerId).changes === 1;
+
+export const savePosition = (id, { x, y }) => sql('UPDATE characters SET x = ?, y = ? WHERE id = ?').run(x, y, id);
+export const saveProgress = ({ id, level, exp, gold, silver }) =>
+  sql('UPDATE characters SET level = ?, exp = ?, gold = ?, silver = ? WHERE id = ?').run(level, exp, gold, silver, id);

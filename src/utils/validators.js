@@ -10,12 +10,12 @@ const newPassword = z
   .string()
   .min(8, 'Mật khẩu cần ít nhất 8 ký tự')
   .max(128, 'Mật khẩu tối đa 128 ký tự');
-const objectId = z.string().regex(/^[0-9a-f]{24}$/i, 'ID không hợp lệ');
+const id = z.string().toLowerCase().regex(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, 'ID không hợp lệ');
 
 export const registerSchema = z.object({ username, password: newPassword });
 export const loginSchema = z.object({ username, password: z.string().min(1, 'Chưa nhập mật khẩu').max(128) });
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword });
-export const idParamSchema = z.object({ id: objectId });
+export const idParamSchema = z.object({ id });
 export const createCharacterSchema = z.object({
   name: z.string().trim().normalize('NFC').regex(/^[\p{L}\p{N}_ -]{2,16}$/u, 'Tên nhân vật gồm 2-16 chữ cái, số, dấu cách, _ hoặc -'),
   school: z.number().int().min(0).max(2),

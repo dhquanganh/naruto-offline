@@ -20,7 +20,7 @@ const policyFile = (hosts, port) =>
 
 export class GameServer {
   #sessions = new Map();
-  #sockets = new Set();
+  #connections = new Map();
 
   constructor({ data, maps, allowedHosts, onUnknown = () => {} }) {
     this.data = data;
@@ -51,28 +51,28 @@ export class GameServer {
     });
   }
 
+  /** Dừng server. Vị trí của người đang chơi được lưu ngay, trước khi database đóng. */
   async close() {
     const closed = new Promise((resolve) => this.server.close(resolve));
-    for (const s of this.#sockets) s.destroy();
+    for (const [socket, session] of this.#connections) {
+      session.dispose();
+      socket.destroy();
+    }
     await closed;
-    // Chờ các phiên lưu xong vị trí nhân vật.
-    await Promise.all([...this.#closing]);
   }
-
-  #closing = new Set();
 
   /** Một tài khoản chỉ chơi ở một nơi: nơi mới đẩy nơi cũ ra. */
   replaceSession(session) {
     const old = this.#sessions.get(session.userId);
     this.#sessions.set(session.userId, session);
     if (old) {
+      old.dispose();
       old.send([S2C.KICK, { why: KICK_OTHER_LOGIN }]);
       old.close();
     }
   }
 
   #accept(socket) {
-    this.#sockets.add(socket);
     socket.setNoDelay(true);
     const reader = new FrameReader();
     const session = new PlayerSession({
@@ -80,8 +80,8 @@ export class GameServer {
       send: (cmd, payload) => socket.writable && socket.write(encodeFrame(cmd, payload)),
       close: () => socket.end(),
     });
+    this.#connections.set(socket, session);
     const loginTimer = setTimeout(() => session.userId || socket.destroy(), LOGIN_TIMEOUT_MS);
-    let queue = Promise.resolve();
     let first = true;
 
     socket.on('data', (chunk) => {
@@ -90,34 +90,25 @@ export class GameServer {
         return;
       }
       first = false;
-      // Xử lý lần lượt: gói sau chờ gói trước ghi database xong.
       try {
-        for (const frame of reader.push(chunk)) queue = queue.then(() => this.#dispatch(session, frame, socket));
+        for (const frame of reader.push(chunk)) this.#dispatch(session, frame);
       } catch (err) {
-        console.warn(`Ngắt kết nối game: ${err.message}`);
+        console.error('Ngắt kết nối game:', err);
         socket.destroy();
       }
     });
     socket.on('error', () => {}); // 'close' luôn theo sau
     socket.on('close', () => {
       clearTimeout(loginTimer);
-      this.#sockets.delete(socket);
+      this.#connections.delete(socket);
       if (this.#sessions.get(session.userId) === session) this.#sessions.delete(session.userId);
-      const done = queue.then(() => session.dispose()).catch((err) => console.error('Lỗi khi lưu nhân vật', err));
-      this.#closing.add(done);
-      done.finally(() => this.#closing.delete(done));
+      session.dispose();
     });
   }
 
-  async #dispatch(session, { cmd, body }, socket) {
-    if (socket.destroyed) return;
-    try {
-      const data = body.length ? JSON.parse(body.toString('utf8')) : {};
-      if (!(await session.handle(cmd, data ?? {}))) this.onUnknown({ cmd, data });
-    } catch (err) {
-      console.error(`Lỗi khi xử lý gói ${cmd}:`, err);
-      socket.destroy();
-    }
+  #dispatch(session, { cmd, body }) {
+    const data = body.length ? JSON.parse(body.toString('utf8')) : {};
+    if (!session.handle(cmd, data ?? {})) this.onUnknown({ cmd, data });
   }
 }
 

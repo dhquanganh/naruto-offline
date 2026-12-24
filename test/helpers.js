@@ -1,19 +1,20 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
-import { connectDb, disconnectDb } from '../src/config/db.js';
+import { closeDb, openDb, sql } from '../src/config/db.js';
 import { loadConfig } from '../src/config/env.js';
 
 process.env.NODE_ENV = 'test';
 export const PASSWORD = 'mat-khau-dai-1';
 
+/** Xóa mọi tài khoản. Phiên và nhân vật bị xóa theo. */
+export const clearDb = () => sql('DELETE FROM users').run();
+
 /** Chạy app thật trên cổng ngẫu nhiên, với database riêng bị xóa khi xong. */
 export async function startTestServer() {
-  const base = process.env.TEST_MONGODB_SERVER ?? 'mongodb://127.0.0.1:27017';
-  await connectDb(`${base}/naruto_offline_test_${process.pid}`);
   const dir = await mkdtemp(path.join(os.tmpdir(), 'naruto-test-'));
+  openDb(path.join(dir, 'data/test.db'));
   const servers = [];
 
   // Mỗi lần gọi tạo một app mới, tức là bộ đếm giới hạn tốc độ cũng mới.
@@ -50,10 +51,9 @@ export async function startTestServer() {
       s.closeAllConnections();
       await new Promise((resolve) => s.close(resolve));
     }
-    await mongoose.connection.dropDatabase();
-    await disconnectDb();
+    closeDb();
     await rm(dir, { recursive: true, force: true });
   }
 
-  return { start, stop };
+  return { dir, start, stop };
 }

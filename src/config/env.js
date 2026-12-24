@@ -9,7 +9,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const schema = z.object({
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().min(0).max(65535).default(80),
-  MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\//).default('mongodb://127.0.0.1:27017/naruto_offline'),
+  DB_FILE: z.string().min(1).default('data/game.db'),
   ALLOWED_HOSTS: z
     .string()
     .default('www.narutoinfinity.online,narutoinfinity.online,localhost,127.0.0.1')
@@ -31,7 +31,7 @@ export function loadConfig(env = process.env) {
   return {
     host: e.HOST,
     port: e.PORT,
-    mongodbUri: e.MONGODB_URI,
+    dbFile: path.resolve(ROOT, e.DB_FILE),
     allowedHosts: e.ALLOWED_HOSTS,
     sessionTtlMs: e.SESSION_TTL_HOURS * 3600 * 1000,
     cookieSecure: e.COOKIE_SECURE,

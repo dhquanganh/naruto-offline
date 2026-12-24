@@ -6,14 +6,13 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import { loadConfig } from '../src/config/env.js';
 import { TicketStore } from '../src/game/tickets.js';
 import { describeBody } from '../src/middlewares/capture-unknown.js';
-import { User } from '../src/models/user.model.js';
-import { PASSWORD, startTestServer } from './helpers.js';
+import { PASSWORD, clearDb, startTestServer } from './helpers.js';
 
 let env;
 let app;
 before(async () => { env = await startTestServer(); });
 beforeEach(async () => {
-  await User.deleteMany();
+  clearDb();
   app = await env.start();
 });
 after(() => env.stop());
