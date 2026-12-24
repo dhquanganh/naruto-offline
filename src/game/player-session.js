@@ -14,7 +14,7 @@ import { EliteTrials } from './elite.js';
 import { monsterReward, sparringStats, stageStats } from './formulas.js';
 import { loadoutOf } from './loadout.js';
 import * as msg from './messages.js';
-import { openItem, sparringLoot } from './loot.js';
+import { INSTANT_CARD, openItem, sparringLoot } from './loot.js';
 import { Shop } from './shop.js';
 import { Story } from './story.js';
 import { Team } from './team.js';
@@ -31,7 +31,6 @@ const PLAYER_UID = 1;
 const FIRST_MONSTER_UID = 1000;
 const FIRST_NPC_UID = 500;
 const ENEMY_BATTLE_ID = 1_000_000; // để không trùng mã nhẫn giả của người chơi
-const INSTANT_CARD = 290_000; // thẻ chiêu mộ tức thời có mã 290000 + mã nhẫn giả
 const FIGHT_RANGE = 250; // px; client tự gửi yêu cầu đánh khi đứng sát quái
 
 /** Một người chơi đang kết nối. Mỗi người có bản đồ và quái riêng, vì đây là bản chơi một mình. */

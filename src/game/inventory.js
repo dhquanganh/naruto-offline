@@ -36,6 +36,7 @@ export class Inventory {
 
   // ---- Tra cứu ----
 
+  byId = (id) => this.#entries.get(id) ?? null;
   in = (place) => [...this.#entries.values()].filter((e) => e.place === place);
   wornBy = (ninjaId) => this.in('worn').filter((e) => e.wearer === ninjaId);
   /** Món theo mã client gửi lên, chỉ tính những nơi cho phép. */
@@ -200,10 +201,16 @@ export class Inventory {
       this.session.send(this.msg.unequipFailed());
       return 0;
     }
+    const { wearer } = entry;
+    this.takeOff(entry);
+    return wearer;
+  }
+
+  /** Tháo một món đang mặc vào túi. Người gọi phải chắc là túi còn chỗ. */
+  takeOff(entry) {
     const { wearer, pos } = entry;
     this.session.send(this.msg.moved(entry, { place: 'worn', wearer, pos }, { place: 'bag' }));
     this.#place(entry, 'bag');
-    return wearer;
   }
 
   /** Nhẫn giả thăng cấp thì đổi mã, đồ đang mặc phải theo sang. */

@@ -5,6 +5,7 @@ import { sql } from '../config/db.js';
 export const listNinjas = (characterId) =>
   sql('SELECT ninja_id FROM character_ninjas WHERE character_id = ?').all(characterId).map((r) => r.ninja_id);
 export const addNinja = (characterId, ninjaId) => sql('INSERT INTO character_ninjas VALUES (?, ?)').run(characterId, ninjaId);
+export const removeNinja = (characterId, ninjaId) => sql('DELETE FROM character_ninjas WHERE character_id = ? AND ninja_id = ?').run(characterId, ninjaId);
 export const replaceNinja = (characterId, from, to) =>
   sql('UPDATE character_ninjas SET ninja_id = ? WHERE character_id = ? AND ninja_id = ?').run(to, characterId, from);
 

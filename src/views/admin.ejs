@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title %></title>
+<link rel="icon" href="/_app/admin/glyphs/scroll.svg">
+<link rel="stylesheet" href="/_app/admin/admin.css">
+<script type="module" src="/_app/admin/app.js"></script>
+</head>
+<body data-user-id="<%= userId %>">
+<aside class="side">
+  <header class="side-head">
+    <h1>Quản lý Naruto Offline</h1>
+    <button type="button" id="new-user" class="primary">Tạo tài khoản</button>
+    <input id="search-users" type="search" placeholder="Tìm tài khoản, nhân vật" aria-label="Tìm tài khoản hoặc nhân vật" maxlength="32" autocomplete="off">
+  </header>
+  <nav id="users" aria-label="Danh sách tài khoản"></nav>
+  <form class="side-foot" method="post" action="/logout">
+    <span>Đang dùng: <b><%= username %></b></span>
+    <button type="submit" class="quiet">Đăng xuất</button>
+  </form>
+</aside>
+<main id="main" tabindex="-1"><p class="blank">Đang tải…</p></main>
+<div id="toasts" role="status" aria-live="polite"></div>
+<noscript><p class="blank">Trang này cần bật JavaScript.</p></noscript>
+</body>
+</html>

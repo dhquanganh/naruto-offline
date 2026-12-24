@@ -34,6 +34,20 @@ npm start
 
 Trước đó, chép thư mục `cdn_rus` (bên trong có `Game`, `Resource`, `version`) vào `game-files/`. Khi đủ file, cửa sổ lệnh hiện `Game chạy ở cổng 9010`.
 
+## Trang quản lý
+
+Bấm đúp **`admin.bat`**: trình duyệt mở trang quản lý, đã đăng nhập sẵn bằng tài khoản `admin`. Server chưa chạy thì file này mở luôn; đang chơi thì cứ để nguyên. Lần đầu, nó cấp quyền quản lý cho tài khoản `admin`, hoặc tạo tài khoản đó rồi hiện mật khẩu nếu chưa có. Cách khác: mở `http://localhost/admin` rồi đăng nhập.
+
+- **Nhân vật:** sửa cấp, bạc, vàng, bí kỹ, uy danh, số thẻ, tên, giới tính và hệ phái. Tài khoản chưa có nhân vật thì tạo luôn ở đây.
+- **Vật phẩm:** tìm theo tên hoặc mã, không cần gõ dấu; lọc theo loại, vị trí, màu. Bấm vào món để chọn số lượng, cường hóa và phẩm chất rồi thêm vào túi. Bấm món đang có để sửa hoặc xóa.
+- **Nhẫn giả:** bấm vào chân dung để thêm, không cần thẻ hay cấp; chọn bậc từ thấp nhất tới cao nhất; xếp đội hình.
+- **Kỹ năng, Cốt truyện:** đặt cấp kỹ năng và cấm thuật, chuyển tới một nhiệm vụ bất kỳ, đánh dấu phó bản tinh anh đã qua.
+- **Tài khoản:** tạo, khóa, đổi mật khẩu, đổi quyền, cho thoát game, xóa.
+
+Người đang chơi thấy thay đổi ngay trong game. Riêng tên, hình dạng, cốt truyện và phó bản thì game báo ngắt kết nối, bấm nút trong thông báo để vào lại.
+
+Danh mục mặc định chỉ hiện những món có tác dụng trong bản offline. Món thuộc phần chưa làm (linh thú, sự kiện...) vẫn thêm được nếu đánh dấu *Hiện cả món chưa có tác dụng*. Món nào launcher chưa từng tải hình thì trang này hiện hình của món cùng họ, hoặc chân dung người ghi trên thẻ.
+
 ## Cốt truyện và các chương
 
 - **Nhiệm vụ:** NPC có mũi tên xanh trên đầu là đang có nhiệm vụ cho bạn. Bấm dòng chữ vàng trong bảng *Mission trace* để tự đi tới nơi.
@@ -97,7 +111,8 @@ Mật khẩu và token được ẩn, nhưng dữ liệu nhị phân và chữ t
 src/
   config/       đọc .env, mở database và cập nhật cấu trúc bảng (db.js)
   models/       câu lệnh SQL cho tài khoản, phiên đăng nhập, nhân vật, đội, nhiệm vụ
-  views/        trang EJS: đăng nhập, đăng ký, chơi, lỗi
+  views/        trang EJS: đăng nhập, đăng ký, chơi, quản lý, lỗi
+  public/       CSS và JavaScript phía trình duyệt; admin/ là trang quản lý, mỗi mục một file trong admin/tabs
   controllers/  nhận yêu cầu, gọi service, trả kết quả
   services/     nghiệp vụ
   routes/       địa chỉ → middleware → controller
@@ -118,10 +133,12 @@ src/
     workshop.js         cường hóa, tẩy luyện, ngọc, rèn
     shop.js             các trang hàng và giá
     skill-book.js       cấp kỹ năng, cấm thuật và chỉ số cộng thêm
+    game-master.js      sửa dữ liệu nhân vật từ trang quản lý, đang chơi hay không đều được
+    catalog.js          danh mục cho trang quản lý: hình, nhóm, món nào có tác dụng
     recruitable.js      ai chiêu mộ được, ai làm đối thủ luyện tập
     boosts.js           bùa tăng sức có thời hạn
     gift-text.js        đọc nội dung hộp quà từ câu mô tả
-    art/                dựng lại hình chiến đấu còn thiếu từ hình trên bản đồ
+    art/                dựng lại hình chiến đấu còn thiếu, tách chân dung từ SWF, chọn hình thay thế
     loadout.js, loot.js thanh kỹ năng trong trận; đồ rơi và hộp quà
     formulas.js         chỉ số, sát thương, kinh nghiệm (ước lượng, sửa ở đây)
     battle/             luật trận đấu: battle.js, combatant.js (một người), buffs.js, traits.js (thiên phú), encode.js
@@ -142,8 +159,13 @@ Gốc là `/api/v1`. Gửi token qua header `Authorization: Bearer <token>`, ho�
 | DELETE | `/auth/sessions/:id` | đăng nhập, phiên của mình |
 | GET | `/characters` | đăng nhập |
 | DELETE | `/characters/:id` | đăng nhập, nhân vật của mình (xóa để tạo lại) |
-| GET | `/admin/users?page=&limit=` | admin |
-| PATCH | `/admin/users/:id` với `{"disabled": true}` | admin |
+| GET | `/admin/catalog` | admin, mọi vật phẩm và nhẫn giả |
+| GET, POST | `/admin/users?search=&page=&limit=` | admin |
+| GET, PATCH, DELETE | `/admin/users/:id` với `{"disabled": true}` hoặc `{"role": "admin"}` | admin |
+| PUT, POST | `/admin/users/:id/password`, `/kick` | admin |
+| POST, PATCH, DELETE | `/admin/users/:id/character` | admin |
+| PUT | `/admin/users/:id/identity`, `/skills`, `/formation`, `/quest`, `/elites` | admin |
+| POST, PATCH, DELETE | `/admin/users/:id/items/:entry`, `/admin/users/:id/ninjas/:entry` | admin |
 
 `GET /healthz` cho biết server và database có hoạt động không.
 

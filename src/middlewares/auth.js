@@ -27,6 +27,11 @@ export const requireRole = (role) => (req, res, next) => {
   next();
 };
 
+export function requireAdminPage(req, res, next) {
+  if (req.user?.role !== 'admin') return res.redirect('/admin/login');
+  next();
+}
+
 /** Dùng cho trang web: khách bị chuyển về trang đăng nhập thay vì nhận lỗi. */
 export function requireAuthPage(req, res, next) {
   if (!req.user) return res.redirect('/launcher/login.php');

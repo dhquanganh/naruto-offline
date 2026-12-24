@@ -1,14 +1,15 @@
 // Chạy bằng play.bat: chuẩn bị mọi thứ, mở server, mở launcher, và tắt server khi đóng launcher.
 import { spawn, spawnSync } from 'node:child_process';
 import { lookup } from 'node:dns/promises';
-import { copyFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ROOT, loadConfig, loadDotEnv } from '../src/config/env.js';
+import { ROOT } from '../src/config/env.js';
 import { StartError, startServer, stopOnExit } from '../src/start-server.js';
 import { copyGameFolder, findGameFolder, missingFiles } from './game-files.js';
 import { importCache } from './import-cache.js';
+import { alreadyRunning, prepareConfig } from './running.js';
 
 const LAUNCHER_EXE = 'NarutoInfinityClient.exe';
 const LAUNCHER_FILE = path.join(ROOT, 'launcher-path.txt');
@@ -128,15 +129,6 @@ async function prepareHosts() {
 
 // ---- Chạy ----
 
-const alreadyRunning = async (config) => {
-  try {
-    const res = await fetch(`http://127.0.0.1:${config.port}/healthz`, { signal: AbortSignal.timeout(1500) });
-    return (await res.json()).ok === true;
-  } catch {
-    return false;
-  }
-};
-
 const isRunning = (exe) =>
   WINDOWS && spawnSync('tasklist', ['/FI', `IMAGENAME eq ${path.basename(exe)}`, '/NH'], { encoding: 'utf8' }).stdout?.toLowerCase().includes(path.basename(exe).toLowerCase());
 
@@ -152,10 +144,7 @@ async function runLauncher(exe) {
 }
 
 async function main() {
-  const envFile = path.join(ROOT, '.env');
-  if (!existsSync(envFile)) copyFileSync(path.join(ROOT, '.env.example'), envFile);
-  loadDotEnv();
-  const config = loadConfig();
+  const config = prepareConfig();
   const launcher = await getLauncher();
   await prepareGameFiles(config, launcher);
   await prepareHosts();

@@ -26,8 +26,24 @@ export function apiRoutes(limiters) {
   router.delete('/characters/:id', character.remove);
 
   router.use('/admin', requireRole('admin'));
-  router.get('/admin/users', admin.listUsers);
-  router.patch('/admin/users/:id', admin.setDisabled);
+  router.get('/admin/catalog', admin.catalog);
+  router.route('/admin/users').get(admin.listUsers).post(admin.createUser);
+  router.route('/admin/users/:id').get(admin.showUser).patch(admin.updateUser).delete(admin.deleteUser);
+  router.put('/admin/users/:id/password', admin.resetPassword);
+  router.post('/admin/users/:id/kick', admin.kick);
+
+  router.route('/admin/users/:id/character').post(admin.createCharacter).patch(admin.updateCharacter).delete(admin.deleteCharacter);
+  router.put('/admin/users/:id/identity', admin.updateIdentity);
+  router.put('/admin/users/:id/skills', admin.updateSkills);
+  router.put('/admin/users/:id/quest', admin.updateQuest);
+  router.put('/admin/users/:id/elites', admin.updateElites);
+
+  router.post('/admin/users/:id/items', admin.addItem);
+  router.route('/admin/users/:id/items/:entry').patch(admin.updateItem).delete(admin.removeItem);
+
+  router.post('/admin/users/:id/ninjas', admin.addNinjas);
+  router.route('/admin/users/:id/ninjas/:entry').patch(admin.changeNinja).delete(admin.removeNinja);
+  router.put('/admin/users/:id/formation', admin.updateFormation);
 
   router.use(notFound);
   return router;

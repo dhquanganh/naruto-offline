@@ -14,6 +14,13 @@ export function handshake(req, res) {
   res.type('text').send('OK200');
 }
 
+/** Tạo phiên đăng nhập mới và gắn cookie cho trình duyệt. */
+export function startSession(req, res, user) {
+  const { sessionTtlMs, cookieSecure } = req.app.get('config');
+  const { token, expiresAt } = sessionService.createSession(user, { ttlMs: sessionTtlMs, userAgent: req.get('user-agent'), ip: req.ip });
+  res.cookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: cookieSecure, expires: expiresAt });
+}
+
 const FORMS = {
   login: { view: 'login', title: 'Đăng nhập', schema: loginSchema, submit: authService.login },
   register: { view: 'register', title: 'Đăng ký', schema: registerSchema, submit: authService.register },
@@ -35,13 +42,7 @@ export const submitForm = (name) => async (req, res) => {
     const username = String(req.body?.username ?? '').toLowerCase().slice(0, 20);
     return res.status(err.status).render(view, { title, error: err.message, username });
   }
-  const { sessionTtlMs, cookieSecure } = req.app.get('config');
-  const { token, expiresAt } = sessionService.createSession(user, {
-    ttlMs: sessionTtlMs,
-    userAgent: req.get('user-agent'),
-    ip: req.ip,
-  });
-  res.cookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: cookieSecure, expires: expiresAt });
+  startSession(req, res, user);
   res.redirect(303, '/play');
 };
 

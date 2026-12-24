@@ -9,6 +9,8 @@ export const saveStars = (characterId, stageId, stars) =>
        ON CONFLICT (character_id, stage_id) DO UPDATE SET stars = excluded.stars`)
     .run(characterId, stageId, stars);
 
+export const removeStars = (characterId, stageId) => sql('DELETE FROM character_stages WHERE character_id = ? AND stage_id = ?').run(characterId, stageId);
+
 /** Trả về Map: số chương -> { claimed, finishedAt, ranked }. */
 export const listChapters = (characterId) =>
   new Map(

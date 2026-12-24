@@ -1,0 +1,39 @@
+/*
+ * Người chơi chỉ có những hình mà launcher từng tải về. Các hàm ở đây trả về tên những hình dùng thay được, gần giống nhất đứng trước.
+ */
+const digits = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const nearest = (ids, id) => ids.sort((a, b) => Math.abs(a - id) - Math.abs(b - id));
+/** Đồ cũ đánh số theo 10 bậc, bộ mới có 8 bậc. */
+const NEW_TIER = [1, 2, 4, 4, 5, 6, 6, 7, 7, 8];
+
+/** Các cấp của một kỹ năng có mã liền nhau theo nhóm 10. */
+export function skillIcons(id) {
+  const first = id - ((id - 1) % 10);
+  return nearest(digits(first, first + 9), id);
+}
+
+/**
+ * Icon trang bị có ba kiểu đánh số:
+ *   100TSC  bậc T, ô S, màu C       -> cùng món nhưng màu khác
+ *   10SNN   đồ cũ, ô S, bậc NN      -> món cùng ô, bậc gần nhất
+ *   30SNN   mảnh trang bị           -> mảnh cùng ô
+ * Ngọc 16LLCC: cùng loại, cấp gần nhất.
+ */
+export function itemIcons(id) {
+  const name = String(id);
+  const [, tier, slot] = /^100([1-8])([0-5])[1-5]$/.exec(name) ?? [];
+  const old = /^10([0-5])(\d\d)$/.exec(name);
+  if (tier) return nearest(digits(1, 5).map((color) => Number(`100${tier}${slot}${color}`)), id);
+  if (old) {
+    const near = NEW_TIER[Math.min(Number(old[2]), NEW_TIER.length) - 1] ?? 1;
+    return nearest(digits(1, 8), near).flatMap((t) => [3, 4, 5, 1].map((color) => Number(`100${t}${old[1]}${color}`)));
+  }
+  if (/^30[0-5]\d\d$/.test(name) || /^16\d{4}$/.test(name)) {
+    const first = Math.floor(id / 100) * 100;
+    return nearest(digits(first, first + 11), id);
+  }
+  return [];
+}
+
+/** Ba hình nhân vật chính cùng giới tính (1-3-5 nam, 2-4-6 nữ) là một người. */
+export const sameHero = (hero) => (hero >= 1 && hero <= 6 ? [2, 4].map((step) => ((hero - 1 + step) % 6) + 1) : []);

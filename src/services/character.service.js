@@ -14,16 +14,23 @@ export const { findByOwner } = Character;
 /** Nhân vật tạm, không lưu, dùng khi người chơi chưa đặt tên. */
 export const draft = (heroId, sex) => ({ id: '', name: '', heroId, sex, level: 1, exp: 0, gold: 0, silver: 0, arcana: 0, fame: 0, cards: 0 });
 
-export function createCharacter(ownerId, { name, school, sex }) {
+function withUniqueName(write) {
   try {
-    const character = Character.create({ ownerId, name, sex, heroId: heroIdFor(school, sex) });
-    Item.insert(character.id, { itemId: STARTER_PACK });
-    return character;
+    return write();
   } catch (err) {
     if (isUniqueViolation(err)) throw new HttpError(409, 'NAME_TAKEN', 'Tên nhân vật đã có người dùng');
     throw err;
   }
 }
+
+export function createCharacter(ownerId, { name, school, sex }) {
+  const character = withUniqueName(() => Character.create({ ownerId, name, sex, heroId: heroIdFor(school, sex) }));
+  Item.insert(character.id, { itemId: STARTER_PACK });
+  return character;
+}
+
+export const changeIdentity = ({ id }, { name, school, sex }) =>
+  withUniqueName(() => Character.saveIdentity({ id, name, sex, heroId: heroIdFor(school, sex) }));
 
 export function deleteCharacter(ownerId, id) {
   if (!Character.remove(ownerId, id)) throw new HttpError(404, 'CHARACTER_NOT_FOUND', 'Không tìm thấy nhân vật');

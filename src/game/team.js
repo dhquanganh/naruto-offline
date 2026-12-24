@@ -227,13 +227,72 @@ export class Team {
   upgrade({ fightid }) {
     const next = this.owned.has(fightid) ? this.#nextOf(fightid) : 0;
     if (!next || !this.#payFor(next)) return;
-    this.owned = new Set([...this.owned].map((id) => (id === fightid ? next : id)));
-    this.store.replaceNinja(this.character.id, fightid, next);
-    this.inventory.changeWearer(fightid, next);
-    const pos = this.formation.indexOf(fightid);
-    if (pos >= 0) this.formation[pos] = next;
+    const pos = this.#replace(fightid, next);
     this.#joined(next);
     if (pos >= 0) this.#saveFormation();
+  }
+
+  /** Đổi một người sang bậc khác của chính người đó, giữ đồ đang mặc và chỗ trong đội hình. Trả về vị trí trong đội hình. */
+  #replace(from, to) {
+    this.owned = new Set([...this.owned].map((id) => (id === from ? to : id)));
+    this.store.replaceNinja(this.character.id, from, to);
+    this.inventory.changeWearer(from, to);
+    const pos = this.formation.indexOf(from);
+    if (pos >= 0) this.formation[pos] = to;
+    return pos;
+  }
+
+  // ---- Dùng cho trang quản lý: không đòi điều kiện, không hiện thông báo chiêu mộ ----
+
+  /** Thêm nhiều người một lúc, bỏ qua người đã có hoặc không đủ hình. Trả về mã những người vừa thêm. */
+  grant(ids) {
+    const { canUse, familyOf } = this.game.recruitable;
+    const families = new Set([...this.owned].map(familyOf));
+    const added = [];
+    for (const id of ids) {
+      if (!canUse(id) || families.has(familyOf(id))) continue;
+      families.add(familyOf(id));
+      this.owned.add(id);
+      this.store.addNinja(this.character.id, id);
+      added.push(id);
+    }
+    if (added.length) this.#rosterChanged();
+    return added;
+  }
+
+  /** Trả về false nếu hai mã không phải cùng một người. */
+  changeRank(from, to) {
+    const { canUse, familyOf } = this.game.recruitable;
+    if (!this.owned.has(from) || !canUse(to) || familyOf(from) !== familyOf(to)) return false;
+    if (from !== to && this.#replace(from, to) >= 0) this.#saveFormation();
+    this.#rosterChanged();
+    return true;
+  }
+
+  /** Cho một người rời đội, đồ đang mặc trả về túi. Trả về false nếu túi không đủ chỗ. */
+  dismiss(id) {
+    const worn = this.inventory.wornBy(id);
+    if (worn.length > this.inventory.freeSlots) return false;
+    for (const entry of worn) this.inventory.takeOff(entry);
+    this.unsetFormation({ fightid: id });
+    this.owned.delete(id);
+    this.store.removeNinja(this.character.id, id);
+    this.#rosterChanged();
+    return true;
+  }
+
+  /** Xếp lại cả đội hình. ids: ba mã theo vị trí, 0 là trống. Trả về false nếu không hợp lệ. */
+  arrange(ids) {
+    const present = ids.filter(Boolean);
+    if (!present.includes(MAIN) || new Set(present).size !== present.length || !present.every(this.has)) return false;
+    this.formation = [...ids];
+    this.#saveFormation();
+    return true;
+  }
+
+  #rosterChanged() {
+    this.refresh();
+    this.sendRecruits();
   }
 
   #joined(id) {

@@ -25,9 +25,13 @@ export const findById = (id) => toUser(sql('SELECT * FROM users WHERE id = ?').g
 export const findByUsername = (username) => toUser(sql('SELECT * FROM users WHERE username = ?').get(username));
 export const getPasswordHash = (id) => sql('SELECT password_hash FROM users WHERE id = ?').get(id)?.password_hash;
 
-export const list = ({ limit, offset }) =>
-  sql('SELECT * FROM users ORDER BY rowid LIMIT ? OFFSET ?').all(limit, offset).map(toUser);
-export const count = () => sql('SELECT count(*) AS total FROM users').get().total;
+/** Mọi tài khoản, kèm vài thông tin của nhân vật; character là null nếu chưa tạo. */
+export const listWithCharacters = () =>
+  sql('SELECT u.*, c.name AS hero_name, c.level AS hero_level, c.hero_id FROM users u LEFT JOIN characters c ON c.owner_id = u.id ORDER BY u.rowid')
+    .all()
+    .map((row) => ({ ...toUser(row), character: row.hero_id === null ? null : { name: row.hero_name, level: row.hero_level, heroId: row.hero_id } }));
+export const findAdmin = () => toUser(sql("SELECT * FROM users WHERE role = 'admin' AND disabled = 0 ORDER BY rowid").get());
+export const remove = (id) => sql('DELETE FROM users WHERE id = ?').run(id).changes === 1;
 
 export const setPasswordHash = (id, hash) => sql('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, id);
 export const setRole = (id, role) => sql('UPDATE users SET role = ? WHERE id = ?').run(role, id);

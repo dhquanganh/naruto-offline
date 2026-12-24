@@ -1,0 +1,193 @@
+import { api } from './api.js';
+import { dialogButtons, field, h, openDialog, toast } from './dom.js';
+import { accountTab } from './tabs/account.js';
+import { createHero, heroTab } from './tabs/hero.js';
+import { itemsTab } from './tabs/items.js';
+import { ninjasTab } from './tabs/ninjas.js';
+import { skillsTab } from './tabs/skills.js';
+import { storyTab } from './tabs/story.js';
+
+const PAGE = 50;
+const REFRESH_MS = 15_000;
+const TABS = [
+  { key: 'hero', name: 'Nhân vật', build: heroTab },
+  { key: 'items', name: 'Vật phẩm', build: itemsTab },
+  { key: 'ninjas', name: 'Nhẫn giả', build: ninjasTab },
+  { key: 'skills', name: 'Kỹ năng', build: skillsTab },
+  { key: 'story', name: 'Cốt truyện', build: storyTab },
+  { key: 'account', name: 'Tài khoản', build: accountTab },
+];
+const STATUS = { playing: 'Đang chơi', entering: 'Đang vào game' };
+
+const main = document.querySelector('#main');
+const list = document.querySelector('#users');
+const search = document.querySelector('#search-users');
+
+const state = { users: [], total: 0, detail: null, tab: 'hero', view: null };
+export const selfId = document.body.dataset.userId;
+
+const catalog = api('GET', '/catalog').catch((err) => ({ error: err.message }));
+
+// ---- Danh sách tài khoản ----
+
+const statusTag = (user) => {
+  if (user.disabled) return h('span', { className: 'tag locked' }, 'Bị khóa');
+  return STATUS[user.status] ? h('span', { className: `tag ${user.status}` }, STATUS[user.status]) : null;
+};
+
+function drawUsers() {
+  const rows = state.users.map((user) => {
+    const { character } = user;
+    const face = character
+      ? h('img', { className: 'face', src: `/admin/portraits/head/${character.appr}.svg`, alt: '' })
+      : h('span', { className: 'face none' }, '?');
+    return h('button', { type: 'button', className: 'user', 'aria-current': user.id === state.detail?.user.id ? 'true' : null, onclick: () => go(user.id, state.tab) },
+      face,
+      h('span', { className: 'user-text' }, h('b', {}, user.username), h('small', {}, character ? `${character.name}, cấp ${character.level}` : 'Chưa có nhân vật')),
+      statusTag(user));
+  });
+  const more = state.users.length < state.total && h('button', { type: 'button', className: 'more', onclick: () => loadUsers(state.users.length + PAGE) }, 'Xem thêm');
+  list.replaceChildren(...rows, ...(more ? [more] : []));
+  if (!rows.length) list.replaceChildren(h('p', { className: 'blank' }, 'Không có tài khoản nào khớp.'));
+}
+
+/** count: số tài khoản cần hiện, mỗi trang của server có tối đa 50. */
+async function loadUsers(count = Math.max(PAGE, state.users.length)) {
+  const text = search.value.trim();
+  const pages = Array.from({ length: Math.ceil(count / PAGE) }, (_, i) => api('GET', `/users?limit=${PAGE}&page=${i + 1}&search=${encodeURIComponent(text)}`));
+  const results = await Promise.all(pages);
+  if (text !== search.value.trim()) return; // người dùng đã gõ tiếp
+  state.users = results.flatMap((r) => r.users);
+  state.total = results[0].total;
+  drawUsers();
+}
+
+let searching = 0;
+search.addEventListener('input', () => {
+  clearTimeout(searching);
+  searching = setTimeout(() => loadUsers(PAGE).catch(fail), 200);
+});
+
+document.querySelector('#new-user').addEventListener('click', () => {
+  const username = h('input', { required: true, minLength: 3, maxLength: 20, autocomplete: 'off', autofocus: true });
+  const password = h('input', { required: true, minLength: 8, maxLength: 128, autocomplete: 'off' });
+  openDialog((close) => [
+    h('h2', {}, 'Tạo tài khoản'),
+    field('Tên đăng nhập (chữ không dấu, số hoặc _)', username),
+    field('Mật khẩu (ít nhất 8 ký tự)', password),
+    dialogButtons(close, 'Tạo tài khoản'),
+  ], async () => {
+    const { user } = await api('POST', '/users', { username: username.value, password: password.value });
+    toast(`Đã tạo tài khoản ${user.username}`);
+    search.value = '';
+    await loadUsers();
+    go(user.id, 'hero');
+  });
+});
+
+// ---- Tài khoản đang xem ----
+
+const fail = (err) => toast(err.message, true);
+
+/** Gửi một thay đổi cho tài khoản đang xem rồi vẽ lại. Trả về dữ liệu mới. */
+async function change(method, path, body, message) {
+  const { id } = state.detail.user;
+  const detail = await api(method, `/users/${id}${path}`, body);
+  if (state.detail?.user.id !== id) return detail; // đã chuyển sang người khác trong lúc chờ
+  show(detail);
+  if (message) toast(typeof message === 'function' ? message(detail) : message);
+  loadUsers().catch(fail);
+  return detail;
+}
+
+/** Dữ liệu mới của tài khoản đang xem. Vẫn cùng một nhân vật thì chỉ cập nhật, để không mất ô đang gõ và chỗ đang cuộn. */
+function show(detail) {
+  const sameHero = Boolean(state.detail?.character) === Boolean(detail.character) && state.detail?.user.id === detail.user.id;
+  state.detail = detail;
+  if (sameHero && state.view) {
+    drawBanner();
+    state.view.update?.(detail);
+  } else draw();
+}
+
+const banner = h('header', { className: 'banner' });
+function drawBanner() {
+  const { user, character, status } = state.detail;
+  const facts = character ? [`Cấp ${character.level}`, `${character.ninjas.length} nhẫn giả`, `${character.items.length} ô vật phẩm`] : [];
+  banner.replaceChildren(...[
+    character && h('img', { src: `/admin/portraits/bust/${character.appr}.svg`, alt: '' }),
+    h('div', { className: 'banner-text' },
+      h('h2', {}, character?.name ?? user.username),
+      h('p', {}, h('span', {}, 'Tài khoản ', h('b', {}, user.username)), facts.map((f) => h('span', {}, f)), statusTag({ ...user, status }))),
+    h('button', { type: 'button', onclick: () => open(user.id).then(() => toast('Đã tải lại dữ liệu mới nhất'), fail) }, 'Tải lại'),
+  ].filter(Boolean));
+}
+
+async function draw() {
+  const { detail } = state;
+  const data = await catalog;
+  if (detail !== state.detail) return;
+  const { character, status } = detail;
+  const needsHero = state.tab !== 'account';
+  drawBanner();
+  const tabs = h('div', { className: 'tabs', role: 'tablist' }, TABS.map((t) =>
+    h('button', { type: 'button', role: 'tab', 'aria-selected': String(t.key === state.tab), onclick: () => go(detail.user.id, t.key) }, t.name)));
+
+  const ctx = { detail, catalog: data, change, fail, go };
+  if (!needsHero) state.view = accountTab(ctx);
+  else if (data.error) state.view = { el: h('p', { className: 'blank' }, data.error) };
+  else if (!character && status === 'entering') state.view = { el: h('p', { className: 'blank' }, 'Tài khoản đang ở màn hình vào game. Đợi vào game xong rồi bấm Tải lại, hoặc cho thoát game ở mục Tài khoản.') };
+  else if (!character) state.view = createHero(ctx);
+  else state.view = TABS.find((t) => t.key === state.tab).build(ctx);
+  main.replaceChildren(banner, tabs, state.view.el);
+}
+
+async function open(id) {
+  const detail = await api('GET', `/users/${id}`);
+  if (route().id === id) show(detail);
+}
+
+// ---- Địa chỉ trang: #/<mã tài khoản>/<mục> ----
+
+const route = () => {
+  const [, id = '', tab = 'hero'] = location.hash.split('/');
+  return { id, tab: TABS.some((t) => t.key === tab) ? tab : 'hero' };
+};
+export const go = (id, tab) => { location.hash = `#/${id}/${tab}`; };
+
+async function follow() {
+  const { id, tab } = route();
+  const moved = tab !== state.tab;
+  state.tab = tab;
+  if (!id) {
+    state.detail = null;
+    state.view = null;
+    main.replaceChildren(h('p', { className: 'blank' }, 'Chọn một tài khoản ở bên trái để xem và sửa.'));
+  } else if (id === state.detail?.user.id) {
+    if (moved) await draw();
+  } else {
+    state.view = null;
+    main.scrollTop = 0;
+    try {
+      await open(id);
+    } catch (err) {
+      state.detail = null;
+      main.replaceChildren(h('p', { className: 'blank' }, err.message));
+    }
+  }
+  drawUsers();
+}
+window.addEventListener('hashchange', () => follow().catch(fail));
+
+// Ai vào hay thoát game thì danh sách tự đổi theo.
+setInterval(() => { if (!document.hidden) loadUsers().catch(() => {}); }, REFRESH_MS);
+
+/** Dùng sau khi xóa tài khoản. */
+export async function closeUser() {
+  location.hash = '';
+  await loadUsers();
+}
+
+await loadUsers().catch(fail);
+if (!route().id && state.users.length) go(state.users.find((u) => u.id === selfId)?.id ?? state.users[0].id, 'hero');
+else await follow();

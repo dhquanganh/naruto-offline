@@ -1,12 +1,15 @@
 import net from 'node:net';
 import path from 'node:path';
 import { FrameReader, encodeFrame } from './codec.js';
+import { Portraits } from './art/portraits.js';
+import { Icons, buildCatalog } from './catalog.js';
 import { S2C } from './commands.js';
 import { loadMap } from './data/maps.js';
 import { ArtLibrary } from './data/art.js';
 import { loadGameData } from './data/tables.js';
 import { MAP_UI, PLACES } from './data/world.js';
 import { CHAPTERS, stageKey } from './data/chapters.js';
+import { GameMaster } from './game-master.js';
 import { createItemWriter } from './item-messages.js';
 import { rankItems, starItems } from './loot.js';
 import { planPace } from './pace.js';
@@ -45,11 +48,16 @@ function createFoes({ monsters }, recruitable) {
 export class GameServer {
   #sessions = new Map();
   #connections = new Map();
+  #catalog = null;
 
-  constructor({ data, art, places, allowedHosts, onUnknown = () => {} }) {
+  constructor({ data, resourceDir, places, allowedHosts, onUnknown = () => {} }) {
     this.data = data;
-    this.art = art;
-    this.recruitable = new Recruitable(data, art);
+    this.art = new ArtLibrary(resourceDir);
+    this.portraits = new Portraits(resourceDir);
+    this.recruitable = new Recruitable(data, this.art);
+    // Thư mục game nằm trong thư mục web, nên tên của nó cũng là địa chỉ, ví dụ /cdn_rus.
+    this.icons = new Icons({ resourceDir, root: `/${path.basename(path.dirname(resourceDir))}`, data, recruitable: this.recruitable });
+    this.master = new GameMaster(this);
     this.itemMsg = createItemWriter(data);
     this.foeOf = createFoes(data, this.recruitable);
     this.places = this.#withStages(places);
@@ -81,7 +89,7 @@ export class GameServer {
       loadGameData(resourceDir),
       ...[...Object.entries(PLACES), ...stages].map(async ([key, place]) => [key, { ...place, key, map: await mapOf(place.res) }]),
     ]);
-    return new GameServer({ data, art: new ArtLibrary(resourceDir), places: new Map(places), ...options });
+    return new GameServer({ data, resourceDir, places: new Map(places), ...options });
   }
 
   /** Gắn quái, chỗ đứng và vật phẩm rơi cho từng ải. */
@@ -134,11 +142,31 @@ export class GameServer {
   replaceSession(session) {
     const old = this.#sessions.get(session.userId);
     this.#sessions.set(session.userId, session);
-    if (old) {
-      old.dispose();
-      old.send([S2C.KICK, { why: KICK_OTHER_LOGIN }]);
-      old.close();
-    }
+    if (old) this.#drop(old);
+  }
+
+  /** Danh mục vật phẩm và nhẫn giả cho trang quản lý. */
+  get catalog() {
+    this.#catalog ??= buildCatalog(this);
+    return this.#catalog;
+  }
+
+  /** Phiên chơi đang mở của một tài khoản, null nếu không chơi. */
+  sessionOf = (userId) => this.#sessions.get(userId) ?? null;
+
+  /** Cho một tài khoản thoát game. Client báo một câu rồi tự tải lại trang để vào lại. */
+  kick(userId) {
+    const session = this.sessionOf(userId);
+    if (!session) return false;
+    this.#sessions.delete(userId);
+    this.#drop(session);
+    return true;
+  }
+
+  #drop(session) {
+    session.dispose();
+    session.send([S2C.KICK, { why: KICK_OTHER_LOGIN }]);
+    session.close();
   }
 
   #accept(socket) {

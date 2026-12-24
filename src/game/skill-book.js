@@ -32,6 +32,8 @@ const KINDS = {
     pictures: [7, 8, 9, 7, 8, 9],
   },
 };
+/** Cấp thấp nhất và cao nhất của từng kỹ năng và cấm thuật. */
+export const SKILL_LIMITS = Object.fromEntries(Object.entries(KINDS).map(([kind, k]) => [kind, k.startLevels.map((min) => ({ min, max: k.maxLevel }))]));
 const ART_FAMILIES = [200_001, 200_101, 200_201, 200_301, 200_401, 200_501];
 const ART_SLOT_LEVELS = [15, 25, 40]; // cấp nhân vật để mở ô mang cấm thuật vào trận
 
@@ -76,6 +78,14 @@ export class SkillBook {
   #save(entry, changes) {
     Object.assign(entry, changes);
     this.store.saveSkill(this.character.id, entry);
+  }
+
+  /** Đặt thẳng cấp của một kỹ năng, dùng cho trang quản lý. */
+  setLevel(kind, slot, level) {
+    const entry = this.entries[kind][slot];
+    const { min, max } = SKILL_LIMITS[kind][slot];
+    const wanted = Math.min(max, Math.max(min, level));
+    if (wanted !== entry.level) this.#save(entry, { level: wanted, nodes: 0, ...(wanted === 0 && { equipped: -1 }) });
   }
 
   // ---- Cấm thuật ----

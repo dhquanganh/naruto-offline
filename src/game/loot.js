@@ -167,6 +167,7 @@ const NINJA_PACKS = [
   { silver: 1_588_888, items: { 250_501: 5 } },
 ];
 export const STARTER_PACK = 259_001;
+export const INSTANT_CARD = 290_000; // thẻ chiêu mộ tức thời có mã 290000 + mã nhẫn giả
 
 const scaled = (base, level, random) => Math.round(base * (1 + level / 5) * (0.8 + random() * 0.7));
 

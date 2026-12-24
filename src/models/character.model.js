@@ -32,6 +32,7 @@ export const findByOwner = (ownerId) => toCharacter(sql('SELECT * FROM character
 export const remove = (ownerId, id) =>
   sql('DELETE FROM characters WHERE id = ? AND owner_id = ?').run(id, ownerId).changes === 1;
 
+export const saveIdentity = ({ id, name, heroId, sex }) => sql('UPDATE characters SET name = ?, hero_id = ?, sex = ? WHERE id = ?').run(name, heroId, sex, id);
 export const savePosition = (id, { x, y }) => sql('UPDATE characters SET x = ?, y = ? WHERE id = ?').run(x, y, id);
 export const saveProgress = ({ id, level, exp, gold, silver, arcana, fame, cards }) =>
   sql('UPDATE characters SET level = ?, exp = ?, gold = ?, silver = ?, arcana = ?, fame = ?, cards = ? WHERE id = ?')
