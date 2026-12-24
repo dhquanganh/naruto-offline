@@ -182,6 +182,41 @@ function readItem(r) {
   else if (type !== 11) throw new Error(`loại vật phẩm lạ ${type}`);
   return item;
 }
+/** Giống CommonAward.parserBinary. */
+function readAward(r) {
+  const award = { exp: r.int(), gold: r.int(), silver: r.str() };
+  [, award.fame, award.arcana] = r.ints(3);
+  r.ints(14);
+  award.items = r.list(() => ({ ...readItem(r), total: r.int() }));
+  [award.cards] = r.ints(2);
+  return award;
+}
+/** Giống BigMapPoint.parseBinary và DuplicateInfo.paresBinary. */
+export const readWorldPoint = whole((r) => {
+  const p = { seq: r.int(), mapNo: r.int(), name: r.str(), desc: r.str(), x: r.int(), y: r.int(), icon: r.int(), isChapter: r.bool(), open: r.bool() };
+  if (!p.isChapter) return p;
+  p.claimed = r.int();
+  p.stages = r.list(() => {
+    const s = { id: r.int(), name: r.str(), desc: r.str() };
+    r.str();
+    r.int();
+    Object.assign(s, { dupId: r.int(), open: r.bool(), stars: r.int(), maps: r.list(() => r.int()) });
+    s.foes = r.list(() => ({ name: r.str(), level: r.int(), count: r.int(), id: r.int() }));
+    s.drops = r.list(() => readItem(r));
+    return s;
+  });
+  p.prizes = r.list(() => ({ stars: r.int(), award: readAward(r) }));
+  return p;
+});
+/** Giống PassRankInfoReturnSrvPtl. */
+export const readChapterRank = whole((r) => {
+  const rank = { seq: r.int(), players: r.list(() => ({ id: r.str(), name: r.str(), school: r.int(), level: r.int(), time: r.int(), appr: r.int() })) };
+  r.int();
+  readAward(r);
+  rank.mine = r.int();
+  r.int();
+  return rank;
+});
 export const readGuidItem = whole((r) => ({ guid: r.str(), item: readItem(r) }));
 /** Giống ReqShowRecipeItemUISrvPtl. */
 export const readForge = whole((r) => {

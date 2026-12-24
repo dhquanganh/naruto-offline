@@ -114,6 +114,36 @@ const MIGRATIONS = [
      ends_at      INTEGER NOT NULL,
      PRIMARY KEY (character_id, boost_id)
    ) STRICT;`,
+
+  // Các chương cốt truyện. stars: số sao cao nhất từng đạt ở mỗi ải. claimed: mốc sao đã nhận thưởng của mỗi chương.
+  // Nhiệm vụ được đánh số lại theo phân cảnh gốc, nên chuyển tiến độ cũ sang mã mới và tính các ải tương ứng là đã qua.
+  // Ai đã xong bài học cuối cùng (9) thì coi như xong những nhiệm vụ mới chen vào trước đó.
+  `CREATE TABLE character_stages (
+     character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+     stage_id     INTEGER NOT NULL,
+     stars        INTEGER NOT NULL,
+     PRIMARY KEY (character_id, stage_id)
+   ) STRICT;
+   CREATE TABLE character_chapters (
+     character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+     seq          INTEGER NOT NULL,
+     claimed      INTEGER NOT NULL,
+     PRIMARY KEY (character_id, seq)
+   ) STRICT;
+   CREATE TEMP TABLE moved (old INTEGER, new INTEGER, stage INTEGER);
+   INSERT INTO moved VALUES
+     (1, 4000, NULL), (2, 2, NULL), (3, 3, 131), (4, 4, 132), (5, 5, NULL), (6, 4013, NULL), (7, 6, 133),
+     (8, 7, 134), (8, 1108, NULL), (8, 8, NULL), (9, 9, 135), (10, 1003, NULL), (10, 10, NULL), (11, 11, 136),
+     (100, 9100, NULL), (101, 9101, NULL), (102, 9102, NULL), (103, 9103, NULL), (104, 9104, NULL), (105, 9105, NULL);
+   CREATE TEMP TABLE old_quests AS SELECT * FROM character_quests;
+   DELETE FROM character_quests;
+   INSERT INTO character_quests (character_id, quest_id, progress, done)
+     SELECT q.character_id, m.new, q.progress, q.done FROM old_quests q JOIN moved m ON m.old = q.quest_id
+     WHERE q.done = 1 OR m.stage IS NULL;
+   INSERT INTO character_stages (character_id, stage_id, stars)
+     SELECT q.character_id, m.stage, 3 FROM old_quests q JOIN moved m ON m.old = q.quest_id WHERE q.done = 1 AND m.stage IS NOT NULL;
+   DROP TABLE moved;
+   DROP TABLE old_quests;`,
 ];
 
 const UNIQUE_VIOLATION = 2067; // SQLITE_CONSTRAINT_UNIQUE

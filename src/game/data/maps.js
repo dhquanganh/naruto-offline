@@ -22,10 +22,23 @@ export async function loadMap(resourceDir, res) {
   const [files, blocks] = await Promise.all([readdir(dir), readFile(path.join(dir, `${res}.swf`))]);
   const tiles = files.map((f) => /^(\d+)_(\d+)\.jpg$/.exec(f)).filter(Boolean);
   const walkable = parseWalkable(blocks);
+  const cells = [...walkable].map((c) => c.split(',').map(Number));
   return {
     res: String(res),
     tilesX: Math.max(...tiles.map((t) => +t[2])) + 1,
     tilesY: Math.max(...tiles.map((t) => +t[1])) + 1,
     canStand: (x, y) => walkable.has(toCell(x, y).join()),
+    /** Ô đi được gần nhất, trong phạm vi area (một Set của connected) nếu có. */
+    nearest: ([cx, cy], area = walkable) =>
+      cells.filter((c) => area.has(c.join())).reduce((a, b) => (Math.hypot(b[0] - cx, b[1] - cy) < Math.hypot(a[0] - cx, a[1] - cy) ? b : a)),
+    /** Mọi ô đi bộ tới được từ một ô. */
+    connected: (cell) => {
+      const area = new Set([cell.join()]);
+      for (const at of area) {
+        const [x, y] = at.split(',').map(Number);
+        for (const next of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (walkable.has(next.join())) area.add(next.join());
+      }
+      return area;
+    },
   };
 }

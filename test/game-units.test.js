@@ -2,10 +2,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { inflateSync } from 'node:zlib';
 import { BLUE_WIN, Battle, DRAW, RED_WIN } from '../src/game/battle/battle.js';
+import { starsFor } from '../src/game/campaign.js';
 import { FrameReader, encodeFrame } from '../src/game/codec.js';
+import { CHAPTERS, STAGES } from '../src/game/data/chapters.js';
+import { QUESTS } from '../src/game/data/quests.js';
 import { parseWalkable } from '../src/game/data/maps.js';
 import { parseGameData, splitTables } from '../src/game/data/tables.js';
-import { CHAKRA_PER_TURN, expToNext, ninjaStats } from '../src/game/formulas.js';
+import { CHAKRA_PER_TURN, expToNext, monsterReward, ninjaStats, sparringStats, stageStats } from '../src/game/formulas.js';
+import { stageLoot } from '../src/game/loot.js';
+import { clearReward, levelOf, planPace, questReward } from '../src/game/pace.js';
 import { loadoutOf } from '../src/game/loadout.js';
 import { traitsOf } from '../src/game/battle/traits.js';
 import { TicketStore } from '../src/game/tickets.js';
@@ -294,5 +299,64 @@ describe('vé vào game', () => {
     now = 5 * 60_000;
     assert.equal(store.redeem(b), null);
     assert.equal(store.redeem('bịa'), null);
+  });
+});
+
+describe('các chương', () => {
+  it('18 chương, 223 ải, mã ải không trùng, mỗi chương kết thúc bằng một Thủ Lĩnh', () => {
+    assert.deepEqual([CHAPTERS.length, STAGES.size], [18, 223]);
+    assert.equal(CHAPTERS.reduce((n, c) => n + c.stages.length, 0), STAGES.size);
+    for (const c of CHAPTERS) assert.deepEqual(c.stages.map((s) => Boolean(s.boss)), c.stages.map((_, i) => i === c.stages.length - 1), c.title);
+  });
+
+  it('chấm sao: ít hiệp và mất ít máu thì nhiều sao', () => {
+    assert.equal(starsFor({ fights: 1, turns: 10, lost: 0.1 }), 5);
+    assert.equal(starsFor({ fights: 1, turns: 40, lost: 0.1 }), 4);
+    assert.equal(starsFor({ fights: 2, turns: 40, lost: 1 }), 4, 'tính trung bình mỗi trận');
+    assert.equal(starsFor({ fights: 1, turns: 300, lost: 0.95 }), 1);
+  });
+
+  it('chỉ đi theo cốt truyện là tới ải nào cũng vừa cấp', () => {
+    // Quái mạnh dần đều từ cấp 1 tới 117 như trong bảng gốc.
+    const order = [...STAGES.keys()];
+    const foesOf = (q) => [{ level: 1 + Math.round((order.indexOf(q.objective?.stage ?? q.id ?? 0) / (order.length - 1)) * 116) }].map((f) => ({ level: Math.max(1, f.level) }));
+    const plan = planPace(foesOf);
+    let [level, exp, next] = [1, 0, 0];
+    const gain = (amount) => {
+      for (exp += amount; level < 120 && exp >= expToNext(level); level += 1) exp -= expToNext(level);
+    };
+    const pass = (foes, boss) => {
+      foes.forEach((f) => gain(monsterReward(f).exp));
+      gain(clearReward(levelOf(foes), { first: true, boss }).exp);
+    };
+    for (const quest of QUESTS.filter((q) => q.main)) {
+      const { stage } = quest.objective;
+      if (stage) {
+        for (; order[next] !== stage; next += 1) pass(foesOf({ id: order[next] }));
+        const foes = foesOf(quest);
+        assert.ok(Math.abs(level - levelOf(foes)) <= 3, `${quest.name}: ải cấp ${levelOf(foes)}, người chơi cấp ${level}`);
+        pass(foes, STAGES.get(stage).boss);
+        next += 1;
+      }
+      gain(questReward(quest, plan).exp);
+    }
+    assert.ok(level >= 119, 'xong truyện thì gần kịch cấp');
+  });
+
+  it('quái trong ải không mạnh hơn mức dự kiến, và yếu theo đội yếu', () => {
+    const monster = data.monsters.get(10);
+    const weak = stageStats(monster, { level: 40 }, 1);
+    const strong = stageStats(monster, { level: 40 }, 50);
+    assert.ok(weak.hp > sparringStats(monster, 40, 1).hp, 'trong ải phải một mình đấu với cả đội');
+    assert.ok(strong.hp > weak.hp && strong.hp < weak.hp * 3);
+    assert.ok(stageStats(monster, { level: 40, boss: true }, 1).hp > weak.hp * 1.2);
+  });
+
+  it('rương: lần đầu có đủ món riêng của ải, Thủ Lĩnh luôn cho rương quà', () => {
+    const drops = [data.items.get(1)];
+    const loot = (options, random) => stageLoot({ foes: [{ level: 5 }], drops, ...options }, data, () => random).map((l) => l.item.id);
+    assert.deepEqual(loot({ first: true }, 0.999), [1]);
+    assert.deepEqual(loot({ first: false }, 0.999), []);
+    assert.ok(loot({ first: false, boss: true }, 0.99).some((id) => [250040, 250041].includes(id)));
   });
 });

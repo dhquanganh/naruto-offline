@@ -29,6 +29,7 @@ const PASSIVE_EXPLODE = 5;
 
 const HEAL_EFFECT = 10_004;
 const HP_LOW = 0.5;
+const SUPPORT_CHANCE = 0.5; // tự đánh thì cứ hai lần có chiêu hỗ trợ sẵn sàng, dùng một lần
 
 const find = (effects, type) => effects.find((e) => e.type === type);
 const cut = (amount, cap) => (cap > 0 ? Math.min(amount, cap) : amount);
@@ -199,7 +200,7 @@ export class Battle {
 
   // ---- Ra đòn ----
 
-  #choose(self, isRed) {
+  #choose(self, enemy, isRed) {
     if (isRed && this.queuedSkill) {
       const { queuedSkill } = this;
       this.queuedSkill = null;
@@ -209,15 +210,20 @@ export class Battle {
     const ready = self.skills.filter((slot) => this.#usable(self, slot));
     const heals = (slot) => slot.skill.effects.some((e) => !e.onEnemy && e.type === EFFECT.HP && e.value > 0);
     const wounded = self.hp < self.maxHp * HP_LOW;
+    // Chiêu chỉ để tăng ích hoặc giảm ích, mà ít nhất một hiệu ứng đang không có.
+    const support = ready.find(
+      ({ skill }) => !skill.power && !heals({ skill }) && skill.effects.some((e) => e.type === EFFECT.BUFF && !(e.onEnemy ? enemy : self).hasBuff(e.buff)),
+    );
     const slot =
       (wounded && ready.find(heals)) ||
+      (support && this.random() < SUPPORT_CHANCE && support) ||
       ready.findLast((s) => s.skill.power > 0) ||
-      ready.find((s) => !heals(s) && s.skill.effects.some((e) => e.type === EFFECT.BUFF && !self.hasBuff(e.buff)));
+      support;
     return slot ? { slot, poweredUp: false } : null;
   }
 
   #act(turn, self, enemy) {
-    const choice = this.#choose(self, turn.isRed);
+    const choice = this.#choose(self, enemy, turn.isRed);
     const skill = choice?.slot.skill ?? null;
     const effects = skill?.effects ?? [];
     const side = turn.isRed ? 'red' : 'blue';

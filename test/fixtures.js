@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
+import { STAGES } from '../src/game/data/chapters.js';
+import { QUESTS } from '../src/game/data/quests.js';
 import { PLACES } from '../src/game/data/world.js';
 
 const xml = (tag, fields) => `<${tag}>\n${Object.entries(fields).map(([k, v]) => `<${k}>${v}</${k}> -- ghi chú`).join('\n')}\n</${tag}>`;
@@ -17,6 +19,11 @@ const monster = (id) =>
     ...FIGHTER, 武将编号: id, 名字: `Quái ${id}`, 外形: 1028, 流派: 0, 等级: 1, 生命: '3000.5', 速度: 4500,
     体术攻击: 700, 体术防御: 100, 忍术攻击: 700, 忍术防御: 100, 幻术攻击: 700, 幻术防御: 100, 特技攻击: 100, 特技防御: 100, 技能1: 1000, 技能4: 0,
   });
+/** Mọi quái mà các ải và nhiệm vụ nhắc tới. */
+const storyMonsters = () => {
+  const questFoes = QUESTS.flatMap((q) => (q.objective.acts ?? []).flatMap((act) => act.foes ?? []));
+  return [...new Set([...[...STAGES.values()].flatMap((s) => s.foes), ...questFoes].map((f) => f.id))];
+};
 /** Mỗi kỹ năng có 10 cấp, mã liền nhau. */
 const skillFamily = (first, extra) =>
   Array.from({ length: 10 }, (_, i) =>
@@ -70,7 +77,7 @@ const TABLES = {
     ninja(MATE_NEXT, { 名字: 'Đồng đội +1', 等级: 4, 外形: 500, 生命: 20000, 技能3: -900, 技能4: 0, 天赋: '4001' }),
     ninja(5030, { 外形: 999 }), // không có hình
     ninja(VETERAN, { 名字: 'Lão tướng', 等级: 7, 外形: 500, 技能3: -900, 技能4: 0, 天赋: '4001' }),
-    ...[10, 11, 12, 13, 15, 16, 9991, 9992].map(monster),
+    ...storyMonsters().map(monster),
   ],
   skill: [
     skillFamily(1000),
@@ -112,7 +119,7 @@ const TABLES = {
     ...[SCROLL, 291011, 250040, 250041, 250042, 250101, 259002, 250095].map((id) => script(id)),
     script(259001),
     script(250801, { 使用等级: 40 }),
-    ...[0, 1, 2, 3, 4, 5].map((slot) => equip(slot * 100 + 1, slot)),
+    ...[0, 1, 2, 3, 4, 5].map((slot) => equip(slot * 100 + 1, slot, slot ? {} : { 产出副本ID: '132|149' })),
     ...[0, 1, 2, 3, 4, 5].map((slot) => equip(slot * 100 + 2, slot, { 使用等级: 20 })),
     ...SET.map((id, slot) => equip(id, slot, { 颜色: 3, 装备品质: 3, 套装编号: 100103 })),
     ...[2, 4, 5].map((tier) => equip(100100 + tier, 0, { 颜色: tier, 装备品质: tier })),
@@ -145,7 +152,7 @@ export async function writeGameFiles(gameFilesDir) {
       cells.writeUInt16LE(y, o + 2);
     }
   }
-  for (const res of new Set(Object.values(PLACES).map((p) => p.res))) {
+  for (const res of new Set([...Object.values(PLACES), ...STAGES.values()].map((p) => p.res))) {
     const dir = path.join(resourceDir, 'map', String(res));
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, `${res}.swf`), cells);

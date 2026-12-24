@@ -91,6 +91,25 @@ export function sparringLoot({ card, level }, data, random = Math.random) {
   return loot;
 }
 
+// ---- Các ải cốt truyện ----
+
+const DROP_CHANCE = 0.3;
+const BOSS_CHESTS = { [CHESTS.SILVER]: 70, [CHESTS.GOLD]: 30 };
+
+/** Rương cuối ải. drops: những món rơi riêng ở ải này; lần đầu qua ải thì chắc chắn có đủ. */
+export function stageLoot({ foes, drops, boss, first }, data, random = Math.random) {
+  const level = Math.max(...foes.map((f) => f.level));
+  const loot = drops.filter(() => first || random() < DROP_CHANCE).flatMap((item) => one(item));
+  if (boss) loot.push(...one(data.items.get(weighted(BOSS_CHESTS, random))));
+  return [...loot, ...sparringLoot({ level }, data, random)];
+}
+
+/** Vật phẩm thưởng khi gom đủ sao của một chương, theo mốc 0, 1, 2. */
+export function starItems(level, step, { items }) {
+  const scroll = SCROLLS.find((s) => level >= s.from).id;
+  return [...one(items.get(scroll), step + 1), ...one(items.get([CHESTS.BRONZE, CHESTS.SILVER, CHESTS.GOLD][step]))];
+}
+
 // ---- Vật phẩm dùng được ----
 
 const GEM_BOX = { 250_101: 1, 250_106: 2, 250_107: 3 };

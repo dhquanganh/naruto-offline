@@ -61,14 +61,27 @@ export function sparringStats(monster, level, strength = 1) {
   };
 }
 
-/** Tăng sức một quái: máu theo power, công tăng ít hơn vì sát thương tính theo hiệu công - thủ. */
-export function strengthen(monster, power) {
-  const attack = 1 + (power - 1) / 4;
+/** Đội đi theo cốt truyện, nâng cấp đều tay, thì mạnh gấp mấy lần nhân vật chính tay không cùng cấp. */
+export const expectedStrength = (level) => 1 + level / 40;
+const FULL_TEAM_LEVEL = 40; // tới cấp này thì thường đã đủ ba người
+
+/**
+ * Quái trong ải: hình, kỹ năng và cấp theo bảng dữ liệu, sức thì tính lại theo cấp ải. Bảng gốc cho quái cấp 100
+ * máu gấp 34 lần nhân vật, vì tính cho người chơi có đủ linh thú, bát môn, biến hình... mà bản này chưa có.
+ * tough: quái này trâu hơn hay yếu hơn những quái cùng cấp trong bảng, không tính cho Thủ Lĩnh. Đội yếu hơn mức dự kiến thì quái cũng yếu theo, để không bị kẹt.
+ */
+export function stageStats(monster, { level, tough = 1, boss = false }, strength) {
+  const stats = sparringStats(monster, level, Math.min(strength, expectedStrength(level)));
+  // Người chơi ra trận ngày càng đông mà quái chỉ có một mình.
+  const crowd = Math.min(1, level / FULL_TEAM_LEVEL);
+  const rage = boss ? Math.min(1, level / 90) : 0;
+  const hp = (boss ? 1 : tough) * (1 + 1.4 * crowd) * (1 + 0.6 * rage);
+  const attack = (1 + 0.25 * crowd) * (1 + 0.15 * rage);
   return {
-    ...monster,
-    hp: Math.round(monster.hp * power),
-    attack: monster.attack.map((v) => Math.round(v * attack)),
-    specialAttack: Math.round(monster.specialAttack * attack),
+    ...stats,
+    hp: Math.round(stats.hp * hp),
+    attack: stats.attack.map((v) => Math.round(v * attack)),
+    specialAttack: Math.round(stats.specialAttack * attack),
   };
 }
 

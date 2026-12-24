@@ -159,6 +159,7 @@ const parseItem = (type) => (r) => ({
   ninja: num(r.武将), // thẻ này dùng để chiêu mộ ai
   tips: r.Tips ?? '',
   gift: GIFT_SCRIPTS.has(r.脚本名), // có thể là hộp quà
+  stages: (r.产出副本ID ?? '').split('|').map(num).filter((id) => id > 0), // mã các ải rơi món này, xem chapters.js
 });
 
 const parseEquip = (r) => ({

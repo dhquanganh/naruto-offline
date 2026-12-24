@@ -2,13 +2,16 @@ import assert from 'node:assert/strict';
 import { after, afterEach, before, beforeEach } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { NPC } from '../src/game/data/world.js';
+import { NPC } from '../src/game/data/npcs.js';
+import { PROLOGUE } from '../src/game/data/world.js';
 import { GameServer } from '../src/game/game-server.js';
 import { writeGameFiles } from './fixtures.js';
 import { GameClient, readBattle, readObject } from './game-client.js';
 import { PASSWORD, clearDb, startTestServer } from './helpers.js';
 
 /* Dựng server thật với bộ file game giả, và các thao tác thường dùng của một người chơi. */
+
+export const TOWN_NPCS = 8; // Hokage Đệ Tam và Đệ Ngũ không bao giờ có mặt cùng lúc
 
 export const server = { env: null, game: null, app: null, unknown: [] };
 const clients = [];
@@ -68,6 +71,10 @@ export async function newPlayer(username, name = username, { sex = 0, type = 0 }
   c.send(C2S.CREATE_ROLE, { playername: name, type });
   await c.expect(S2C.CREATE_ROLE_OK);
   c.role = await c.expect(S2C.ROLE_INFO);
+  assert.equal((await c.json(S2C.SCENE_INFO)).no, 1019);
+  await c.expect(S2C.SELF_OBJECT);
+  assert.equal((await c.json(S2C.PLAY_DRAMA)).dId, PROLOGUE.drama);
+  c.send(C2S.DRAMA_COMPLETE, { dId: PROLOGUE.drama });
   await inTown(c);
   return c;
 }
@@ -77,7 +84,7 @@ export async function inTown(c) {
   assert.equal((await c.json(S2C.SCENE_INFO)).no, 10001);
   c.self = await c.json(S2C.SELF_OBJECT);
   c.npcs = {};
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < TOWN_NPCS; i += 1) {
     const npc = readObject(await c.expect(S2C.OBJECT_APPEAR));
     c.npcs[npc.id] = npc;
   }

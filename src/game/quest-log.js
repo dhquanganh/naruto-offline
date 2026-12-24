@@ -16,9 +16,13 @@ export class QuestLog {
     this.store.save(this.characterId, id, state);
   }
 
+  isDone = (id) => this.#state(id).done;
+  /** Đã nhận được nhiệm vụ này, kể cả khi đã làm xong. */
+  isOpen = (quest) => !quest.after || this.isDone(quest.after);
+
   /** Các nhiệm vụ đang làm: đã mở và chưa nhận thưởng. */
   active() {
-    return this.quests.filter((q) => (!q.after || this.#state(q.after).done) && !this.#state(q.id).done);
+    return this.quests.filter((q) => this.isOpen(q) && !this.isDone(q.id));
   }
 
   find = (id) => this.active().find((q) => q.id === id);

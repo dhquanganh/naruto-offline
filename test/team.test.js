@@ -222,11 +222,11 @@ describe('đồng đội', () => {
   it('nhiệm vụ hướng dẫn xong khi cộng điểm kỹ năng và khi chiêu mộ', async () => {
     let c = await ready();
     c = await reloadWith(c, 'naruto', (id) => {
-      for (let q = 1; q <= 7; q += 1) sql('INSERT INTO character_quests VALUES (?, ?, 0, 1)').run(id, q);
+      for (const q of [5, 7]) sql('INSERT INTO character_quests VALUES (?, ?, 0, 1)').run(id, q);
     });
     c.send(C2S.OPEN_SKILL_NODE, { fid: 0, sl: 1, unique: false });
-    assert.equal(readTaskUpdate(await c.expect(S2C.UPDATE_TASK)).id, 101);
+    assert.equal(readTaskUpdate(await c.expect(S2C.UPDATE_TASK)).id, 9101);
     c.send(C2S.RECRUIT, { fightid: MATE, buytype: 0 });
-    assert.equal(readTaskUpdate(await c.expect(S2C.UPDATE_TASK)).id, 102);
+    assert.equal(readTaskUpdate(await c.expect(S2C.UPDATE_TASK)).id, 9102);
   });
 });

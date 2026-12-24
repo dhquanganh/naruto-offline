@@ -1,7 +1,10 @@
 import * as questModel from '../models/quest.model.js';
+import * as stageModel from '../models/stage.model.js';
+import { Campaign, starsFor } from './campaign.js';
 import { S2C } from './commands.js';
 import { TOWN } from './data/world.js';
 import * as msg from './messages.js';
+import { questReward } from './pace.js';
 import { QuestLog } from './quest-log.js';
 
 const MAIN = '@main'; // client gửi khi mở hội thoại
@@ -9,26 +12,36 @@ const TALK = '@quest_';
 const GO = '@go_';
 const CLOSE = '@close';
 
-/** Nhiệm vụ, NPC và phân cảnh của một người chơi. session lo kết nối, bản đồ và trận đấu. */
+/** Những phân cảnh tự gọi trận đấu, và mã đội mà client tìm trên bản đồ (AttackMonster trong drama.xml). */
+const DRAMA_TEAMS = { 3: 339, 4: 340, 6: 341, 7: 342, 1104: 341, 1106: 342, 1107: 343, 1110: 345, 1111: 376 };
+
+/** Nhiệm vụ, NPC, phân cảnh và diễn biến trong ải của một người chơi. session lo kết nối, bản đồ và trận đấu. */
 export class Story {
-  constructor(session, store = questModel) {
+  constructor(session, { quests = questModel, stages = stageModel } = {}) {
     this.session = session;
     this.game = session.game;
-    this.log = new QuestLog(session.character.id, store);
+    this.log = new QuestLog(session.character.id, quests);
+    this.campaign = new Campaign(session, this.log, stages);
     this.drama = null; // phân cảnh client đang diễn: { id, onEnd }
-    this.bossBeaten = false;
+    this.arrival = null; // việc cần làm khi tới nơi: { place, dramas, onEnd }
+    this.run = null; // lượt đánh ải: { quest, acts, act, fights, turns, lost }, xem starsFor
   }
 
-  /** Vật phẩm thưởng của nhiệm vụ, dạng { item, count }. */
-  #items = ({ reward }) =>
-    Object.entries(reward.items ?? {}).map(([id, count]) => ({ item: this.game.data.items.get(Number(id)), count })).filter((i) => i.item);
+  #task(quest) {
+    const { log, game } = this;
+    const reward = questReward(quest, game.pace);
+    /** Vật phẩm thưởng, dạng { item, count }. */
+    const items = Object.entries(reward.items ?? {}).map(([id, count]) => ({ item: game.data.items.get(Number(id)), count })).filter((i) => i.item);
+    return { quest, progress: log.progress(quest), goal: log.goal(quest), reward, items };
+  }
 
-  #task = (quest) => ({ quest, progress: this.log.progress(quest), goal: this.log.goal(quest), items: this.#items(quest) });
   #talkQuest = (npcId) => this.log.pending((o) => o.type === 'talk' && o.npc === npcId)[0];
   hasQuestFor = (npcId) => Boolean(this.#talkQuest(npcId));
+  /** NPC có mặt ở thời điểm này của cốt truyện không. */
+  isPresent = ({ after, until }) => (!after || this.log.isDone(after)) && !(until && this.log.isDone(until));
 
   sendTasks() {
-    this.session.send(msg.taskList(this.log.active().map(this.#task), this.game));
+    this.session.send(msg.taskList(this.log.active().map((q) => this.#task(q)), this.game));
   }
 
   // ---- NPC ----
@@ -45,11 +58,17 @@ export class Story {
     session.send([S2C.CLOSE_NPC_DIALOG, { npcid: npc.uid }]);
     const place = npc.options?.find((o) => GO + o.go === command)?.go;
     if (place) session.enterPlace(place);
-    else if (quest && command === TALK + quest.id) {
-      const { drama } = quest.objective;
-      if (drama) this.#play(drama, () => this.#advance(quest));
-      else this.#advance(quest);
-    }
+    else if (quest && command === TALK + quest.id) this.#talk(quest);
+  }
+
+  #talk(quest) {
+    const { drama, at } = quest.objective;
+    if (at) {
+      this.visit(at, [drama], () => {
+        this.#advance(quest);
+        this.session.enterPlace(TOWN);
+      });
+    } else this.#play(drama ? [drama] : [], () => this.#advance(quest));
   }
 
   // ---- Nhiệm vụ ----
@@ -73,18 +92,29 @@ export class Story {
     const { session } = this;
     const claimed = this.log.claim(id);
     if (!claimed) return;
-    const { quest, added } = claimed;
-    session.reward({ ...quest.reward, exp: Math.round((quest.reward.exp ?? 0) * session.team.boosts.questExp) }, this.#items(quest));
-    if (quest.objective.type === 'scene' && session.place.key !== TOWN) session.enterPlace(TOWN);
-    session.send(msg.deleteTask(quest.id));
-    for (const q of added) session.send(msg.addTask(this.#task(q), this.game));
+    const { reward, items } = this.#task(claimed.quest);
+    session.reward({ ...reward, exp: Math.round((reward.exp ?? 0) * session.team.boosts.questExp) }, items);
+    if (claimed.quest.objective.type === 'scene' && session.place.key !== TOWN) session.enterPlace(TOWN);
+    session.send(msg.deleteTask(id));
+    this.campaign.refresh(); // mở ải trước, để dòng theo dõi của nhiệm vụ mới dẫn đường được
+    for (const q of claimed.added) session.send(msg.addTask(this.#task(q), this.game));
     session.refreshNpcs();
   }
 
-  // ---- Khu vực và phân cảnh ----
+  /** Người chơi vừa làm một việc trong bảng của client, ví dụ 'skill', 'recruit' hoặc 'equip'. */
+  happened(event) {
+    for (const quest of this.log.pending((o) => o.type === 'do' && o.event === event)) this.#advance(quest);
+  }
 
-  #play(id, onEnd) {
-    this.drama = { id, onEnd };
+  // ---- Phân cảnh ----
+
+  /** Diễn lần lượt các phân cảnh rồi gọi onEnd. */
+  #play([id, ...rest], onEnd) {
+    if (!id) {
+      onEnd();
+      return;
+    }
+    this.drama = { id, onEnd: () => this.#play(rest, onEnd) };
     this.session.send(msg.playDrama(id));
   }
 
@@ -95,39 +125,74 @@ export class Story {
     onEnd();
   }
 
-  #sceneQuest = () => this.log.pending((o) => o.type === 'scene' && o.place === this.session.place.key)[0];
+  /** Đến một nơi chỉ để diễn phân cảnh. */
+  visit(place, dramas, onEnd) {
+    this.arrival = { place, dramas, onEnd };
+    this.session.enterPlace(place);
+  }
+
+  // ---- Ải ----
+
+  #fightQuest = ({ key, stage }) =>
+    this.log.pending((o) => (stage ? o.stage === stage.id : o.type === 'scene' && o.place === key))[0];
 
   placeEntered(place) {
+    const { arrival } = this;
     this.drama = null;
-    this.bossBeaten = false;
-    if (place.intro && this.#sceneQuest()) this.#play(place.intro, () => this.#introEnded(place));
-  }
-
-  #introEnded(place) {
-    if (this.bossBeaten) this.#sceneWon(place);
-    else if (place.boss.team) {
-      // Trận đấu nằm trong phân cảnh mà thua, nên cảnh này không còn ai để đánh nữa.
-      this.session.enterPlace(TOWN);
-      this.session.send(msg.messageBox('Chưa đủ sức', `Bạn đã thua ${place.boss.data.name}. Hãy luyện tập thêm rồi quay lại từ bảng nhiệm vụ.`));
+    this.run = null;
+    this.arrival = null;
+    if (arrival?.place === place.key) {
+      this.#play(arrival.dramas, arrival.onEnd);
+      return;
     }
+    const quest = this.#fightQuest(place);
+    if (!quest && !place.stage) return;
+    this.run = { quest, acts: quest?.objective.acts ?? [{ dramas: [] }], act: -1, fights: 0, turns: 0, lost: 0 };
+    this.#nextAct(place);
   }
 
-  #sceneWon(place) {
-    const quest = this.#sceneQuest();
-    if (!quest) return;
-    if (place.outro) this.#play(place.outro, () => this.#advance(quest));
-    else this.#advance(quest);
+  /** Sang màn kế tiếp: quái ra trước, vì phân cảnh có thể tự gọi trận đấu với chúng. */
+  #nextAct(place) {
+    const { run, session, game } = this;
+    run.act += 1;
+    const act = run.acts[run.act];
+    if (!act) {
+      this.#won(place);
+      return;
+    }
+    const foes = act.foes ? game.placeFoes(act.foes.map(game.foeOf), place.map) : place.foes;
+    const team = act.dramas.map((id) => DRAMA_TEAMS[id]).find(Boolean);
+    session.showFoes(foes.map((foe, i) => (i || !team ? foe : { ...foe, team })));
+    this.#play(act.dramas, () => {
+      if (session.foesLeft === 0) this.#nextAct(place);
+      else if (team && session.foesLeft === foes.length) {
+        // Trận đấu nằm trong phân cảnh mà thua, nên cảnh này không còn ai để đánh nữa.
+        session.enterPlace(TOWN);
+        session.notify('Chưa đủ sức', `Bạn đã thua ${foes[0].data.name}. Hãy luyện tập thêm rồi quay lại từ bảng nhiệm vụ.`);
+      }
+    });
   }
 
-  /** Người chơi vừa làm một việc trong bảng của client, ví dụ 'skill', 'recruit' hoặc 'equip'. */
-  happened(event) {
-    for (const quest of this.log.pending((o) => o.type === 'do' && o.event === event)) this.#advance(quest);
+  #won(place) {
+    const { quest } = this.run;
+    this.#play(quest?.objective.outro ?? [], () => {
+      if (place.stage) this.campaign.clear(place, starsFor(this.run));
+      if (quest) this.#advance(quest);
+    });
   }
 
-  battleWon(place) {
+  /** battle: trận vừa thắng. */
+  battleWon(place, battle) {
     for (const quest of this.log.pending((o) => o.type === 'kill' && o.place === place.key)) this.#advance(quest);
-    if (!place.boss) return;
-    this.bossBeaten = true;
-    if (!this.drama) this.#sceneWon(place);
+    if (!this.run) return;
+    this.run.fights += 1;
+    this.run.turns += battle.turns;
+    const sum = (key) => battle.teams.red.reduce((total, f) => total + f[key], 0);
+    this.run.lost += 1 - sum('hp') / sum('maxHp');
+    if (this.session.foesLeft === 0 && !this.drama) this.#nextAct(place);
+  }
+
+  enterStage(id) {
+    if (!this.drama) this.campaign.enter(id);
   }
 }

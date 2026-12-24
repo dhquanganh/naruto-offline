@@ -1,5 +1,6 @@
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
+import { stageKey } from './data/chapters.js';
 import { TOWN } from './data/world.js';
 import { battleScore, expToNext } from './formulas.js';
 import { EQUIP_SLOTS } from './equipment.js';
@@ -94,16 +95,64 @@ export const sceneInfo = (place, { x, y }) => [
   S2C.SCENE_INFO,
   {
     name: place.name, no: place.no, res: place.map.res, resRow: place.map.tilesX, resCol: place.map.tilesY,
-    dup: place.key !== TOWN, dupId: 0, x, y, ui: place.ui,
+    dup: place.key !== TOWN, dupId: place.stage?.id ?? 0, x, y, ui: place.ui,
   },
 ];
 
-/** Bản đồ thế giới chỉ có Làng Lá. Client cần nó để tự dẫn đường tới NPC. */
-export const worldMap = (town) => [
+// ---- Bản đồ thế giới và các chương ----
+
+export const TOWN_POINT = 1; // số điểm của làng trên bản đồ thế giới
+
+/** Đọc bởi CommonAward.parserBinary của client. */
+function writeAward(w, { exp = 0, gold = 0, silver = 0, arcana = 0, fame = 0, cards = 0 }, items, writeItem) {
+  w.ints(exp, gold).str(silver).ints(0, fame, arcana);
+  for (let i = 0; i < 14; i += 1) w.int(0);
+  w.list(items, (_, i) => writeItem(w, i).int(i.count));
+  return w.ints(cards, 0);
+}
+
+const worldPoint = (seq, mapNo, name, desc, [x, y], icon, isChapter, open) =>
+  new BinaryWriter().ints(seq, mapNo).str(name).str(desc).ints(x, y, icon).bool(isChapter).bool(open);
+
+/** foes: { name, level, id }; drops: vật phẩm có thể rơi. */
+function writeStage(w, { stage, desc, open, stars, foes, drops }, writeItem) {
+  w.int(stage.id).str(stage.name).str(desc).str('').ints(0, stage.id).bool(open).int(stars);
+  w.list([stage.id], (_, no) => w.int(no));
+  w.list(foes, (_, f) => w.str(f.name).ints(f.level, 1, f.id));
+  return w.list(drops, (_, item) => writeItem(w, { item }));
+}
+
+/** chapters: { chapter, open, claimed, stages, prizes: [{ stars, reward, items }] }. Client chỉ nhận được các gói này một lần mỗi phiên. */
+export const worldMap = (town, chapters, latest, { writeItem }) => [
   [S2C.WORLD_MAP_START, Buffer.alloc(0)],
-  [S2C.WORLD_MAP_POINT, new BinaryWriter().ints(1, town.no).str(town.name).str(town.name).ints(700, 400, 1).bool(false).bool(true).end()],
-  [S2C.WORLD_MAP_END, new BinaryWriter().int(0).end()],
+  [S2C.WORLD_MAP_POINT, worldPoint(TOWN_POINT, town.no, town.name, town.name, town.worldAt, town.worldIcon, false, true).end()],
+  ...chapters.map(({ chapter, open, claimed, stages, prizes }) => {
+    const w = worldPoint(chapter.seq, 0, chapter.title, chapter.desc, chapter.at, chapter.icon, true, open).int(claimed);
+    w.list(stages, (_, s) => writeStage(w, s, writeItem));
+    w.list(prizes, (_, p) => writeAward(w.int(p.stars), p.reward, p.items, writeItem));
+    return [S2C.WORLD_MAP_POINT, w.end()];
+  }),
+  [S2C.WORLD_MAP_END, new BinaryWriter().int(latest).end()],
 ];
+
+export const chapterOpened = (seq) => [S2C.CHAPTER_OPENED, { id: seq }];
+export const stageOpened = (stage) => [S2C.STAGE_OPENED, { pid: stage.seq, id: stage.id }];
+export const latestStage = (id) => [S2C.LATEST_STAGE, { dupId: id }];
+export const stageStars = (stage, stars) => [S2C.STAGE_STARS, { pid: stage.seq, id: stage.id, eva: stars }];
+export const starsClaimed = (seq, stars) => [S2C.STARS_CLAIMED, { pid: seq, score: stars }];
+/** Thả rương xuống bản đồ. Người chơi bấm vào thì client gửi OPEN_CHEST. */
+export const stageCleared = (stars) => [S2C.STAGE_CLEARED, { exp: 0, rp: 0, eva: stars, awards: [] }];
+export const chest = (reward, items, { itemObject }) => [S2C.CHEST, { awards: awardObject(reward, items, itemObject) }];
+export const sweepStarted = (id, count) => [S2C.SWEEP_STARTED, { id, count, time: 0, gold: 0, sell: false }];
+export const sweepStopped = (id) => [S2C.SWEEP_STOPPED, { id }];
+
+/** Bảng xếp hạng một chương. players: { id, name, school, level, appr }. */
+export function chapterRank(seq, players, { writeItem }) {
+  const w = new BinaryWriter().int(seq);
+  w.list(players, (_, p) => w.str(p.id).str(p.name).ints(p.school, p.level, 0, p.appr)).int(1);
+  writeAward(w, {}, [], writeItem);
+  return [S2C.CHAPTER_RANK, w.ints(players.length ? 1 : 0, 0).end()];
+}
 
 export const selfObject = (uid, c, hero, { x, y }) => [
   S2C.SELF_OBJECT,
@@ -165,22 +214,27 @@ const writeStates = (w, quest, progress, goal) =>
 
 /*
  * Dòng theo dõi: "chữ <tên|key="mục tiêu">[bản đồ,kiểu:đích]". Bấm vào tên thì client:
- *   kiểu 3 tự chạy tới NPC, kiểu 5 mở bảng, kiểu 6 gửi chuỗi đích về server (CALL_FUNCTION).
+ *   kiểu 2 mở bản đồ chương, chỉ vào ải, vào rồi thì chạy tới quái; kiểu 3 tự chạy tới NPC;
+ *   kiểu 5 mở bảng; kiểu 6 gửi chuỗi đích về server (CALL_FUNCTION).
  */
 function trace(quest, places) {
-  const { type, npc, place, panel, panelName } = quest.objective;
+  const { type, npc, place, stage, panel, panelName } = quest.objective;
   const link = (name, target) => `<${name}|key="${OBJECTIVE_KEY}">[${places.get(TOWN).no},${target}]`;
+  if (type === 'stage') {
+    const at = places.get(stageKey(stage));
+    return `Vượt ải <${at.name}|key="${OBJECTIVE_KEY}">[${at.no},2:0]`;
+  }
   if (type === 'do') return `Mở ${link(panelName, `5:${panel}`)}`;
   if (type === 'talk') return `Gặp ${link(places.get(TOWN).npcs.find((n) => n.id === npc).name, `3:${npc}`)}`;
   return `${type === 'kill' ? 'Thắng đối thủ ở ' : 'Đến '}${link(places.get(place).name, `6:quest_${quest.id}`)}`;
 }
 
-function writeTask(w, { quest, progress, goal, items }, { places, itemMsg }) {
-  const { exp = 0, gold = 0, silver = 0, arcana = 0, fame = 0 } = quest.reward;
+function writeTask(w, { quest, progress, goal, reward, items }, { places, itemMsg }) {
+  const { exp = 0, gold = 0, silver = 0, arcana = 0 } = reward;
   w.ints(quest.id, quest.repeat || quest.side ? TASK_SIDE : TASK_MAIN).str(quest.name).ints(1, 0, 0).bool(false);
   w.str(quest.desc).str(trace(quest, places)).str('0').bool(false).ints(0, 0);
   writeStates(w, quest, progress, goal);
-  w.ints(exp, gold, silver, 0, fame, arcana, 0, 0, 0, 0, 0);
+  w.ints(exp, gold, silver, 0, 0, arcana, 0, 0, 0, 0, 0);
   w.list(items, (_, i) => itemMsg.writeItem(w, i).int(i.count));
   return w.bool(false).ints(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
