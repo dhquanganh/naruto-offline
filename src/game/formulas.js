@@ -86,6 +86,24 @@ export function stageStats(monster, { level, tough = 1, power = 1, boss = false 
 }
 
 /**
+ * Boss thế giới: giữ các tỉ lệ (né, đỡ...) trong bảng của game, máu và công tính lại cho một người chơi. Máu đủ để một đội trang bị
+ * vừa phải đánh chừng mười trận; bạo kích giảm nửa vì người chơi chưa có đủ nguồn chống bạo kích như bản gốc.
+ */
+export function bossStats(boss, strength) {
+  const { level } = boss;
+  const stats = stageStats(boss, { level, boss: true }, strength);
+  const rage = 0.65 + level / 300;
+  return {
+    ...stats,
+    hp: Math.round(stats.hp * (7 + level * 0.23)),
+    attack: stats.attack.map((v) => Math.round(v * rage)),
+    specialAttack: Math.round(stats.specialAttack * rage),
+    crit: Math.round(stats.crit / 2),
+    lethal: Math.round(stats.lethal / 2),
+  };
+}
+
+/**
  * Đối thủ trong một toán quái của chiến dịch: chỉ số theo cấp như trong ải, nhưng máu chia ra vì cả toán đánh nối nhau.
  * power: độ khó riêng của mức khó.
  */

@@ -12,6 +12,7 @@ const MAIN = '@main'; // client gửi khi mở hội thoại
 const TALK = '@quest_';
 const GO = '@go_';
 const CLOSE = '@close';
+const CALL = '@call_'; // chọn dòng này thì một hệ thống khác nói chuyện tiếp, xem Story.clickNpc
 const RATE = 10_000; // các tỉ lệ trong bảng VIP tính trên 10.000
 
 /** Những phân cảnh tự gọi trận đấu, và mã đội mà client tìm trên bản đồ (AttackMonster trong drama.xml). */
@@ -52,12 +53,17 @@ export class Story {
     const { session } = this;
     const quest = this.#talkQuest(npc.id);
     if (command === MAIN) {
-      const options = (npc.options ?? []).map((o) => ({ label: o.label, command: GO + o.go }));
+      const options = (npc.options ?? []).map((o) => ({ label: o.label, command: o.call ? CALL + o.call : GO + o.go }));
       if (quest) options.unshift({ label: quest.objective.answer, command: TALK + quest.id });
       session.send(msg.npcDialog(npc, quest?.objective.say ?? npc.idle, [...options, { label: 'Tạm biệt', command: CLOSE }]));
       return;
     }
     session.send([S2C.CLOSE_NPC_DIALOG, { npcid: npc.uid }]);
+    const asked = npc.options?.find((o) => o.call && (command === CALL + o.call || command.startsWith(`@${o.call}_`)));
+    if (asked) {
+      session[asked.call].talk(npc, command);
+      return;
+    }
     const place = npc.options?.find((o) => GO + o.go === command)?.go;
     if (place) session.enterPlace(place);
     else if (quest && command === TALK + quest.id) this.#talk(quest);

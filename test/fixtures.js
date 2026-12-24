@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { STAGES } from '../src/game/data/chapters.js';
+import { BOSS_PLACES } from '../src/game/data/boss.js';
 import { ELITES } from '../src/game/data/elites.js';
 import { EXPEDITIONS, EXPEDITION_PLACES } from '../src/game/data/expeditions.js';
 import { QUESTS } from '../src/game/data/quests.js';
@@ -90,6 +91,7 @@ const TABLES = {
     ninja(ELITE_MATE, { 名字: 'Kabuto', 等级: 4, 外形: 500, 技能3: 0, 技能4: 0, 天赋: '' }),
     ...storyMonsters().map(monster),
     ...eliteRounds,
+    ...[1, 9011].flatMap((bossid, k) => [30, 60, 90, 120].map((等级) => monster(60_000 + k * 1000 + 等级).replaceAll('怪物属性', '世界boss').replace(/<等级>\d+/, `<bossid>${bossid}</bossid><等级>${等级}`))),
   ],
   skill: [
     skillFamily(1000),
@@ -169,7 +171,7 @@ export async function writeGameFiles(gameFilesDir) {
       cells.writeUInt16LE(y, o + 2);
     }
   }
-  for (const res of new Set([...Object.values(PLACES), ...Object.values(EXPEDITION_PLACES), ...STAGES.values()].map((p) => p.res))) {
+  for (const res of new Set([...Object.values(PLACES), ...Object.values(BOSS_PLACES), ...Object.values(EXPEDITION_PLACES), ...STAGES.values()].map((p) => p.res))) {
     const dir = path.join(resourceDir, 'map', String(res));
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, `${res}.swf`), cells);

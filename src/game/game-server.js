@@ -7,6 +7,7 @@ import { S2C } from './commands.js';
 import { loadMap } from './data/maps.js';
 import { ArtLibrary } from './data/art.js';
 import { loadGameData } from './data/tables.js';
+import { BOSS_PLACES } from './data/boss.js';
 import { EXPEDITION_PLACES } from './data/expeditions.js';
 import { MAP_UI, PLACES } from './data/world.js';
 import { CHAPTERS, stageKey } from './data/chapters.js';
@@ -88,7 +89,7 @@ export class GameServer {
     const mapOf = (res) => maps.get(res) ?? maps.set(res, load(res)).get(res);
     const [data, ...places] = await Promise.all([
       loadGameData(resourceDir),
-      ...[...Object.entries(PLACES), ...Object.entries(EXPEDITION_PLACES), ...stages].map(async ([key, place]) => [key, { ...place, key, map: await mapOf(place.res) }]),
+      ...[...Object.entries(PLACES), ...Object.entries(EXPEDITION_PLACES), ...Object.entries(BOSS_PLACES), ...stages].map(async ([key, place]) => [key, { ...place, key, map: await mapOf(place.res) }]),
     ]);
     return new GameServer({ data, resourceDir, places: new Map(places), ...options });
   }

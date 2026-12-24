@@ -9,7 +9,8 @@ import { NPC } from './npcs.js';
  *   ui       loại bản đồ theo client, xem MAP_UI
  *   sparring vị trí các đối thủ luyện tập, chọn theo cấp người chơi
  *   worldAt  chỗ trên bản đồ thế giới, tính bằng px
- *   npcs     after, until: chỉ xuất hiện sau khi xong, hoặc biến mất khi xong một nhiệm vụ
+ *   npcs     options: các dòng để chọn, go là nơi dẫn tới, call là hệ thống nói chuyện tiếp (tên thuộc tính của PlayerSession);
+ *            after, until: chỉ xuất hiện sau khi xong, hoặc biến mất khi xong một nhiệm vụ
  */
 
 /**
@@ -43,7 +44,7 @@ export const PLACES = {
         idle: 'Xin lỗi, ta đang đọc dở... À, muốn luyện tập thì cứ ra bãi tập. Thắng ai ở đó thì có thể nhận được thẻ chiêu mộ của người ấy.',
         options: [{ label: 'Đến bãi luyện tập', go: 'training' }],
       },
-      { id: NPC.IBIKI, name: 'Ibiki Morino', appr: 20021, at: [28, 17], idle: 'Nhìn ta làm gì? Ngươi có gì muốn khai à?' },
+      { id: NPC.IBIKI, name: 'Ibiki Morino', appr: 20021, at: [28, 17], idle: 'Nhìn ta làm gì? Ngươi có gì muốn khai à?', options: [{ label: 'Hoang mạc Lục Đạo', call: 'boss' }] },
       { id: NPC.KURENAI, name: 'Yūhi Kurenai', appr: 20018, at: [30, 19], idle: 'Ảo thuật không đánh vào mắt, nó đánh vào lòng người.' },
       { id: NPC.ICHIRAKU, name: 'Chú Ichiraku', appr: 20008, at: [54, 9], idle: 'Ramen Ichiraku đây! Ăn no rồi hãy làm nhiệm vụ.' },
       { id: NPC.NARUTO, name: 'Naruto', appr: 5006, at: [50, 28], idle: 'Ramen Ichiraku là ngon nhất! Rồi có ngày tớ sẽ trở thành Hokage, tin tớ đi!' },

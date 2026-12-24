@@ -253,7 +253,7 @@ describe('các chương', () => {
       await c.expect(S2C.BATTLE_DATA);
       c.send(C2S.BATTLE_SKIP);
       const { award } = await c.json(S2C.AWARD);
-      assert.deepEqual([award.exp, award.silver], [0, '0'], 'không có gói này thì client kẹt ở màn hình K.O.');
+      assert.deepEqual([award.exp, award.silver], [0, ''], 'không có gói này thì client kẹt ở màn hình K.O.');
       assert.notEqual(readBattle(await c.expect(S2C.BATTLE_DATA)).result.result, 0);
       c.send(C2S.DRAMA_COMPLETE, { dId: 4 });
       await inTown(c);

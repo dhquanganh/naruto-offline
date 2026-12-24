@@ -10,6 +10,7 @@ import { cellCenter } from './data/maps.js';
 import { UI } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { PROLOGUE, TOWN } from './data/world.js';
+import { WorldBoss } from './boss.js';
 import { EliteTrials } from './elite.js';
 import { Expeditions } from './expedition.js';
 import { Features } from './features.js';
@@ -69,6 +70,14 @@ export class PlayerSession {
     [C2S.EXPEDITION_HEAL]: () => this.expeditions?.buyHeal(),
     [C2S.EXPEDITION_RESET]: () => this.battle || this.expeditions?.reset(),
     [C2S.EXPEDITION_SWEEP]: (data) => this.battle || this.expeditions?.sweep(data),
+    [C2S.BOSS_ENTER]: () => this.battle || this.boss?.enter(),
+    [C2S.BOSS_POLL]: () => this.boss?.poll(),
+    [C2S.BOSS_POTION]: () => this.boss?.potion(),
+    [C2S.BOSS_REVIVE]: () => this.boss?.revive(),
+    [C2S.BOSS_JUMP]: () => this.boss?.jump(),
+    [C2S.BOSS_CHEER]: () => this.boss?.cheer(),
+    [C2S.BOSS_TREASURE]: () => {}, // bảo vật tranh giữa nhiều người chơi, bản một người không có
+    [C2S.BOSS_PK_MODE]: () => {},
     [C2S.ELITE_SWEEP_STOP]: () => {},
     [C2S.ELITE_SWEEP_FASTER]: () => {},
     [C2S.BUY_VIGOUR]: () => this.wallet?.buyVigour(),
@@ -144,6 +153,7 @@ export class PlayerSession {
     this.story = null;
     this.elites = null;
     this.expeditions = null;
+    this.boss = null;
     this.features = null;
     this.wallet = null;
     this.gates = null;
@@ -259,6 +269,7 @@ export class PlayerSession {
     this.story = new Story(this);
     this.elites = new EliteTrials(this);
     this.expeditions = new Expeditions(this);
+    this.boss = new WorldBoss(this);
     const { inventory, pay } = this.team;
     this.shop = new Shop({ session: this, inventory, pay });
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
@@ -301,6 +312,7 @@ export class PlayerSession {
     for (const m of this.monsters.values()) this.send(msg.monsterAppear(m));
     this.story?.placeEntered(place);
     if (place.expedition) this.expeditions.placeEntered(place);
+    else if (place.boss) this.boss.placeEntered(place);
     else if (key === TOWN) this.expeditions?.send();
   }
 
@@ -322,6 +334,12 @@ export class PlayerSession {
     this.#clearMonsters();
     this.#showMonsters(squads.map((s) => ({ ...s, card: null })));
     for (const m of this.monsters.values()) this.send(msg.monsterAppear(m));
+  }
+
+  /** Đưa nhân vật tới một ô khác trên bản đồ đang đứng. */
+  teleport([x, y]) {
+    this.position = cellCenter(x, y);
+    this.send(msg.adjustSelf(PLAYER_UID, this.position));
   }
 
   removeMonster(monster) {
@@ -560,6 +578,7 @@ export class PlayerSession {
   /** Đánh một quái trên bản đồ. */
   #fight(monster) {
     const { data, card } = monster;
+    if (monster.worldBoss) return this.boss.fight();
     if (monster.squad !== undefined) return this.expeditions.fight(monster);
     this.fight({
       foes: [{ data, card, uid: monster.uid }],
@@ -575,9 +594,10 @@ export class PlayerSession {
 
   /**
    * Mở một trận. foes: đối thủ theo thứ tự ra trận [{ data, card, uid }], data đã có chỉ số ra trận.
-   * spoils: trả về { reward, items } khi thắng; won: gọi sau khi client đã nhận kết quả thắng.
+   * spoils: trả về { reward, items } khi thắng; won, lost: gọi sau khi client đã nhận kết quả.
+   * always: thua hay hòa cũng có spoils; red: chỉnh chỉ số từng người bên mình; maxTurns: số hiệp tối đa, hết thì hòa.
    */
-  fight({ foes, background, spoils, won, lost = () => {} }) {
+  fight({ foes, background, spoils, won, lost = () => {}, always = false, red = (spec) => spec, maxTurns }) {
     if (this.battle) return;
     if (this.team.boosts.expire()) this.#boostsChanged();
     const blue = foes.map(({ data, card, uid }, i) => {
@@ -590,8 +610,8 @@ export class PlayerSession {
         traits: traitsOf(data.talents, this.game.data.talents),
       };
     });
-    this.battle = new Battle({ red: this.team.battleSpecs(), blue, arts: this.team.battleArts(), data: this.game.data });
-    Object.assign(this.battle, { spoils, won, lost });
+    this.battle = new Battle({ red: this.team.battleSpecs().map(red), blue, arts: this.team.battleArts(), data: this.game.data, maxTurns });
+    Object.assign(this.battle, { spoils, won, lost, always });
     const { id, name, level } = this.character;
     this.send([
       S2C.BATTLE_DATA,
@@ -641,8 +661,8 @@ export class PlayerSession {
 
   /** Gửi phần thưởng trước kết quả. Thua cũng phải gửi (rỗng), nếu không client kẹt ở màn hình K.O. */
   #battleReward() {
-    const { result, spoils } = this.battle;
-    const { reward, items } = result === RED_WIN ? spoils() : { reward: {}, items: [] };
+    const { result, spoils, always } = this.battle;
+    const { reward, items } = result === RED_WIN || always ? spoils(this.battle) : { reward: {}, items: [] };
     this.gain(reward, items);
     this.send(msg.award(reward, items, this.game.itemMsg));
   }
@@ -650,7 +670,7 @@ export class PlayerSession {
   #endBattle() {
     const { battle } = this;
     this.battle = null;
-    if (battle.result !== RED_WIN) return battle.lost();
+    if (battle.result !== RED_WIN) return battle.lost(battle);
     this.sendProgress();
     battle.won(battle);
   }

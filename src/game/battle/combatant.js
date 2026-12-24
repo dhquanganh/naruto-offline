@@ -14,7 +14,7 @@ export class Combatant {
     this.school = spec.school;
     this.traits = spec.traits ?? {};
     this.maxHp = spec.hp;
-    this.hp = spec.hp;
+    this.hp = spec.startHp ?? spec.hp; // boss thế giới và đội đang đánh nó mang máu từ trận trước sang
     this.energy = Math.min(CHAKRA_MAX, spec.chakra);
     this.slots = spec.loadout.map((entry) => ({ ...entry, readyIn: 0 })); // đúng thứ tự trên thanh kỹ năng
     this.skills = this.slots.filter((s) => s.skill);

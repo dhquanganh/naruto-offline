@@ -41,7 +41,7 @@ const cut = (amount, cap) => (cap > 0 ? Math.min(amount, cap) : amount);
  */
 export class Battle {
   /** red, blue: danh sách nhẫn giả theo thứ tự ra trận. data: bảng dữ liệu (cần buffs). arts: cấm thuật của người chơi. */
-  constructor({ red, blue, data, arts = [], random = Math.random }) {
+  constructor({ red, blue, data, arts = [], random = Math.random, maxTurns = MAX_TURNS }) {
     this.random = random;
     this.data = data;
     this.teams = { red: this.#team(red, true), blue: this.#team(blue, false) };
@@ -51,6 +51,7 @@ export class Battle {
     this.queuedSkill = null;
     this.queuedArt = null;
     this.turns = 0;
+    this.maxTurns = maxTurns;
     this.result = null;
     this.#startDuel();
   }
@@ -493,7 +494,7 @@ export class Battle {
     if (redOut && blueOut) this.result = turn.isRed ? RED_WIN : BLUE_WIN;
     else if (redOut) this.result = BLUE_WIN;
     else if (blueOut) this.result = RED_WIN;
-    else if (this.turns >= MAX_TURNS) this.result = DRAW;
+    else if (this.turns >= this.maxTurns) this.result = DRAW;
     else if (redDead || blueDead) {
       if (redDead) this.current.red += 1;
       if (blueDead) this.current.blue += 1;

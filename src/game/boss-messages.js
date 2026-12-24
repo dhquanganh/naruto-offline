@@ -1,0 +1,14 @@
+import { BinaryWriter } from './codec.js';
+import { S2C } from './commands.js';
+
+/** x, y: chỗ boss đang đứng, tính bằng px. */
+export const bossInfo = ({ id, x, y, hp, maxHp }) => [S2C.BOSS_INFO, { fighterId: id, x, y, hp, maxhp: maxHp, alive: hp > 0, boss: 1 }];
+/** Bảng sát thương chỉ có chính người chơi. */
+export function bossDamage(name, damage, maxHp) {
+  const rate = Math.round((damage / maxHp) * 100);
+  return [S2C.BOSS_DAMAGE, { damage, rate, billboard: damage ? [{ name, damage, rate }] : [] }];
+}
+export const bossTeam = (team) => [S2C.BOSS_TEAM, { hps: team.map((f) => ({ id: f.pos, hp: f.hp, maxHp: f.maxHp })) }];
+/** Số giây còn phải chờ của từng nút. */
+export const bossTimers = ({ potion, jump, revive }) => [S2C.BOSS_TIMERS, { pk: 0, umcdt: potion, rmcdt: jump, rtl: 0, rcdt: revive }];
+export const cheered = (times) => [S2C.BOSS_CHEERED, new BinaryWriter().int(times).end()];

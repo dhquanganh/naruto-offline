@@ -267,6 +267,18 @@ function parseUpgrades(xml) {
 /** Đặc quyền VIP. Trả về Map: mã đặc quyền -> giá trị theo cấp VIP 0 tới 12, xem vip.js. */
 const parseVip = (xml) => new Map([...records(xml, 'vipfunction')].map((r) => [num(r.类型), Array.from({ length: 13 }, (_, i) => num(r[`Vip${i}`]))]));
 
+/** Boss thế giới. Trả về Map: mã boss -> Map: cấp -> chỉ số. */
+function parseBosses(xml) {
+  const bosses = new Map();
+  for (const r of records(xml, '世界boss')) {
+    const boss = { ...parseMonster(r), name: r.名字.replace(/<[^>]*>/g, '').replace(/ \((?:boss|SS)\)$/, '') };
+    const family = num(r.bossid);
+    if (!bosses.has(family)) bosses.set(family, new Map());
+    bosses.get(family).set(boss.level, boss);
+  }
+  return bosses;
+}
+
 export function parseGameData(tables) {
   const table = (name) => {
     const xml = tables.get(name);
@@ -274,7 +286,10 @@ export function parseGameData(tables) {
     return xml;
   };
   const [config, skill, recruit, item, npcsell] = ['config', 'skill', 'zhaomu', 'item', 'npcsell'].map(table);
+  const bosses = parseBosses(config);
   return {
+    bosses,
+    bossById: new Map([...bosses.values()].flatMap((family) => [...family.values()]).map((b) => [b.id, b])),
     ninjas: byId(config, '主角-忍术', parseNinja),
     monsters: byId(config, '怪物属性', parseMonster),
     elites: parseElites(config),
