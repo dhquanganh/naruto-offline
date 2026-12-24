@@ -1,3 +1,4 @@
+import { DID } from './activity.js';
 import * as eliteModel from '../models/elite.model.js';
 import { ELITES } from './data/elites.js';
 import * as eliteMsg from './elite-messages.js';
@@ -134,6 +135,7 @@ export class EliteTrials {
         if (this.#state(id).lineup !== lineup) return; // trận kéo qua nửa đêm, phó bản đã làm lại từ đầu
         this.#save(id, { cleared: cleared + 1, beaten: [...this.#state(id).beaten, ...lineup], lineup: [] });
         session.story.happened('elite');
+        if (!this.#left(elite)) session.activity?.record(DID.ELITE, { target: id });
       },
     });
   }
@@ -195,6 +197,7 @@ export class EliteTrials {
     const elite = eliteOf(id);
     if (!elite || !this.#canSweep(elite) || !session.wallet.hasVigour(this.#left(elite))) return;
     session.wallet.spendVigour(this.#left(elite));
+    session.activity?.record(DID.ELITE, { target: id });
     const total = this.#total(elite);
     const { cleared } = this.#state(id);
     const next = eliteOf(id + 1); // phó bản kế tiếp, cho nút "tiếp tục" của client

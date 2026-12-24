@@ -47,7 +47,7 @@ export class Team {
       id,
       ninja,
       name: this.#name(id, ninja),
-      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}), traits.self),
+      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}, this.session.transform?.bonusOf(id) ?? {}, this.session.foster?.bonusOf(id) ?? {}), traits.self),
       skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),
       traits,
       worn,
@@ -67,7 +67,8 @@ export class Team {
     const { levels } = this.book;
     return this.formation.filter(Boolean).map((id) => {
       const { ninja, name, stats, traits } = this.#member(id);
-      return { ...ninja, ...stats, battleId: id, name, level: this.character.level, traits, loadout: loadoutOf(ninja, this.game, levels) };
+      const fighter = { ...ninja, ...(id === MAIN && this.session.transform?.fighter(ninja)) };
+      return { ...fighter, ...stats, battleId: id, name, level: this.character.level, traits, loadout: loadoutOf(fighter, this.game, levels) };
     });
   }
 

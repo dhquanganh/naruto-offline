@@ -104,6 +104,16 @@ export function bossStats(boss, strength) {
 }
 
 /**
+ * Quái trong Tháp Lãng Quên. Khác các nơi khác, sức quái chỉ theo tầng chứ không theo người chơi, nên ai mạnh hơn thì leo cao hơn.
+ * count: số quái của tầng, máu chia ra vì chúng đánh nối nhau.
+ */
+export function towerStats(monster, { floor, count }) {
+  const level = 50 + floor * 0.7;
+  const stats = sparringStats(monster, level, 1 + floor / 10);
+  return { ...stats, level: monster.level, hp: Math.round((stats.hp * (1.6 + floor / 14)) / count ** 0.85) };
+}
+
+/**
  * Đối thủ trong một toán quái của chiến dịch: chỉ số theo cấp như trong ải, nhưng máu chia ra vì cả toán đánh nối nhau.
  * power: độ khó riêng của mức khó.
  */

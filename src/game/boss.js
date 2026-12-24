@@ -1,3 +1,4 @@
+import { DID } from './activity.js';
 import { BOSS_LEVELS, DESERT, FLEE_AT, KILL_REWARD, OPEN_LEVEL, PRICE, SPOTS, SUMMON_MINUTES, WINDOWS } from './data/boss.js';
 import * as msg from './boss-messages.js';
 import { today } from './features.js';
@@ -172,6 +173,7 @@ export class WorldBoss {
       session.notify('Boss bỏ chạy', `Máu boss xuống dưới ${fled}%. Hắn dùng nhẫn thuật không gian để trốn sang chỗ khác.`);
     }
     this.#save();
+    session.activity?.record(DID.BOSS);
     this.#showBoss();
     session.sendProgress();
     this.send();

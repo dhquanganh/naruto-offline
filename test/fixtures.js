@@ -75,6 +75,8 @@ export const FORGED = 9034;
 export const BOOST_FLAT = 227016;
 export const BOOST_RATE = 227017;
 export const BOOST_OTHER = 227018; // tác dụng thuộc phần chưa có
+export const FORM_CARD = 180033; // thẻ biến hình chỉ dùng được bằng thẻ
+export const PET_CARD = 200000;
 export const GIFT = 259506;
 export const TSU = 250200;
 export const VETERAN = 5040; // phải có MATE_NEXT trước, và không có trong bảng hàng nào
@@ -91,6 +93,7 @@ const TABLES = {
     ninja(ELITE_MATE, { 名字: 'Kabuto', 等级: 4, 外形: 500, 技能3: 0, 技能4: 0, 天赋: '' }),
     ...storyMonsters().map(monster),
     ...eliteRounds,
+    ...[1, 2, 3, 4].map((i) => monster(200_000 + i)),
     ...[1, 9011].flatMap((bossid, k) => [30, 60, 90, 120].map((等级) => monster(60_000 + k * 1000 + 等级).replaceAll('怪物属性', '世界boss').replace(/<等级>\d+/, `<bossid>${bossid}</bossid><等级>${等级}`))),
   ],
   skill: [
@@ -105,7 +108,9 @@ const TABLES = {
     buff(101, 1103), buff(30001, 10103), buff(34, 10002), buff(100028, 31, { 属性叠加: 1 }),
     boost(5065, { 类型: 7, 功能1: 45, 数值1: 1000, 功能2: 20010, 数值2: 0.5 }),
     boost(5066, { 类型: 8, 功能1: 3, 数值1: 0.5 }),
-    boost(5067, { 类型: 9, 功能1: 20001, 数值1: 1015 }),
+    boost(5067, { 类型: 9, 功能1: 29999, 数值1: 1015 }),
+    boost(5074, { 类型: 10000, 名称: 'Akamaru', 功能1: 20002, 数值1: 10002 }),
+    ...[[5070, MATE, 1], [5071, MATE, 100], [5072, VETERAN, 1], [5073, VETERAN, 100]].map(([id, look, 持续类型]) => boost(id, { 类型: 1, 持续类型, 功能1: 20001, 数值1: look, 功能2: 37, 数值2: 200 })),
     talent(305, 'Chống đỡ +300 mỗi khi kỹ năng kích hoạt, tối đa 500<br>Thuộc tính có hiệu lực cho tất cả đồng đội chiến đấu'),
     talent(2010, 'Phong ấn kỹ năng bị động của kẻ địch.'),
     talent(100102, '3 món: Máu +1,600'), talent(100103, '4 món: Chakra +20'), talent(100104, '5 món: Sát thương kỹ năng +160'), talent(100105, '6 món: Tấn công thiên phú +160'),
@@ -131,6 +136,9 @@ const TABLES = {
     xml('合成配方', { 编号: RECIPE, 道具名: 'Công thức', Icon编号: 1, 名字颜色: 6, 使用等级: 1, 出售类型: -2, 道具价格: 100, 可叠加上限: 999, 合成前道具: SWORD, 合成道具ID: FORGED, 材料1: TSU, 数量1: 20, 材料2: 0, 数量2: 0, 保留强化: 200, 保留品质: 300, 元宝合成: 5000 }),
     equip(FORGED, 0, { 装备品质: 6, 颜色: 6, 随机品质: '20' }),
     ...[[BOOST_FLAT, 5065], [BOOST_RATE, 5066], [BOOST_OTHER, 5067]].map(([编号, buff编号]) => xml('buff道具', { 编号, 道具名: `Bùa ${编号}`, Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号, 可叠加上限: 999 })),
+    xml('buff道具', { 编号: FORM_CARD, 道具名: 'Thẻ biến hình', Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号: 5072, 可叠加上限: 999 }),
+    xml('buff道具', { 编号: PET_CARD, 道具名: 'Thẻ triệu hồi', Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号: 5074, 可叠加上限: 999 }),
+    ...[119003, 250013, 250016, 250017, 260031, 260034, 269951, 250120, 1998, 259504, 250117].map((id) => script(id)),
     xml('藏宝图', { 编号: 230001, 道具名: 'Sách', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1 }),
     xml('晶石', { 编号: 120001, 道具名: 'Tinh thể', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1, 查克拉: 30, 碎片: 0 }),
     xml('图鉴卡', { 编号: 300000, 道具名: 'Thẻ hình', Icon编号: 1, 出售类型: -9, 道具价格: 5, 可叠加上限: 3, 怪物Appr: 1028, 属性1: 37, 数值1: 2 }),
@@ -144,7 +152,16 @@ const TABLES = {
     gem(GEM_ATTACK, 1, 1, 45), gem(GEM_ATTACK + 1, 1, 2, 45), gem(GEM_HP, 5, 1, 3), gem(161700, 15, 1, 1111),
     xml('碎片', { 编号: SHARD, 名字颜色: 1, 道具名: 'Mảnh', Icon编号: 30002, 出售类型: -2, 道具价格: 10, 合成装备ID: SHARD_PRODUCT, 可叠加上限: 4 }),
   ],
-  vip: [vipPerk(0, [10, 500, 1000, 2000]), vipPerk(2, [0, 500]), vipPerk(4, [1, 1]), vipPerk(5, [1, 2, 4]), vipPerk(6, [2, 4]), vipPerk(31, [0, 0, 0, 0, 1]), vipPerk(18, [1, 3]), vipPerk(19, [0, 1]), vipPerk(36, [0, 1]), vipPerk(32, [3])],
+  vip: [vipPerk(0, [10, 500, 1000, 2000]), vipPerk(2, [0, 500]), vipPerk(4, [1, 1]), vipPerk(5, [1, 2, 4]), vipPerk(6, [2, 4]), vipPerk(31, [0, 0, 0, 0, 1]), vipPerk(18, [1, 3]), vipPerk(7, [5]), vipPerk(40, [1]), vipPerk(41, [1]), vipPerk(42, [0, 0, 0, 1]), vipPerk(20, [1]), vipPerk(19, [0, 1]), vipPerk(36, [0, 1]), vipPerk(32, [3])],
+  apprnew: [
+    ...[['levelB', 1], ['levelSS', 5]].map(([name, needlevel], i) => xml('catalog', { index: i + 1, name, needlevel })),
+    ...[10, 41, 100].map((exp, i) => xml('exp', { level: i + 1, exp, att1: 3, num1: i * 1000, att2: 7, num2: i * 100, att3: 9, num3: 0, att4: 11, num4: 0, att5: 13, num5: 0 })),
+    xml('levelB', { index: 1, needlevel: 2, appr: 5002, name: 'Konohamaru', cost: 1000, itemid: 180006, buffid: 5070, upgrade: 5071, upprize: 50, freetimes: -1 }),
+    xml('levelSS', { index: 1, needlevel: 1, appr: 5033, name: 'Itachi', cost: -1, itemid: FORM_CARD, buffid: 5072, upgrade: 5073, upprize: 60, freetimes: 100 }),
+  ],
+  huoyuedu: [[1, 1, 1, 10, 10], [2, 3, 200, 20, 20], [3, 2, 1, 1, 10], [4, 5, 1, 1, 100], [5, 12, 1, 5, 10], [6, 13, 2, 10, 30], [7, 7, 1, 5, 20]]
+    .map(([type, evt, param, tscore, maxscore]) => xml('huoyuedu', { index: type, type, evt, param, name: 'Việc', levelmin: 0, levelmax: 999, tscore, maxscore })),
+  losttower: [1, 2, 3].map((layer) => xml('Sheet1', { layer, scene: 1001, monsterid1: 200_000 + layer, monsterid2: layer === 1 ? 200_004 : 0, prize1: GEM_ATTACK, number1: 2, rate1: 100, prize2: -4, number2: 50, rate2: 100, prize3: -1, number3: 10000, rate3: 100 })),
   npcsell: [sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6), sale('SSScard', MATE_NEXT, 1, -6), sale('EquipVIP50', RECIPE, 30, TSU)],
 };
 export const COMPRESS_XML = Object.entries(TABLES).map(([name, rows]) => `<config>${rows.join('')}</config>${name}\r\n`).join('@');

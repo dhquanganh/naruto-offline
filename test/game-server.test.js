@@ -89,7 +89,7 @@ describe('vào game', () => {
       server.app = await server.env.start({}, other);
       const c = await newPlayer('naruto');
       c.send(C2S.MOVE_END, cell(50, 20));
-      c.send(4485);
+      c.send(9999); // mã server không biết, để đợi nó xử lý xong lệnh trước
       await new Promise((resolve) => { other.onUnknown = resolve; });
       await other.close();
       assert.deepEqual([saved('naruto').x, saved('naruto').y], [2525, 1025]);
@@ -113,10 +113,10 @@ describe('vào game', () => {
 
   it('ghi nhận gói chưa hỗ trợ', async () => {
     const c = await newPlayer('naruto');
-    c.send(4485, { a: 1 });
+    c.send(9999, { a: 1 });
     c.send(C2S.MOVE, cell(0, 0));
     await c.expect(S2C.OBJECT_ADJUST);
-    assert.deepEqual(server.unknown.at(-1), { cmd: 4485, data: { a: 1 } });
+    assert.deepEqual(server.unknown.at(-1), { cmd: 9999, data: { a: 1 } });
   });
 });
 

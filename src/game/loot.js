@@ -1,8 +1,9 @@
 import { ITEM } from './data/tables.js';
 import { boostWorks } from './boosts.js';
-import { knownProp } from './equipment.js';
+import { ordinaryGem } from './equipment.js';
 import { expToNext, lateBonus } from './formulas.js';
 import { giftContents } from './gift-text.js';
+import { USABLES } from './usables.js';
 
 /*
  * Đồ rơi và những thứ nằm trong hộp quà. ƯỚC LƯỢNG: tỉ lệ gốc chỉ có trên server của nhà phát hành.
@@ -23,7 +24,7 @@ function pickEquip(items, tier, level, random) {
   return pickOne(pool.filter((i) => i.useLevel === best), random);
 }
 
-const gemsOf = (items, level) => [...items.values()].filter((i) => i.type === ITEM.GEM && i.level === level && knownProp(i.prop.type));
+const gemsOf = (items, level) => [...items.values()].filter((i) => i.type === ITEM.GEM && i.level === level && ordinaryGem(i.prop.type));
 const one = (item, count = 1) => (item ? [{ item, count }] : []);
 
 // ---- Bãi luyện tập ----
@@ -206,10 +207,15 @@ function readTreasure(id, level, items, random) {
 
 /**
  * Mở một vật phẩm. Trả về { reward, items, uses } hoặc null nếu vật phẩm này chưa dùng được.
- * uses: những thứ khác cũng bị dùng hết theo. data: { items, ninjas }; has(id): người chơi có món đó không.
+ * uses: những thứ khác cũng bị dùng hết theo; món trong usables.js còn có thể có cost, boost, heal, vip và daily.
+ * has(id): người chơi có món đó không.
  */
-export function openItem(item, level, { items, ninjas }, { random = Math.random, has = () => false } = {}) {
+export function openItem(item, level, data, { random = Math.random, has = () => false } = {}) {
+  const { items, ninjas } = data;
   const { id, useLevel } = item;
+  const usable = USABLES[id]?.({ level, data, random });
+  if (usable?.opens) return openItem(items.get(usable.opens), level, data, { random, has });
+  if (usable) return usable;
   const equip = (tier) => one(pickEquip(items, tier, level, random));
   const gems = (count, gemLevel = 1) => Array.from({ length: count }, () => one(pickOne(gemsOf(items, gemLevel), random))).flat();
   const pack = NINJA_PACKS[id - STARTER_PACK];

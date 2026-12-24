@@ -1,3 +1,4 @@
+import { DID } from './activity.js';
 import { DIFFICULTIES, EXPEDITIONS } from './data/expeditions.js';
 import { TOWN } from './data/world.js';
 import * as msg from './expedition-messages.js';
@@ -233,6 +234,7 @@ export class Expeditions {
     for (const opened of this.#openKeys().filter((k) => !wasOpen.includes(k))) session.send(msg.expeditionUnlocked(...opened.split('-').map(Number)));
     this.cards = { rows: cardPrizes({ level: e.level, expedition: e.id, difficulty: level }, this.game.data, this.random), flipped: [] };
     session.story.happened('expedition');
+    session.activity?.record(DID.EXPEDITION, { target: e.id });
   }
 
   #openKeys = () => EXPEDITIONS.flatMap((e) => DIFFICULTIES.map((_, level) => [e, level]).filter(([, level]) => this.#isLevelOpen(e, level)).map(([, level]) => keyOf(e.id, level)));
@@ -251,11 +253,14 @@ export class Expeditions {
 
   // ---- Hồi máu, đặt lại, càn quét ----
 
-  heal(amount = HEAL) {
+  /** part: phần máu tối đa được hồi. Trả về false nếu máu đang đầy. */
+  heal(part = HEAL) {
     this.#refresh();
-    this.state.hp = Math.min(FULL, this.state.hp + amount);
+    if (this.state.hp >= FULL) return false;
+    this.state.hp = Math.min(FULL, this.state.hp + part);
     this.#save();
     this.session.team.sendWallet();
+    return true;
   }
 
   buyHeal() {

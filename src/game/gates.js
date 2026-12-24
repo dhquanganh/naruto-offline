@@ -1,3 +1,4 @@
+import { DID } from './activity.js';
 import { addReward } from '../services/character.service.js';
 import * as msg from './gate-messages.js';
 import { PERK } from './vip.js';
@@ -150,7 +151,10 @@ export class Gates {
   }
 
   refine({ npcid }) {
-    if (this.#refine(npcid)) this.#save();
+    if (this.#refine(npcid)) {
+      this.#save();
+      this.session.activity?.record(DID.GATE);
+    }
     else if (REFINERS[npcid] && this.state.crystals.length < MAX_CRYSTALS && this.state.refiners[npcid]) this.session.notify('Không đủ bạc', `Lượt luyện này tốn ${REFINERS[npcid].price.toLocaleString('vi')} bạc.`);
     this.sendFurnace();
   }

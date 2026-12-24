@@ -8,8 +8,11 @@ import { ELITES } from './data/elites.js';
 import { QUESTS } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { knownProp } from './equipment.js';
+import { JADE } from './foster.js';
+import { SEAL_CARD } from './gestures.js';
 import { MAX_LEVEL } from './formulas.js';
 import { INSTANT_CARD, openItem } from './loot.js';
+import { USABLES } from './usables.js';
 import { SKILL_LIMITS } from './skill-book.js';
 
 const HEROES = 8; // mã 1-8 là nhân vật chính
@@ -36,7 +39,7 @@ function groupOf(item, name, works) {
 
 /** Mã những vật phẩm dùng để trả giá: chiêu mộ, thăng cấp, rèn, đổi hàng. */
 function spentItems({ recruits, items, sales }, recruitable) {
-  const ids = new Set();
+  const ids = new Set([JADE, SEAL_CARD]);
   for (const r of recruits.values()) if (recruitable.canUse(r.id)) for (const i of r.items) ids.add(i.id);
   for (const { materials } of items.values()) for (const m of materials ?? []) ids.add(m.id);
   for (const { currency } of Object.values(sales).flat()) if (currency < 0) ids.add(-currency);
@@ -50,7 +53,7 @@ function worksHere(item, data, recruitable, spent) {
     case ITEM.GEM: return knownProp(item.prop.type);
     case ITEM.SHARD: return equip(item.makes);
     case ITEM.RECIPE: return equip(item.base) && equip(item.makes);
-    case ITEM.BOOST: return boostWorks(data.boosts.get(item.boost));
+    case ITEM.BOOST: return item.id in USABLES || boostWorks(data.boosts.get(item.boost));
     default:
       if (spent.has(item.id) || recruitable.canUse(item.id - INSTANT_CARD)) return true;
       return openItem(item, MAX_LEVEL, data, { has: () => true }) !== null;

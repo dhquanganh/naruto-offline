@@ -4,6 +4,7 @@ import { Combatant } from './combatant.js';
 import { combine } from './traits.js';
 
 export const RED_WIN = 0;
+export const ENEMY_BATTLE_ID = 1_000_000; // để không trùng mã nhẫn giả của người chơi
 export const BLUE_WIN = 1;
 export const DRAW = 2;
 
@@ -337,7 +338,7 @@ export class Battle {
     if (self.traits.bodyAtHighChakra && self.energy >= self.traits.bodyAtHighChakra && self.school === 0) amount *= 2;
     const { traits } = enemy;
     amount *= 1 + enemy.sum(FUNC.MORE_DAMAGE_TAKEN) + enemy.marks * (self.traits.markDamage ?? 0);
-    let less = enemy.sum(FUNC.LESS_DAMAGE_TAKEN) - (traits.damageTaken ?? 0);
+    let less = enemy.sum(FUNC.LESS_DAMAGE_TAKEN) - (traits.damageTaken ?? 0) - (plan.skill ? traits.skillTaken ?? 0 : 0);
     if (traits.chakraShield) less += Math.min(traits.chakraShieldMax, (enemy.energy * traits.chakraShield) / 100);
     amount *= Math.max(0.1, 1 - less);
     if (plan.skill && traits.chakraWard && this.round <= 5 && enemy.energy > self.energy && this.random() < traits.chakraWard) amount = 1;
@@ -352,11 +353,14 @@ export class Battle {
     return 0;
   }
 
+  /** Kỹ năng bị động có kích hoạt không; ngọc đặc biệt làm tăng tỉ lệ này. */
+  #triggers = (fighter, passive) => chance(passive.chance + (fighter.traits.passiveChance ?? 0) * 10_000, this.random);
+
   /** Kỹ năng bị động đỡ trọn đòn của đối thủ, nếu kích hoạt được. */
   #guard(self, enemy) {
     if (this.#during(self, 'sealPassives') || enemy.stunned) return null;
     const slot = enemy.passives.find((p) => p.passive.kind < PASSIVE_SURVIVE && p.readyIn === 0);
-    if (!slot || !chance(slot.passive.chance, this.random)) return null;
+    if (!slot || !this.#triggers(enemy, slot.passive)) return null;
     slot.readyIn = slot.passive.cooldown;
     return slot.passive;
   }
@@ -521,7 +525,7 @@ export class Battle {
       turn.end.push({ red: fighter.isRed, kind: 'buffRemove', id: buff.id });
     } else if (!this.#during(killer, 'sealPassives')) {
       const slot = fighter.passives.find((p) => p.passive.kind === PASSIVE_SURVIVE && p.readyIn === 0);
-      if (slot && chance(slot.passive.chance, this.random)) {
+      if (slot && this.#triggers(fighter, slot.passive)) {
         slot.readyIn = slot.passive.cooldown;
         hp = 1 + fighter.maxHp * (traits.reviveBonus ?? 0);
       }
@@ -533,7 +537,7 @@ export class Battle {
 
   #explode(turn, fighter, killer) {
     const slot = fighter.passives.find((p) => p.passive.kind === PASSIVE_EXPLODE);
-    if (!slot || !killer.alive || !chance(slot.passive.chance, this.random)) return;
+    if (!slot || !killer.alive || !this.#triggers(fighter, slot.passive)) return;
     const power = find(slot.passive.effects, EFFECT.EXPLODE)?.value ?? 0;
     const amount = damage(fighter.stat, killer.stat, fighter.school, { power, special: true }, this.random);
     this.#changeHp(turn, killer, -amount);

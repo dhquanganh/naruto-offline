@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { sql } from '../src/config/db.js';
+import { C2S, S2C } from '../src/game/commands.js';
+import { wornEffects } from '../src/game/equipment.js';
+import { openItem } from '../src/game/loot.js';
+import { MATE, MATE_CARD, PET_CARD } from './fixtures.js';
+import { newPlayer, reloadWith, saved, server } from './game-player.js';
+
+const player = async (items, columns = {}) =>
+  reloadWith(await newPlayer('naruto'), 'naruto', (id) => {
+    for (const [name, value] of Object.entries({ level: 60, ...columns })) sql(`UPDATE characters SET ${name} = ? WHERE id = ?`).run(value, id);
+    for (const item of items) sql('INSERT INTO items (character_id, item_id, count) VALUES (?, ?, 3)').run(id, item);
+  });
+const count = (item) => sql('SELECT count FROM items WHERE item_id = ?').get(item)?.count ?? 0;
+const use = (c, item) => c.send(C2S.USE_ITEM, { guid: `item-${sql('SELECT id FROM items WHERE item_id = ?').get(item).id}` });
+/** Đợi server xử lý xong mọi lệnh đã gửi. */
+const done = async (c) => {
+  c.send(C2S.SKILL_INFO);
+  await c.expect(S2C.SKILL_INFO);
+};
+
+describe('vật phẩm có tác dụng riêng', () => {
+  it('mì ramen hồi tinh lực, thẻ VIP cộng kinh nghiệm VIP', async () => {
+    const c = await player([260_031, 1998], { vigour: 20 });
+    use(c, 260_031);
+    use(c, 1998);
+    await done(c);
+    assert.deepEqual([saved('naruto').vigour, count(260_031), count(1998)], [70, 2, 2]);
+    assert.ok(saved('naruto').vip_exp >= 100);
+  });
+
+  it('rượu gạo hồi máu chiến dịch, đầy máu thì không mất rượu', async () => {
+    const c = await player([250_016]);
+    sql('UPDATE items SET count = 9 WHERE item_id = 250016').run();
+    const again = await reloadWith(c, 'naruto', () => {});
+    for (let i = 0; i < 5; i += 1) use(again, 250_016); // máu đầy sau nhiều nhất bốn bình
+    await again.json(S2C.MESSAGE_BOX);
+    assert.ok(count(250_016) >= 5 && count(250_016) < 9);
+  });
+
+  it('gói biến hình tốn phiếu; thiếu tiền thì giữ nguyên gói', async () => {
+    const c = await player([269_951], { gift: 2 });
+    use(c, 269_951);
+    await c.expect(S2C.TRANSFORM_BASE);
+    await done(c);
+    assert.deepEqual([saved('naruto').gift, count(269_951)], [0, 2]);
+    use(c, 269_951);
+    await c.json(S2C.MESSAGE_BOX);
+    assert.equal(count(269_951), 2);
+  });
+
+  it('gói VIP đòi cấp VIP và mỗi ngày một lần', async () => {
+    const poor = await player([259_504]);
+    use(poor, 259_504);
+    await poor.json(S2C.MESSAGE_BOX);
+    assert.equal(count(259_504), 3);
+    const c = await reloadWith(poor, 'naruto', (id) => sql('UPDATE characters SET vip_exp = 9999999 WHERE id = ?').run(id));
+    use(c, 259_504);
+    use(c, 259_504);
+    await done(c);
+    assert.equal(count(259_504), 2);
+  });
+
+  it('thẻ triệu hồi cho thú đi theo, vào lại vẫn còn', async () => {
+    const c = await player([PET_CARD]);
+    use(c, PET_CARD);
+    await c.expect(S2C.OBJECT_CHANGE);
+    const again = await reloadWith(c, 'naruto', () => {});
+    assert.deepEqual([again.self.pet, again.self.petname, again.self.petappr], [true, 'Akamaru', 10002]);
+  });
+
+  it('thẻ chiêu mộ hạng B ra một thẻ nhẫn giả; ngọc đặc biệt cộng tỉ lệ', () => {
+    const { data } = server.game;
+    const ninjas = new Map([[MATE, { ...data.ninjas.get(MATE), rank: 4 }]]);
+    const { items } = openItem(data.items.get(250_120), 60, { ...data, ninjas });
+    assert.deepEqual(items.map((i) => [i.item.id, i.count]), [[MATE_CARD, 1]]);
+    const sword = [...data.items.values()].find((i) => i.id === 1);
+    assert.deepEqual(wornEffects([{ item: sword, level: 0, quality: 0, gems: [161_700] }], data).traits, { passiveChance: data.items.get(161_700).prop.value / 10_000 });
+  });
+});

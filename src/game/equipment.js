@@ -60,8 +60,12 @@ export function suitOf(item, data) {
 const OWN_STATS = { 3: ['hp'], 5: ['chakra'], 37: ['body'], 39: ['ninjutsu'], 41: ['genjutsu'], 43: ['special'] };
 /** Mã chỉ số của client -> tên chỉ số trong server. */
 export const statsOfProp = (type) => OWN_STATS[type] ?? ((type % 2 && STAT_FUNCS.get(type)?.stats) || []);
+/** Ngọc đặc biệt: mã -> tỉ lệ được cộng, giá trị trong bảng tính trên 10.000. */
+const GEM_TRAITS = { 101: ['resistControl', 1], 113: ['skillTaken', -1], 114: ['damageTaken', -1], 1111: ['passiveChance', 1] };
+/** Ngọc cộng thẳng chỉ số, không phải ngọc đặc biệt. */
+export const ordinaryGem = (type) => statsOfProp(type).length > 0;
 /** Server có hiểu loại chỉ số này không. */
-export const knownProp = (type) => statsOfProp(type).length > 0;
+export const knownProp = (type) => ordinaryGem(type) || type in GEM_TRAITS;
 
 /** Những thuộc tính của bộ trang bị được cộng thẳng vào chỉ số, phần còn lại là thiên phú. */
 const FLAT = new Set(['hp', 'speed', 'specialAttack', 'attack0', 'attack1', 'attack2', 'chakra']);
@@ -83,6 +87,7 @@ export function wornEffects(worn, data) {
     for (const id of gems) {
       const { prop } = data.items.get(id);
       for (const stat of statsOfProp(prop.type)) add(bonus, stat, prop.value);
+      if (GEM_TRAITS[prop.type]) add(traits, GEM_TRAITS[prop.type][0], (GEM_TRAITS[prop.type][1] * prop.value) / 10_000);
     }
     if (item.suit) slotsBySuit.set(item.suit, [...(slotsBySuit.get(item.suit) ?? []), item]);
   }

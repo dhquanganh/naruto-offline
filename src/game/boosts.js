@@ -5,7 +5,9 @@ const BATTLE_EXP = 20_010;
 const QUEST_EXP = 20_011;
 const PERMANENT = 100;
 const FOREVER = 50 * 365 * 86_400_000;
-const known = ({ type }) => statsOfProp(type).length > 0 || type === BATTLE_EXP || type === QUEST_EXP;
+export const LOOK = 20_001; // mượn hình nhẫn giả khác, xem transform.js
+const PET = 20_002; // thú đi theo trên bản đồ
+const known = ({ type }) => statsOfProp(type).length > 0 || [BATTLE_EXP, QUEST_EXP, LOOK, PET].includes(type);
 /** Bùa này có tác dụng gì trong bản offline không. */
 export const boostWorks = (boost) => Boolean(boost?.seconds && boost.effects.some(known));
 
@@ -37,12 +39,12 @@ export class Boosts {
     ));
   }
 
-  /** Dùng một bùa. Trả về lý do nếu không dùng được. */
-  use(id) {
+  /** Dùng một bùa. Trả về lý do nếu không dùng được. force: thay cả bùa mạnh hơn. */
+  use(id, { force = false } = {}) {
     const boost = this.data.get(id);
     if (!boostWorks(boost)) return 'Tác dụng của bùa này thuộc phần chưa có trong bản offline.';
     const same = this.active.find((b) => this.data.get(b.id).kind === boost.kind);
-    if (same && this.data.get(same.id).level > boost.level) return 'Bạn đang có bùa cùng loại mạnh hơn.';
+    if (!force && same && this.data.get(same.id).level > boost.level) return 'Bạn đang có bùa cùng loại mạnh hơn.';
     const from = same?.id === id ? same.endsAt : this.now(); // dùng thêm cái giống hệt thì cộng thời gian
     if (same) this.#drop(same.id);
     const entry = { id, endsAt: from + (boost.timing === PERMANENT ? FOREVER : boost.seconds * 1000) };
@@ -55,6 +57,16 @@ export class Boosts {
     if (!this.active.some((b) => b.id === id)) return false;
     this.#drop(id);
     return true;
+  }
+
+  /** Thú đang đi theo { name, appr }, undefined nếu không có. */
+  get pet() {
+    for (const { id } of this.active) {
+      const { name, effects } = this.data.get(id);
+      const effect = effects.find((e) => e.type === PET);
+      if (effect) return { name: name.replace(/<[^>]*>/g, '').trim(), appr: effect.value };
+    }
+    return undefined;
   }
 
   /** bonus: cộng thẳng vào chỉ số; traits: tỉ lệ phần trăm. */

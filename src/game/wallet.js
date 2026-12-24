@@ -1,3 +1,4 @@
+import { DID } from './activity.js';
 import { addReward, pay } from '../services/character.service.js';
 import * as Character from '../models/character.model.js';
 import { SCROLLS } from './loot.js';
@@ -47,6 +48,8 @@ export class Wallet {
   status() {
     return {
       ...this.session.expeditions?.status(),
+      ...this.session.transform?.status(),
+      ...this.session.foster?.status(),
       vip: this.vip.level, vigourMax: VIGOUR_MAX, vigourBought: this.features.used('vigour'), cats: this.features.used('cat'),
       gestures: this.features.used('gesture'), gestureRounds: this.features.used('gestureRound'),
     };
@@ -103,6 +106,7 @@ export class Wallet {
     }
     if (!this.session.team.pay({ gold: catPrice(used) })) return this.session.notify('Không đủ nguyên bảo', `Cần ${catPrice(used)} nguyên bảo hoặc phiếu.`);
     this.features.use('cat');
+    this.session.activity?.record(DID.CAT);
     addReward(this.character, { silver: catSilver(this.character.level, used) });
     this.session.team.sendWallet();
   }
@@ -138,6 +142,15 @@ export class Wallet {
   spendVigour(rounds = 1) {
     this.character.vigour = Math.max(0, this.character.vigour - rounds * VIGOUR_STEP);
     this.#save();
+    this.session.activity?.record(DID.VIGOUR, { amount: rounds * VIGOUR_STEP });
+  }
+
+  addVipExp(amount) {
+    const before = this.vip.level;
+    this.character.vipExp += amount;
+    this.#save();
+    this.session.team.sendWallet();
+    if (this.vip.level > before) this.send();
   }
 
   /** Vật phẩm hồi tinh lực được phép vượt mức tối đa, giống game gốc. */

@@ -267,6 +267,32 @@ function parseUpgrades(xml) {
 /** Đặc quyền VIP. Trả về Map: mã đặc quyền -> giá trị theo cấp VIP 0 tới 12, xem vip.js. */
 const parseVip = (xml) => new Map([...records(xml, 'vipfunction')].map((r) => [num(r.类型), Array.from({ length: 13 }, (_, i) => num(r[`Vip${i}`]))]));
 
+/** Biến hình. levels: từng cấp { exp, props }; forms: Map theo hình, cost âm nghĩa là chỉ dùng được bằng thẻ. */
+function parseTransforms(xml) {
+  // Dòng của mỗi cấp tên là exp mà bên trong cũng có một ô tên exp, nên không dùng records được.
+  const levels = [...xml.matchAll(/<level>\d+<\/level>[^<]*<exp>(\d+)<\/exp>([^]*?)<\/exp>/g)].map(([, exp, row]) => {
+    const cell = (name) => num(row.match(new RegExp(`<${name}>([^<]*)<`))?.[1]);
+    return { exp: num(exp), props: [1, 2, 3, 4, 5].map((i) => ({ type: cell(`att${i}`), value: cell(`num${i}`) })) };
+  });
+  const catalogs = [...records(xml, 'catalog')].map((r) => r.name);
+  const forms = catalogs.flatMap((name) => [...records(xml, name)]).filter((r) => num(r.appr)).map((r) => ({
+    appr: num(r.appr), level: num(r.needlevel), cost: num(r.cost), card: num(r.itemid), boost: num(r.buffid), upgradeBoost: num(r.upgrade), evolvePrice: num(r.upprize),
+  }));
+  return { levels, forms: new Map(forms.map((f) => [f.appr, f])) };
+}
+
+/** Việc tính điểm tiên phong. param: phó bản hay chiến dịch nào, hoặc lượng tinh lực cho mỗi lần cộng điểm. */
+const parseActivity = (r) => ({
+  type: num(r.type), event: num(r.evt), param: num(r.param), from: num(r.levelmin), to: num(r.levelmax), score: num(r.tscore), max: num(r.maxscore),
+});
+
+/** Tháp Lãng Quên, mỗi dòng một tầng. Trong prizes, mã âm là loại tiền và rate tính bằng phần trăm. */
+const parseFloor = (r) => ({
+  scene: num(r.scene),
+  foes: [1, 2, 3, 4].map((i) => num(r[`monsterid${i}`])).filter(Boolean),
+  prizes: Array.from({ length: 9 }, (_, i) => ({ id: num(r[`prize${i + 1}`]), count: num(r[`number${i + 1}`]), rate: num(r[`rate${i + 1}`]) })).filter((p) => p.id),
+});
+
 /** Boss thế giới. Trả về Map: mã boss -> Map: cấp -> chỉ số. */
 function parseBosses(xml) {
   const bosses = new Map();
@@ -301,6 +327,9 @@ export function parseGameData(tables) {
     recruits: byId(recruit, 'zhaomu', parseRecruit),
     upgrades: parseUpgrades(recruit),
     vip: parseVip(table('vip')),
+    activities: [...records(table('huoyuedu'), 'huoyuedu')].map(parseActivity),
+    tower: [...records(table('losttower'), 'Sheet1')].map(parseFloor),
+    transforms: parseTransforms(table('apprnew')),
     items: new Map([
       ...byId(item, '材料', parseItem(ITEM.MATERIAL)),
       ...byId(item, '脚本道具', parseItem(ITEM.SCRIPT)),

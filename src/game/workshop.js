@@ -1,3 +1,4 @@
+import { DID } from './activity.js';
 import { ITEM } from './data/tables.js';
 import { rollQuality, strengthenCost } from './equipment.js';
 
@@ -41,6 +42,7 @@ export class Workshop {
     entry.level += steps;
     this.#save(entry);
     this.session.story?.happened('strengthen');
+    this.session.activity?.record(DID.STRENGTHEN, { amount: steps });
   }
 
   // ---- Tẩy luyện: thử vận may với phẩm chất, xem kết quả rồi mới chọn giữ hay bỏ ----

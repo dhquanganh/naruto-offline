@@ -21,9 +21,9 @@ function writeRole(w, c, hero, withGuid, status = NO_STATUS) {
   w.ints(0, 0); // tu luyện, cống hiến bang
   w.ints(c.vigour, status.vigourMax, 0, 0, 0, status.vigourBought); // tinh lực, tối đa, luyện tập, tối đa, hồi phục, đã mua
   w.ints(status.cats, status.gestures, status.gestureRounds).bool(false); // mèo chiêu tài, kết ấn, vòng kết ấn, ẩn người chơi khác
-  w.ints(hero.appr, c.level).str(c.exp).str(expToNext(c.level));
-  w.ints(0, 0).bool(false); // đấu trường
-  w.ints(0, 0, 0, status.campaignHp, status.campaignHeals, c.cards, 0); // hộ tống, luyện tướng, luyện thú, tinh huyết, bhet, số thẻ, điểm thưởng
+  w.ints(status.appr ?? hero.appr, c.level).str(c.exp).str(expToNext(c.level));
+  w.ints(0, 0).bool(status.formSkills ?? true); // đấu trường, dùng chiêu của hình đang biến
+  w.ints(0, status.fosters ?? 0, 0, status.campaignHp, status.campaignHeals, c.cards, 0); // hộ tống, luyện tướng, luyện thú, tinh huyết, bhet, số thẻ, điểm thưởng
 }
 
 const NO_GATES = { left: 0, gates: [] };
@@ -162,9 +162,9 @@ export function chapterRank(seq, player, { state, items }, { writeItem }) {
   return [S2C.CHAPTER_RANK, w.ints(player ? 1 : 0, seconds).end()];
 }
 
-export const selfObject = (uid, c, hero, { x, y }) => [
+export const selfObject = (uid, { appr, pet }, { x, y }) => [
   S2C.SELF_OBJECT,
-  { id: uid, dir: 4, x, y, appr: hero.appr, pet: false, petname: '', petappr: 0, petid: 0, petlevel: 0 },
+  { id: uid, dir: 4, x, y, appr, pet: Boolean(pet), petname: pet?.name ?? '', petappr: pet?.appr ?? 0, petid: 0, petlevel: 0 },
 ];
 
 const TYPE_PLAYER = 1;
@@ -190,6 +190,13 @@ export const npcDialog = (npc, tell, options) => [
   S2C.NPC_DIALOG,
   { id: npc.uid, tell, options: options.map((o) => `<${o.label}/${o.command}>`).join('<br>') },
 ];
+
+/** Nhân vật chính đổi hình. Gói này xóa danh sách bùa trên màn hình, nên phải gửi lại ngay sau đó. */
+export function selfChanged(uid, c, { appr, pet }, at) {
+  const w = sceneObject(uid, c.name, TYPE_PLAYER, at, appr).bool(false).ints(0, c.level).bool(Boolean(pet));
+  if (pet) w.str(pet.name).ints(pet.appr, 0, 0);
+  return [S2C.OBJECT_CHANGE, w.str('').int(0).end()];
+}
 
 const disappear = (type) => (uid) => [S2C.OBJECT_DISAPPEAR, new BinaryWriter().byte(type).ints(uid, 0).end()];
 export const monsterDisappear = disappear(TYPE_MONSTER);

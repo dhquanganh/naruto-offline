@@ -24,7 +24,7 @@ const SIMILAR_BACKGROUND = { 42: 48 };
 const PLAIN_BACKGROUND = 7;
 
 /** Số hình nền trận đấu. Client treo ở màn hình đen nếu hình không có. */
-async function backgroundOf(resourceDir, res) {
+export async function backgroundOf(resourceDir, res) {
   const exists = (id) => access(path.join(resourceDir, 'ui/dialog/fightui/background', `${id}.jpg`)).then(() => true, () => false);
   for (const id of [res, SIMILAR_BACKGROUND[res] ?? regionOf(res)]) if (id && (await exists(id))) return id;
   return PLAIN_BACKGROUND;
