@@ -128,6 +128,21 @@ const parseBuff = (r) => ({
 
 const parseTalent = (r) => ({ id: num(r.index), name: r.name, tips: r.tips ?? '' });
 
+/** Chỉ số của một cửa trong phó bản tinh anh. */
+const parseEliteRound = (r) => ({
+  elite: num(r.副本编号),
+  round: num(r.出场轮次),
+  hp: num(r.生命),
+  speed: Math.round(num(r.速度)),
+  crit: num(r.暴击),
+  toughness: num(r.韧性),
+  hit: num(r.命中),
+  dodge: num(r.闪避),
+  block: num(r.格挡),
+  pierce: num(r.破击),
+  lethal: num(r.必杀),
+});
+
 const pairs = (values) => values.filter((v) => v?.includes('|')).map((v) => v.split('|').map(num));
 
 /** Điều kiện để có một nhẫn giả. Client tự kiểm tra theo đúng bảng này trước khi cho bấm. */
@@ -135,11 +150,18 @@ const parseRecruit = (r) => ({
   id: num(r.index),
   listed: num(r.type) === 1, // hiện trong danh sách chiêu mộ
   level: num(r.level),
+  elite: Number(/^2\|(\d+)$/.exec(r.dup1 ?? '')?.[1] ?? 0), // phải qua phó bản tinh anh nào trước
   owned: { 3: num(r.C), 4: num(r.B), 5: num(r.A), 6: num(r.S) }, // số đồng đội cần có theo hạng
   requires: numbered(r, 'require', 2).map(num).filter(Boolean),
   costs: pairs(numbered(r, 'waste', 3)).map(([type, amount]) => ({ type: Math.abs(type), amount })),
   items: pairs(numbered(r, 'love', 4)).map(([id, count]) => ({ id, count })),
 });
+
+/** Trả về Map: mã phó bản tinh anh -> các cửa theo thứ tự. */
+function parseElites(xml) {
+  const rounds = [...records(xml, '精英副本')].map(parseEliteRound).filter((r) => r.elite);
+  return new Map([...new Set(rounds.map((r) => r.elite))].map((id) => [id, rounds.filter((r) => r.elite === id).sort((a, b) => a.round - b.round)]));
+}
 
 /** Loại vật phẩm, trùng với mã loại của client. */
 export const ITEM = { EQUIP: 1, MATERIAL: 3, RECIPE: 4, BOOST: 5, SCRIPT: 6, TREASURE: 7, PORTRAIT: 8, CRYSTAL: 9, SHARD: 10, GEM: 11 };
@@ -252,6 +274,7 @@ export function parseGameData(tables) {
   return {
     ninjas: byId(config, '主角-忍术', parseNinja),
     monsters: byId(config, '怪物属性', parseMonster),
+    elites: parseElites(config),
     skills: byId(skill, '主动技能', parseSkill),
     passives: byId(skill, '被动技能', parsePassive),
     arts: byId(skill, '禁术', parseArt),

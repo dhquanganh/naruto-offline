@@ -116,6 +116,22 @@ export function rankItems(level, card, { items }) {
   return [...one(items.get(CHESTS.GOLD)), ...one(items.get(scroll), 2), ...one(card, 5)];
 }
 
+const OROCHIMARU_CARD = 90_015;
+/**
+ * Vật phẩm thưởng của phó bản tinh anh: các cửa lần lượt cho cuộn thăng cấp và rương, qua trọn (round null) thì nhiều hơn.
+ * bonus: đang được thưởng gấp ba, bớt một rương để chừa ô cho dấu X3. Client chỉ dọn đúng số ô của phần thưởng mới, nên số món
+ * phải luôn bằng nhau, nếu không thì ô thừa còn hình cũ.
+ * Thẻ Orochimaru chỉ có ở những phó bản do ông ta làm boss, đúng như mô tả của thẻ.
+ */
+export function eliteLoot({ level, foes }, round, { items, ninjas, monsters }, { bonus = false } = {}) {
+  const scroll = items.get(SCROLLS.find((s) => level >= s.from).id);
+  const token = items.get(OROCHIMARU_CARD);
+  const card = token && ninjas.get(token.ninja)?.appr === monsters.get(foes.at(-1)).appr ? token : null;
+  const chest = one(items.get(CHESTS.SILVER));
+  if (round === null) return [...one(scroll, 3), ...(card ? one(card, 2) : one(items.get(CHESTS.GOLD))), ...(bonus ? [] : chest)];
+  return round % 2 ? chest : one(card ?? scroll);
+}
+
 // ---- Vật phẩm dùng được ----
 
 const GEM_BOX = { 250_101: 1, 250_106: 2, 250_107: 3 };

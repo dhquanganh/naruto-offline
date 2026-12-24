@@ -2,8 +2,8 @@
 
 Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
-**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
-**Chưa có:** linh thú, bát môn, biến hình, bang hội, phó bản tinh anh, chiến dịch, đấu trường. Bấm vào những chỗ này sẽ không có phản hồi.
+**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, 11 phó bản tinh anh, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
+**Chưa có:** linh thú, bát môn, biến hình, bang hội, chiến dịch, đấu trường. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Chơi trên Windows
 
@@ -50,11 +50,24 @@ Trước đó, chép thư mục `cdn_rus` (bên trong có `Game`, `Resource`, `v
 
 Nhiệm vụ nằm trong `src/game/data/quests.js`, chương và ải trong `chapters.js`, NPC và các khu vực khác trong `world.js`.
 
+## Phó bản tinh anh
+
+11 phó bản, 84 cửa, từ Kabuto (cấp 25) tới Hủy Diệt Làng Lá IV (cấp 100). Bấm biểu tượng phó bản ở góc trên bên phải; từ cấp 45 nó nằm trong bảng *Hoạt động*.
+
+- **Đánh:** bấm *Khiêu Chiến*, vòng quay chọn đối thủ cho cửa đó, một tới ba người đánh lần lượt. Cửa cuối là Thủ Lĩnh cùng hai người nữa. Thua thì đánh lại cửa đó, không mất gì.
+- **Nhận thưởng:** qua cửa nào phải bấm *Nhận* rồi mới đánh tiếp được. Qua hết thì nhận thêm phần thưởng vượt ải. Phải xong phó bản trước trong ngày mới vào được phó bản sau.
+- **Thưởng gấp ba:** qua trọn lần đầu khi chưa quá cấp quy định thì phần thưởng vượt ải nhân ba, trong bảng có biểu tượng *X3*. Hạn cấp giống bản gốc: 40, 40, 50, 60, 70, 80, 82, 87, 92, 97, 102.
+- **Đồng đội mới:** qua trọn bảy phó bản đầu thì lần lượt chiêu mộ được Kabuto, Konohamaru, Iruka, Haku, Zabuza, Temari, Kankuro. Bốn phó bản cuối rơi thẻ Orochimaru, đủ 50 thẻ thì chiêu mộ được.
+- **Càn quét:** phó bản từng qua trọn thì lấy hết thưởng trong ngày bằng một lần bấm.
+- **Mỗi ngày** các phó bản mở lại lúc 0 giờ theo đồng hồ máy. Muốn đi thêm thì bấm *Làm Mới*, tối đa 10 lần một ngày, giá 100, 200, 300 rồi 400 vàng.
+
+Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, cấp mở, hạn thưởng gấp ba, người mở khóa chiêu mộ, tốc độ và các tỉ lệ (né, đỡ, chí mạng...) của từng cửa. Bản offline tự đặt: số đối thủ mỗi cửa, máu và công, mức thưởng, giới hạn 10 lần làm mới. Độ khó chỉnh ở `power` trong `src/game/data/elites.js`.
+
 ## Nhân vật và kỹ năng
 
 - **Kỹ năng:** mỗi cấp có 7 điểm thuộc tính, mở đủ rồi bấm vòng tròn giữa để lên cấp. Trả bằng *bí kỹ*. Nâng kỹ năng số N là nâng cho mọi đồng đội. Kỹ năng 3 mở ở cấp 5, kỹ năng 4 ở cấp 10.
 - **Cấm thuật:** trang thứ hai của bảng Kỹ năng, mở từ cấp 15. Kích hoạt xong thì kéo vào ô ở trên để mang vào trận.
-- **Chiêu mộ:** Đội hình → *Recruit partner*, đủ 59 nhân vật của bảng gốc, từ Ebisu tới Madara Lục Đạo. Điều kiện giữ nguyên: cấp, tiền, thẻ, và người cấp cao thì phải có sẵn đồng đội khác ở một bậc nào đó. Thẻ mua ở *Shop* hoặc nhận khi thắng chính người đó ở bãi luyện tập.
+- **Chiêu mộ:** Đội hình → *Recruit partner*, 67 nhân vật: 59 người bảng gốc cho chiêu mộ thẳng, từ Ebisu tới Madara Lục Đạo, và 8 người mở khóa nhờ phó bản tinh anh. Điều kiện giữ nguyên: cấp, tiền, thẻ, và người cấp cao thì phải có sẵn đồng đội khác ở một bậc nào đó. Thẻ mua ở *Shop* hoặc nhận khi thắng chính người đó ở bãi luyện tập.
 - **Thăng cấp nhẫn giả:** cũng trong bảng Chiêu mộ, cần *uy danh*, *số thẻ* và cuộn thăng cấp, đều có ở bãi luyện tập.
 - **Đội hình:** ba người ra trận lần lượt theo số vị trí, người trước gục thì người sau vào.
 
@@ -96,7 +109,8 @@ src/
     player-session.js   xử lý từng gói của người chơi, bản đồ, trận đấu
     story.js            hội thoại NPC, nhiệm vụ, phân cảnh, diễn biến trong ải
     campaign.js         các chương: ải nào đã mở, sao, rương, thưởng sao, càn quét
-    pace.js             mức thưởng của cốt truyện, tính theo cấp
+    elite.js            phó bản tinh anh: vòng quay, thưởng, càn quét, làm mới mỗi ngày (gói tin ở elite-messages.js)
+    pace.js             mức thưởng của cốt truyện và phó bản, tính theo cấp
     quest-log.js        tiến độ nhiệm vụ của một nhân vật
     team.js             đồng đội, đội hình, chiêu mộ
     inventory.js        túi, kho, đồ đang mặc, bán và chuộc lại
@@ -111,7 +125,7 @@ src/
     loadout.js, loot.js thanh kỹ năng trong trận; đồ rơi và hộp quà
     formulas.js         chỉ số, sát thương, kinh nghiệm (ước lượng, sửa ở đây)
     battle/             luật trận đấu: battle.js, combatant.js (một người), buffs.js, traits.js (thiên phú), encode.js
-    data/               đọc bảng dữ liệu, bản đồ; chapters.js (chương, ải), quests.js (nhiệm vụ), world.js (làng, NPC)
+    data/               đọc bảng dữ liệu, bản đồ; chapters.js (chương, ải), elites.js (phó bản tinh anh), quests.js (nhiệm vụ), world.js (làng, NPC)
   utils/        mật khẩu, kiểm tra dữ liệu, lớp lỗi
 ```
 
@@ -169,6 +183,7 @@ npm run user -- full-ninja <tên>
 - Khi đổi bản đồ phải báo từng NPC và quái biến mất, client không tự dọn.
 - Trận nào cũng phải gửi gói phần thưởng trước kết quả, kể cả khi thua, nếu không client kẹt ở màn hình K.O.
 - Gói `OPENED_UIS` kèm danh sách hướng dẫn đã xem. Bỏ trống thì màn hướng dẫn của client khóa bảng vừa mở.
+- Bảng phó bản tinh anh chỉ có bốn ô cho mỗi phần thưởng, tính cả tiền lẫn vật phẩm; nhiều hơn thì client lỗi, còn số món thay đổi giữa các phó bản thì ô thừa vẫn hiện hình cũ. Nút *Làm Mới* chỉ hiện khi gói quyền lợi VIP cho phép, nên server gửi gói đó dù không có VIP.
 - Client tự dời vật phẩm vào ô trống đầu tiên rồi gửi lại vị trí cả túi, nên `inventory.js` chọn ô theo đúng cách đó.
 - Bản client này thiếu một dòng khai báo ở hai chỗ trong cửa hàng (hộp xác nhận mua, trang chuộc lại). Cách tránh nằm ở hàm `shop` trong `item-messages.js`.
 - Mười bốn nhân vật (Konan, Killer Bee, Tobirama...) thiếu `fight.swf` và `d04.swf` trong cache của launcher. `art/battle-art.js` dựng hai file này từ dáng đứng và dáng chạy trên bản đồ của chính người đó. Có file gốc thì server tự dùng file gốc.

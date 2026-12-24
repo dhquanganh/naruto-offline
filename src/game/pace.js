@@ -31,6 +31,15 @@ export const starReward = (level, step) => ({
   fame: (100 + level * 40) * (step + 1),
 });
 
+/**
+ * Thưởng mỗi cửa của phó bản tinh anh, bằng thêm một trận cùng cấp; qua trọn (pass) thì bằng bốn trận.
+ * Bảng của client chỉ có bốn ô cho mỗi phần thưởng, kể cả vật phẩm, nên chỉ đưa ra hai loại tiền.
+ */
+export function eliteReward(level, { pass = false } = {}) {
+  const { silver, fame } = monsterReward({ level });
+  return pass ? { silver: silver * 4 } : { silver, fame };
+}
+
 const total = (level) => Array.from({ length: Math.max(0, level - 1) }, (_, i) => expToNext(i + 1)).reduce((a, b) => a + b, 0);
 
 /**

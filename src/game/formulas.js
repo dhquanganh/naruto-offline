@@ -85,6 +85,19 @@ export function stageStats(monster, { level, tough = 1, power = 1, boss = false 
   };
 }
 
+/**
+ * Đối thủ trong phó bản tinh anh. round: chỉ số của cửa trong bảng gốc, dùng các tỉ lệ (chí mạng, né tránh...) và
+ * tốc độ của nó; máu và công tính lại theo cấp như trong ải. growth: cửa này mạnh hơn cửa đầu bao nhiêu lần; count: số đối thủ cùng ra trận;
+ * power: độ khó riêng của phó bản.
+ */
+export function eliteStats(monster, { level, round, growth: harder, power, count, boss }, strength) {
+  const stats = stageStats(monster, { level }, strength);
+  const share = (power * harder * (boss ? 1.2 : 1)) / count ** 0.9;
+  const { speed, toughness, hit, dodge, block, pierce, lethal } = round;
+  const crit = round.crit / 2; // bảng gốc tính cho người chơi có nhiều chống bạo kích từ những hệ thống chưa làm
+  return { ...stats, speed, crit, toughness, hit, dodge, block, pierce, lethal, hp: Math.round(stats.hp * share) };
+}
+
 /** Phần thưởng thêm, tăng nhanh dần từ cấp from. */
 export const lateBonus = (level, from, power, scale) => Math.round(scale * Math.max(0, level - from) ** power);
 

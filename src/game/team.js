@@ -153,13 +153,27 @@ export class Team {
     return next && this.game.recruitable.canUse(next) ? next : 0;
   }
 
+  /** Đã qua phó bản tinh anh mà người này yêu cầu chưa. */
+  #hasUnlocked(id) {
+    const elite = this.game.data.recruits.get(id)?.elite;
+    return !elite || Boolean(this.session.elites?.hasPassed(elite));
+  }
+
+  /** Vừa qua một phó bản tinh anh lần đầu: báo ai chiêu mộ được thêm. */
+  eliteUnlocked(elite) {
+    const id = this.game.recruitable.list.find((n) => this.game.data.recruits.get(n).elite === elite);
+    if (!id) return;
+    this.sendRecruits();
+    this.session.notify('Đồng đội mới', `${this.#record(id).name.replace(/<[^>]*>/g, '')} đã có thể chiêu mộ, trong bảng Đội hình.`);
+  }
+
   sendRecruits() {
     const families = new Set([...this.owned].map(this.game.recruitable.familyOf));
     const listed = this.game.recruitable.list.filter((id) => !families.has(id));
     const entry = (id, owned) => {
       const ninja = this.#record(id);
       const skills = ninja.slots.map((s, i) => ({ id: Math.abs(s), level: this.book.levels[i] })).filter((s) => s.id);
-      return { id, school: ninja.school, owned, next: owned && id !== MAIN ? this.#nextOf(id) : 0, skills };
+      return { id, school: ninja.school, owned, next: owned && id !== MAIN ? this.#nextOf(id) : 0, unlocked: this.#hasUnlocked(id), skills };
     };
     const mates = [...this.owned].map((id) => entry(id, true));
     const available = listed.map((id) => entry(id, false));
@@ -172,7 +186,7 @@ export class Team {
   #payFor(id) {
     const need = this.game.data.recruits.get(id);
     const ranks = this.#countByRank();
-    if (!need || this.character.level < need.level) return false;
+    if (!need || this.character.level < need.level || !this.#hasUnlocked(id)) return false;
     if (Object.entries(need.owned).some(([rank, count]) => ranks[rank - 3] < count)) return false;
     if (!need.requires.every((r) => [...this.owned].some((id) => this.game.recruitable.covers(id, r)))) return false;
     if (!need.items.every((i) => this.inventory.count(i.id) >= i.count)) return false;

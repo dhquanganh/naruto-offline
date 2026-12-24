@@ -1,3 +1,5 @@
+const OROCHIMARU = 100; // bảng gốc không ghi điều kiện phó bản, nhưng thẻ của ông ta chỉ rơi ở phó bản tinh anh
+
 /** Những nhẫn giả chiêu mộ được trên máy này: có trong bảng dữ liệu và đủ hình để ra trận. */
 export class Recruitable {
   constructor({ recruits, ninjas, upgrades, items }, art) {
@@ -12,8 +14,8 @@ export class Recruitable {
     /** Có người owned thì có đạt điều kiện "phải có required" không: cùng một người, bậc bằng hoặc cao hơn. */
     this.covers = (owned, required) => this.familyOf(owned) === this.familyOf(required) && stepOf(owned) >= stepOf(required);
     this.canUse = (id) => ninjas.has(id) && art.canFight(ninjas.get(id).appr);
-    // Bảng của game đánh dấu cả các bậc +1, +2...; chiêu mộ thì chỉ lấy bậc đầu.
-    this.list = [...recruits.values()].filter((r) => r.listed && !previous.has(r.id) && this.canUse(r.id)).map((r) => r.id);
+    // Bảng của game đánh dấu cả các bậc +1, +2...; chiêu mộ thì chỉ lấy bậc đầu. elite: phải qua một phó bản tinh anh trước.
+    this.list = [...recruits.values()].filter((r) => (r.listed || r.elite || r.id === OROCHIMARU) && !previous.has(r.id) && this.canUse(r.id)).map((r) => r.id);
 
     // Đối thủ ở bãi luyện tập: thắng ai thì có thể nhận thẻ chiêu mộ của người đó.
     const cardByAppr = new Map();
@@ -22,6 +24,7 @@ export class Recruitable {
       if (ninja) cardByAppr.set(ninja.appr, item);
     }
     this.sparring = this.list
+      .filter((id) => recruits.get(id).listed)
       .map((id) => ({ ninja: ninjas.get(id), level: recruits.get(id).level, card: cardByAppr.get(ninjas.get(id).appr) }))
       .filter((s) => s.card)
       .sort((a, b) => a.level - b.level);

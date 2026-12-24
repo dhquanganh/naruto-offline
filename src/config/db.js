@@ -147,6 +147,24 @@ const MIGRATIONS = [
      SELECT q.character_id, m.stage, 3 FROM old_quests q JOIN moved m ON m.old = q.quest_id WHERE q.done = 1 AND m.stage IS NOT NULL;
    DROP TABLE moved;
    DROP TABLE old_quests;`,
+
+  // Phó bản tinh anh. cleared: số cửa đã qua hôm nay; claimed: số phần thưởng đã nhận hôm nay (qua hết và nhận cả thưởng cuối
+  // thì bằng số cửa + 1); passed: từng qua trọn chưa; beaten, lineup: đối thủ đã thua và đối thủ của cửa kế tiếp, dạng JSON.
+  `CREATE TABLE character_elites (
+     character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+     elite_id     INTEGER NOT NULL,
+     cleared      INTEGER NOT NULL,
+     claimed      INTEGER NOT NULL,
+     passed       INTEGER NOT NULL,
+     beaten       TEXT NOT NULL,
+     lineup       TEXT NOT NULL,
+     PRIMARY KEY (character_id, elite_id)
+   ) STRICT;
+   CREATE TABLE character_elite_days (
+     character_id TEXT PRIMARY KEY REFERENCES characters (id) ON DELETE CASCADE,
+     day          TEXT NOT NULL,
+     resets       INTEGER NOT NULL
+   ) STRICT;`,
 ];
 
 const UNIQUE_VIOLATION = 2067; // SQLITE_CONSTRAINT_UNIQUE

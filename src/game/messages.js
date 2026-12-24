@@ -104,8 +104,9 @@ export const sceneInfo = (place, { x, y }) => [
 export const TOWN_POINT = 1; // số điểm của làng trên bản đồ thế giới
 
 /** Đọc bởi CommonAward.parserBinary của client. */
-function writeAward(w, { exp = 0, gold = 0, silver = 0, arcana = 0, fame = 0, cards = 0 }, items, writeItem) {
-  w.ints(exp, gold).str(silver).ints(0, fame, arcana);
+export function writeAward(w, { exp = 0, gold = 0, silver = 0, arcana = 0, fame = 0, cards = 0 }, items, writeItem) {
+  // Bạc là chuỗi; gửi "0" thì client vẫn vẽ ra một ô bạc.
+  w.ints(exp, gold).str(silver || '').ints(0, fame, arcana);
   for (let i = 0; i < 14; i += 1) w.int(0);
   w.list(items, (_, i) => writeItem(w, i).int(i.count));
   return w.ints(cards, 0);

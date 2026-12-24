@@ -10,6 +10,7 @@ import { cellCenter } from './data/maps.js';
 import { UI } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { PROLOGUE, TOWN } from './data/world.js';
+import { EliteTrials } from './elite.js';
 import { monsterReward, sparringStats, stageStats } from './formulas.js';
 import { loadoutOf } from './loadout.js';
 import * as msg from './messages.js';
@@ -23,7 +24,7 @@ import { Workshop } from './workshop.js';
 // Bảng Nhiệm vụ là nơi nhận thưởng nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước.
 const OPENED_UIS = [
   UI.FORMATION, UI.PACKET, UI.ROLE, UI.SKILL, UI.TASK, UI.RECRUIT, UI.STRENGTHEN, UI.STORE, UI.SHOP, UI.GEM,
-  UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
+  UI.ELITE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
 ];
 const RESPAWN_MS = 15_000;
 const PLAYER_UID = 1;
@@ -52,6 +53,13 @@ export class PlayerSession {
     [C2S.SWEEP]: this.#sweep,
     [C2S.SWEEP_STOP]: () => {}, // càn quét xong ngay trong một lượt gửi
     [C2S.SWEEP_FASTER]: () => {},
+    [C2S.ELITE_INFO]: () => this.elites?.send(),
+    [C2S.ELITE_FIGHT]: ({ id }) => this.battle || this.elites?.fight(id),
+    [C2S.ELITE_CLAIM]: (data) => this.elites?.claim(data),
+    [C2S.ELITE_RESET]: () => this.battle || this.elites?.reset(),
+    [C2S.ELITE_SWEEP]: (data) => this.battle || this.elites?.sweep(data),
+    [C2S.ELITE_SWEEP_STOP]: () => {},
+    [C2S.ELITE_SWEEP_FASTER]: () => {},
     [C2S.CLICK_NPC]: this.#clickNpc,
     [C2S.CLAIM_QUEST]: this.#claimQuest,
     [C2S.CALL_FUNCTION]: this.#callFunction,
@@ -107,6 +115,7 @@ export class PlayerSession {
     this.character = null;
     this.pendingSex = null;
     this.story = null;
+    this.elites = null;
     this.team = null;
     this.shop = null;
     this.workshop = null;
@@ -212,6 +221,7 @@ export class PlayerSession {
   #startPlaying() {
     this.team = new Team(this);
     this.story = new Story(this);
+    this.elites = new EliteTrials(this);
     const { inventory, pay } = this.team;
     this.shop = new Shop({ session: this, inventory, pay });
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
@@ -226,6 +236,7 @@ export class PlayerSession {
 
   #sendRole(team) {
     this.send(msg.openedUis(OPENED_UIS));
+    this.send(EliteTrials.VIP);
     this.send(msg.roleInfo(this.character, this.hero, team.members, team.formation, this.game.itemMsg));
     team.inventory.send();
     team.boosts.send();
@@ -477,23 +488,51 @@ export class PlayerSession {
     if (monster && !this.battle) this.#fight(monster);
   }
 
+  /** Kinh nghiệm và tiền khi hạ một đối thủ, đã tính vật phẩm tăng kinh nghiệm đang dùng. */
+  battleSpoils(foe) {
+    const reward = monsterReward(foe);
+    return { ...reward, exp: Math.round(reward.exp * this.team.boosts.battleExp) };
+  }
+
+  /** Đánh một quái trên bản đồ. */
   #fight(monster) {
+    const { data, card } = monster;
+    this.fight({
+      foes: [{ data, card, uid: monster.uid }],
+      background: this.place.map.background,
+      spoils: () => ({ reward: this.battleSpoils(data), items: card ? sparringLoot({ card, level: data.level }, this.game.data) : [] }),
+      won: (battle) => {
+        monster.alive = false;
+        this.send(msg.monsterDisappear(monster.uid));
+        if (this.place.respawn) this.#respawn(monster);
+        this.story.battleWon(this.place, battle);
+      },
+    });
+  }
+
+  /**
+   * Mở một trận. foes: đối thủ theo thứ tự ra trận [{ data, card, uid }], data đã có chỉ số ra trận.
+   * spoils: trả về { reward, items } khi thắng; won: gọi sau khi client đã nhận kết quả thắng.
+   */
+  fight({ foes, background, spoils, won }) {
+    if (this.battle) return;
     if (this.team.boosts.expire()) this.#boostsChanged();
-    const { data } = monster;
-    // Đối thủ luyện tập dùng kỹ năng của nhẫn giả, mạnh dần theo cấp. Quái trong ải thì bảng dữ liệu đã ghi đúng mã từng chiêu.
-    const skillLevel = monster.card ? Math.min(10, 1 + Math.floor(data.level / 8)) : 1;
-    const enemy = {
-      ...data,
-      battleId: ENEMY_BATTLE_ID + monster.uid,
-      loadout: loadoutOf(data, this.game, Array(4).fill(skillLevel)),
-      traits: traitsOf(data.talents, this.game.data.talents),
-    };
-    this.battle = new Battle({ red: this.team.battleSpecs(), blue: [enemy], arts: this.team.battleArts(), data: this.game.data });
-    this.battle.monster = monster;
+    const blue = foes.map(({ data, card, uid }, i) => {
+      // Đối thủ luyện tập dùng kỹ năng của nhẫn giả, mạnh dần theo cấp. Quái khác thì bảng dữ liệu đã ghi đúng mã từng chiêu.
+      const skillLevel = card ? Math.min(10, 1 + Math.floor(data.level / 8)) : 1;
+      return {
+        ...data,
+        battleId: ENEMY_BATTLE_ID + (uid ?? i),
+        loadout: loadoutOf(data, this.game, Array(4).fill(skillLevel)),
+        traits: traitsOf(data.talents, this.game.data.talents),
+      };
+    });
+    this.battle = new Battle({ red: this.team.battleSpecs(), blue, arts: this.team.battleArts(), data: this.game.data });
+    Object.assign(this.battle, { spoils, won });
     const { id, name, level } = this.character;
     this.send([
       S2C.BATTLE_DATA,
-      encodeStart(this.battle, { guid: id, playerName: name, playerAppr: this.hero.appr, playerLevel: level, background: this.place.map.background }),
+      encodeStart(this.battle, { guid: id, playerName: name, playerAppr: this.hero.appr, playerLevel: level, background }),
     ]);
   }
 
@@ -535,17 +574,10 @@ export class PlayerSession {
 
   /** Gửi phần thưởng trước kết quả. Thua cũng phải gửi (rỗng), nếu không client kẹt ở màn hình K.O. */
   #battleReward() {
-    const { result, monster } = this.battle;
-    if (result !== RED_WIN) {
-      this.send(msg.award({}, [], this.game.itemMsg));
-      return;
-    }
-    monster.alive = false;
-    const reward = monsterReward(monster.data);
-    reward.exp = Math.round(reward.exp * this.team.boosts.battleExp);
-    const loot = monster.card ? sparringLoot({ card: monster.card, level: monster.data.level }, this.game.data) : [];
-    this.gain(reward, loot);
-    this.send(msg.award(reward, loot, this.game.itemMsg));
+    const { result, spoils } = this.battle;
+    const { reward, items } = result === RED_WIN ? spoils() : { reward: {}, items: [] };
+    this.gain(reward, items);
+    this.send(msg.award(reward, items, this.game.itemMsg));
   }
 
   #endBattle() {
@@ -553,9 +585,7 @@ export class PlayerSession {
     this.battle = null;
     if (battle.result !== RED_WIN) return;
     this.sendProgress();
-    this.send(msg.monsterDisappear(battle.monster.uid));
-    if (this.place.respawn) this.#respawn(battle.monster);
-    this.story.battleWon(this.place, battle);
+    battle.won(battle);
   }
 
   #respawn(monster) {

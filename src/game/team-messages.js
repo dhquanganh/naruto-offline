@@ -6,11 +6,11 @@ export const skillInfo = ({ skills, arts, equipped, appr }) => [S2C.SKILL_INFO, 
 const OWNED = 0;
 const AVAILABLE = 1;
 
-/** ninja: { id, school, owned, next, skills: [{ id, level }] }. */
+/** ninja: { id, school, owned, next, unlocked, skills: [{ id, level }] }. unlocked: đã qua phó bản mà bảng chiêu mộ yêu cầu. */
 function writeNinja(w, n) {
   w.ints(n.id, n.owned ? OWNED : AVAILABLE, 0).bool(false);
   w.list(n.skills, (_, s) => w.ints(s.id, s.level));
-  w.bool(true).int(n.next).bool(true); // đã mở khóa, mã khi thăng cấp, đã qua phó bản yêu cầu
+  w.bool(true).int(n.next).bool(n.unlocked); // cờ mở khóa chung, mã khi thăng cấp, đã qua phó bản yêu cầu
 }
 
 /** Từ điển nhẫn giả của client. Phải có cả dạng kế tiếp của đồng đội, nếu không bảng Chiêu mộ không mở được. */

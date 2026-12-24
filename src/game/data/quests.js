@@ -2,7 +2,7 @@ import { NPC } from './npcs.js';
 
 /** Mã các bảng trong client. */
 export const UI = {
-  STRENGTHEN: 1, FORMATION: 4, PACKET: 8, ROLE: 9, STORE: 11, SKILL: 14, CHEST: 17, TASK: 18, SWEEP: 19, WORLD_MAP: 21,
+  STRENGTHEN: 1, ELITE: 3, FORMATION: 4, PACKET: 8, ROLE: 9, STORE: 11, SKILL: 14, CHEST: 17, TASK: 18, SWEEP: 19, WORLD_MAP: 21,
   SHOP: 32, CREATE_ROLE: 41, CHAPTER: 50, RECRUIT: 90, GEM: 91, CHAPTER_RANK: 106,
 };
 
@@ -313,6 +313,14 @@ const SIDE = [
     desc: 'Mở Cửa hàng và mua một món bất kỳ. Trang bị thường giá rẻ, hàng hiếm thì đổi bằng uy danh.',
     objective: { type: 'do', event: 'buy', panel: UI.SHOP, panelName: 'Cửa hàng' },
     reward: { exp: 200, gold: 30, silver: 3000 },
+  },
+  {
+    id: 9106,
+    after: 5302,
+    name: 'Phó bản tinh anh',
+    desc: 'Đối thủ mỗi cửa do vòng quay chọn ra. Hãy qua một cửa của phó bản tinh anh đầu tiên. Qua trọn phó bản thì Kabuto sẽ chịu gia nhập.',
+    objective: { type: 'do', event: 'elite', panel: UI.ELITE, panelName: 'Phó bản tinh anh' },
+    reward: { exp: 6000, silver: 30_000, arcana: 100 },
   },
   {
     id: 9100,

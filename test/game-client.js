@@ -216,6 +216,28 @@ export const readChapterRank = whole((r) => {
   [rank.mine, rank.time] = r.ints(2);
   return rank;
 });
+/** Giống EliteSrvPtl và EliteDuplicate.parseBinary. slots: số ô client phải vẽ cho phần thưởng. */
+const CURRENCIES = ['exp', 'gold', 'silver', 'fame', 'arcana', 'cards'];
+function readPrize(r) {
+  const award = readAward(r);
+  return { award, slots: award.items.length + CURRENCIES.filter((key) => award[key]).length, taken: r.bool() };
+}
+export const readElites = whole((r) => {
+  const elites = r.list(() => {
+    const e = { id: r.int(), name: r.str(), passed: r.bool(), done: r.bool(), open: r.bool() };
+    [e.level, e.background, e.resets] = r.ints(3);
+    e.foes = r.list(() => ({ id: r.int(), state: r.int() }));
+    e.prizes = r.list(() => readPrize(r));
+    e.seq = r.int();
+    e.passPrize = readPrize(r);
+    return Object.assign(e, { canSweep: r.bool(), left: r.int() });
+  });
+  return { elites, resets: r.int() };
+});
+/** Giống ToCntSdEliteMessage. */
+export const readEliteSweep = whole((r) => ({
+  id: r.int(), left: r.int(), seconds: r.int(), round: r.int(), next: { id: r.int(), left: r.int(), name: r.str() },
+}));
 export const readGuidItem = whole((r) => ({ guid: r.str(), item: readItem(r) }));
 /** Giống ReqShowRecipeItemUISrvPtl. */
 export const readForge = whole((r) => {
@@ -246,7 +268,7 @@ const readRecruit = (r) => {
   n.skills = r.list(() => ({ id: r.int(), level: r.int() }));
   r.bool();
   n.next = r.int();
-  r.bool();
+  n.unlocked = r.bool();
   return n;
 };
 export const readCatalog = whole((r) => r.list(() => readRecruit(r)));

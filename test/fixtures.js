@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { STAGES } from '../src/game/data/chapters.js';
+import { ELITES } from '../src/game/data/elites.js';
 import { QUESTS } from '../src/game/data/quests.js';
 import { PLACES } from '../src/game/data/world.js';
 
@@ -22,8 +23,12 @@ const monster = (id) =>
 /** Mọi quái mà các ải và nhiệm vụ nhắc tới. */
 const storyMonsters = () => {
   const questFoes = QUESTS.flatMap((q) => (q.objective.acts ?? []).flatMap((act) => act.foes ?? []));
-  return [...new Set([...[...STAGES.values()].flatMap((s) => s.foes), ...questFoes].map((f) => f.id))];
+  return [...new Set([...[...STAGES.values()].flatMap((s) => s.foes), ...questFoes].map((f) => f.id)), ...ELITES.flatMap((e) => e.foes)];
 };
+/** Hai phó bản tinh anh đầu có 6 cửa, còn lại 8, giống bảng gốc. */
+const eliteRounds = ELITES.flatMap((e) =>
+  Array.from({ length: e.id <= 2 ? 6 : 8 }, (_, i) =>
+    xml('精英副本', { 副本编号: e.id, 出场轮次: i + 1, 生命: 2500 + 100 * i, 查克拉: 50, 速度: 4500, 暴击: 500, 韧性: 500, 命中: 10000, 闪避: 1000, 格挡: 500, 破击: 500, 必杀: 500 })));
 /** Mỗi kỹ năng có 10 cấp, mã liền nhau. */
 const skillFamily = (first, extra) =>
   Array.from({ length: 10 }, (_, i) =>
@@ -49,6 +54,7 @@ const gem = (编号, 类型, 级别, prop) =>
 const script = (编号, extra) => xml('脚本道具', { 编号, 道具名: `Hộp ${编号}`, Icon编号: 9, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 999, ...extra });
 const sale = (tab, 道具id, 价格, 购买货币类型) => xml(tab, { 道具id, 道具数量: 0, 价格, 道具折扣: 100, 购买货币类型 });
 
+export const ELITE_MATE = 1012; // chỉ chiêu mộ được sau phó bản tinh anh đầu tiên
 export const MATE = 5029; // đồng đội chiêu mộ được trong dữ liệu giả
 export const MATE_NEXT = 25029;
 export const MATE_CARD = 90012;
@@ -77,7 +83,9 @@ const TABLES = {
     ninja(MATE_NEXT, { 名字: 'Đồng đội +1', 等级: 4, 外形: 500, 生命: 20000, 技能3: -900, 技能4: 0, 天赋: '4001' }),
     ninja(5030, { 外形: 999 }), // không có hình
     ninja(VETERAN, { 名字: 'Lão tướng', 等级: 7, 外形: 500, 技能3: -900, 技能4: 0, 天赋: '4001' }),
+    ninja(ELITE_MATE, { 名字: 'Kabuto', 等级: 4, 外形: 500, 技能3: 0, 技能4: 0, 天赋: '' }),
     ...storyMonsters().map(monster),
+    ...eliteRounds,
   ],
   skill: [
     skillFamily(1000),
@@ -101,12 +109,14 @@ const TABLES = {
     recruit(MATE, { type: 1, level: 3, waste2: '-2|1000', love1: `${MATE_CARD}|2` }),
     recruit(MATE_NEXT, { require1: MATE, C: 1, waste1: '-22|10', waste2: '-6|100', love1: `${SCROLL}|1` }),
     recruit(5030, { type: 1 }),
+    recruit(ELITE_MATE, { dup1: '2|1', level: 5, waste1: '-6|1000', waste2: '-2|10000' }),
     recruit(VETERAN, { type: 1, level: 5, C: 1, require1: MATE, love1: `90099|3` }),
     xml('levelup', { fighterid: MATE, level1: MATE_NEXT }),
   ],
   item: [
     card(MATE_CARD, MATE),
     card(90099, VETERAN),
+    ...ELITES.map((e) => script(e.bonusItem)),
     card(TSU, 0),
     script(GIFT, { 脚本名: 'libao', Tips: 'Gói gồm:&lt;br&gt;Bạc*28 888&lt;br&gt;Cuộn thăng cấp nhẫn giả hạng B x3&lt;br&gt;Vé đua thú*9&lt;br&gt;Thẻ 90099*2' }),
     script(290000 + MATE),
@@ -116,7 +126,7 @@ const TABLES = {
     xml('藏宝图', { 编号: 230001, 道具名: 'Sách', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1 }),
     xml('晶石', { 编号: 120001, 道具名: 'Tinh thể', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1, 查克拉: 30, 碎片: 0 }),
     xml('图鉴卡', { 编号: 300000, 道具名: 'Thẻ hình', Icon编号: 1, 出售类型: -9, 道具价格: 5, 可叠加上限: 3, 怪物Appr: 1028, 属性1: 37, 数值1: 2 }),
-    ...[SCROLL, 291011, 250040, 250041, 250042, 250101, 259002, 250095].map((id) => script(id)),
+    ...[SCROLL, 250502, 250503, 250504, 250506, 291011, 250040, 250041, 250042, 250101, 259002, 250095].map((id) => script(id)),
     script(259001),
     script(250801, { 使用等级: 40 }),
     ...[0, 1, 2, 3, 4, 5].map((slot) => equip(slot * 100 + 1, slot, slot ? {} : { 产出副本ID: '132|149' })),
