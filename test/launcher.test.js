@@ -64,7 +64,10 @@ describe('launcher', () => {
     assert.ok(!html.includes(cookie.split('=')[1]), 'không đưa phiên đăng nhập cho Flash');
     assert.match(page.headers.get('content-security-policy'), /object-src 'self'.*script-src 'self' 'unsafe-inline'/);
     assert.doesNotMatch((await get('/register')).headers.get('content-security-policy'), /unsafe-inline/);
-    assert.match((await get('/Main.swf?v=1')).headers.get('content-type'), /application\/(x-shockwave-flash|vnd\.adobe\.flash\.movie)/);
+    const swf = await get('/Main.swf?v=1');
+    assert.equal(swf.headers.get('content-type'), 'application/x-shockwave-flash');
+    // Có header này thì Chromium trong launcher không đưa file cho Flash: màn hình đen.
+    assert.equal(swf.headers.get('cross-origin-resource-policy'), null);
     assert.equal((await get('/.env')).status, 404);
     assert.notEqual((await get('/..%2f..%2fpackage.json')).status, 200);
   });

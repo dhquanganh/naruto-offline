@@ -18,6 +18,8 @@ export const securityHeaders = helmet({
   // Launcher chỉ gọi HTTP, ở đó hai header này vô tác dụng.
   strictTransportSecurity: false,
   crossOriginOpenerPolicy: false,
+  // Chromium coi yêu cầu của Flash là từ nguồn lạ, nên header này làm nó chặn hết file game (màn hình đen).
+  crossOriginResourcePolicy: false,
   // Mặc định 'no-referrer' khiến trình duyệt gửi "Origin: null", và checkOrigin sẽ chặn nhầm form của chính mình.
   referrerPolicy: { policy: 'same-origin' },
 });
