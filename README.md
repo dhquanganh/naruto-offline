@@ -5,43 +5,34 @@ Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infin
 **Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi lại, đánh quái bằng đòn thường, kỹ năng hoặc auto, nhận kinh nghiệm và bạc, lên cấp, thoát ra vào lại vẫn còn.
 **Chưa có:** nhiệm vụ, NPC, vật phẩm, trang bị, đồng đội, linh thú, phó bản, các bản đồ khác. Bấm vào những chỗ này sẽ không có phản hồi.
 
-## Cài đặt trên Windows
+## Chơi trên Windows
 
 1. Cài [Node.js](https://nodejs.org) bản 22.13 trở lên. Không cần cài database: SQLite có sẵn trong Node.
-2. Mở cửa sổ lệnh trong thư mục này:
+2. Bấm đúp **`play.bat`**.
 
-   ```bash
-   npm install
-   copy .env.example .env
-   npm start
-   ```
+Lần đầu, cửa sổ lệnh sẽ hướng dẫn từng bước:
 
-3. Mở Notepad bằng quyền quản trị, mở `C:\Windows\System32\drivers\etc\hosts`, thêm dòng:
+- **Launcher:** kéo file `NarutoInfinityClient.exe` thả vào cửa sổ (tự tìm nếu launcher nằm cạnh thư mục này). Đường dẫn được nhớ trong `launcher-path.txt`, xóa file đó để chọn lại.
+- **File game:** cần **cả hai nguồn**. Phần lấy từ cache của launcher là tự động. Phần còn lại, gồm bản đồ làng và màn hình tạo nhân vật, thì bạn kéo thư mục `cdn_rus` (trong `swf_cache`) thả vào.
+- **File hosts:** nếu Windows chưa trỏ `www.narutoinfinity.online` về máy này, nó sẽ xin quyền quản trị để thêm.
 
-   ```
-   127.0.0.1 www.narutoinfinity.online
-   ```
+Từ lần sau chỉ cần bấm đúp. Giữ cửa sổ lệnh mở khi chơi, nó tự đóng khi bạn thoát launcher.
 
-4. Thêm file game (mục dưới), rồi mở launcher.
-
-Muốn chơi lại server thật thì xóa dòng trong file hosts, rồi xóa cache trong launcher (chuột phải → Очистить кэш).
-Mật khẩu ở đây nên khác mật khẩu ở server thật.
-
-## Thêm file game
-
-Repo không chứa file game. Bạn lấy từ launcher trên máy mình:
-
-1. Chép thư mục `cdn_rus` (bên trong có `Game`, `Resource`, `version`) vào `game-files/`.
-2. Tắt launcher, rồi bổ sung những file còn thiếu từ cache của nó:
-
-   ```bash
-   npm run import-cache -- "C:\đường\dẫn\launcher\cache\global_cache\Cache"
-   ```
-
-3. Chạy lại `npm start`. Cửa sổ lệnh phải hiện `Game chạy ở cổng 9010`.
+Mật khẩu ở đây nên khác mật khẩu ở server thật. Muốn chơi lại server thật thì mở `C:\Windows\System32\drivers\etc\hosts` bằng Notepad quyền quản trị, xóa dòng `127.0.0.1 www.narutoinfinity.online`, rồi mở launcher như bình thường.
 
 Cache chỉ có những gì bạn từng mở trong game. Nhân vật, bản đồ hay kỹ năng chưa từng xem sẽ thiếu hình.
-Không đưa các file này lên GitHub: chúng có bản quyền, và cache có thể chứa thông tin đăng nhập.
+Không đưa file game lên GitHub: chúng có bản quyền, và cache có thể chứa thông tin đăng nhập.
+
+### Chạy từng bước bằng tay
+
+```bash
+npm install
+copy .env.example .env
+npm run import-cache -- "C:\đường\dẫn\launcher\cache\global_cache\Cache"
+npm start
+```
+
+Trước đó, chép thư mục `cdn_rus` (bên trong có `Game`, `Resource`, `version`) vào `game-files/`. Khi đủ file, cửa sổ lệnh hiện `Game chạy ở cổng 9010`.
 
 ## Gói tin chưa hỗ trợ
 

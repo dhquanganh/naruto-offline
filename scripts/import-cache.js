@@ -46,9 +46,8 @@ export async function* readCache(dir) {
   }
 }
 
-async function main(dir) {
-  loadDotEnv();
-  const { gameFilesDir, gameRoot } = loadConfig();
+/** Chép file game trong cache ra gameFilesDir. Trả về số file thêm mới và số file đã có sẵn. */
+export async function importCache(dir, { gameFilesDir, gameRoot }) {
   let added = 0;
   let kept = 0;
   for await (const { url, body } of readCache(dir)) {
@@ -64,7 +63,7 @@ async function main(dir) {
     await writeFile(target, body);
     added += 1;
   }
-  console.log(`Thêm ${added} file, bỏ qua ${kept} file đã có.`);
+  return { added, kept };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
@@ -73,8 +72,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
     console.error('Cách dùng: npm run import-cache -- "<thư mục launcher>/cache/global_cache/Cache"');
     process.exit(1);
   }
-  await main(dir).catch((err) => {
+  loadDotEnv();
+  try {
+    const { added, kept } = await importCache(dir, loadConfig());
+    console.log(`Thêm ${added} file, bỏ qua ${kept} file đã có.`);
+  } catch (err) {
     console.error(err.code === 'ENOENT' ? `Không tìm thấy ${err.path}. Đây có phải thư mục Cache không?` : err);
     process.exitCode = 1;
-  });
+  }
 }

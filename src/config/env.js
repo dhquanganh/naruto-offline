@@ -25,7 +25,7 @@ export function loadConfig(env = process.env) {
   const result = schema.safeParse(env);
   if (!result.success) {
     const lines = result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`);
-    throw new Error(`Cấu hình .env không hợp lệ:\n${lines.join('\n')}`);
+    throw Object.assign(new Error(`Cấu hình .env không hợp lệ:\n${lines.join('\n')}`), { isConfigError: true });
   }
   const e = result.data;
   return {
