@@ -74,6 +74,12 @@ export class Battle {
     };
   }
 
+  /** Phần máu cả đội người chơi đã mất, từ 0 tới 1. */
+  get redLoss() {
+    const sum = (key) => this.teams.red.reduce((total, f) => total + f[key], 0);
+    return 1 - sum('hp') / sum('maxHp');
+  }
+
   get red() {
     return this.teams.red[this.current.red];
   }

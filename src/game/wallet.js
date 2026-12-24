@@ -46,6 +46,7 @@ export class Wallet {
   /** Những số trên thanh trạng thái không nằm trong nhân vật. */
   status() {
     return {
+      ...this.session.expeditions?.status(),
       vip: this.vip.level, vigourMax: VIGOUR_MAX, vigourBought: this.features.used('vigour'), cats: this.features.used('cat'),
       gestures: this.features.used('gesture'), gestureRounds: this.features.used('gestureRound'),
     };

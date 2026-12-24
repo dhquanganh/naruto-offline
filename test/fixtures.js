@@ -3,6 +3,7 @@ import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { STAGES } from '../src/game/data/chapters.js';
 import { ELITES } from '../src/game/data/elites.js';
+import { EXPEDITIONS, EXPEDITION_PLACES } from '../src/game/data/expeditions.js';
 import { QUESTS } from '../src/game/data/quests.js';
 import { PLACES } from '../src/game/data/world.js';
 
@@ -23,7 +24,7 @@ const monster = (id) =>
 /** Mọi quái mà các ải và nhiệm vụ nhắc tới. */
 const storyMonsters = () => {
   const questFoes = QUESTS.flatMap((q) => (q.objective.acts ?? []).flatMap((act) => act.foes ?? []));
-  return [...new Set([...[...STAGES.values()].flatMap((s) => s.foes), ...questFoes].map((f) => f.id)), ...ELITES.flatMap((e) => e.foes)];
+  return [...new Set([...[...STAGES.values()].flatMap((s) => s.foes), ...questFoes].map((f) => f.id)), ...ELITES.flatMap((e) => e.foes), ...EXPEDITIONS.flatMap((e) => e.squads.flat(2))];
 };
 /** Hai phó bản tinh anh đầu có 6 cửa, còn lại 8, giống bảng gốc. */
 const eliteRounds = ELITES.flatMap((e) =>
@@ -120,6 +121,7 @@ const TABLES = {
     card(MATE_CARD, MATE),
     card(90099, VETERAN),
     ...ELITES.map((e) => script(e.bonusItem)),
+    ...[110001, ...EXPEDITIONS.flatMap((e) => [e.costItem, ...e.bonusItems, ...e.gifts])].filter((id, i, all) => all.indexOf(id) === i).map((id) => script(id)),
     card(TSU, 0),
     ...[[0, 0, 0], [1, 30, 0], [2, 60, 0], [3, 120, 0], [4, 960, 0], [5, 0, 1]].map(([i, 查克拉, 碎片]) => xml('晶石', { 编号: 120000 + i, 道具名: `Tinh thể ${i}`, Icon编号: i + 1, 出售类型: -2, 道具价格: 4250, 查克拉, 碎片, 可叠加上限: 1 })),
     script(GIFT, { 脚本名: 'libao', Tips: 'Gói gồm:&lt;br&gt;Bạc*28 888&lt;br&gt;Cuộn thăng cấp nhẫn giả hạng B x3&lt;br&gt;Vé đua thú*9&lt;br&gt;Thẻ 90099*2' }),
@@ -140,7 +142,7 @@ const TABLES = {
     gem(GEM_ATTACK, 1, 1, 45), gem(GEM_ATTACK + 1, 1, 2, 45), gem(GEM_HP, 5, 1, 3), gem(161700, 15, 1, 1111),
     xml('碎片', { 编号: SHARD, 名字颜色: 1, 道具名: 'Mảnh', Icon编号: 30002, 出售类型: -2, 道具价格: 10, 合成装备ID: SHARD_PRODUCT, 可叠加上限: 4 }),
   ],
-  vip: [vipPerk(0, [10, 500, 1000, 2000]), vipPerk(2, [0, 500]), vipPerk(4, [1, 1]), vipPerk(5, [1, 2, 4]), vipPerk(6, [2, 4]), vipPerk(31, [0, 0, 0, 0, 1]), vipPerk(32, [3])],
+  vip: [vipPerk(0, [10, 500, 1000, 2000]), vipPerk(2, [0, 500]), vipPerk(4, [1, 1]), vipPerk(5, [1, 2, 4]), vipPerk(6, [2, 4]), vipPerk(31, [0, 0, 0, 0, 1]), vipPerk(18, [1, 3]), vipPerk(19, [0, 1]), vipPerk(36, [0, 1]), vipPerk(32, [3])],
   npcsell: [sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6), sale('SSScard', MATE_NEXT, 1, -6), sale('EquipVIP50', RECIPE, 30, TSU)],
 };
 export const COMPRESS_XML = Object.entries(TABLES).map(([name, rows]) => `<config>${rows.join('')}</config>${name}\r\n`).join('@');
@@ -167,7 +169,7 @@ export async function writeGameFiles(gameFilesDir) {
       cells.writeUInt16LE(y, o + 2);
     }
   }
-  for (const res of new Set([...Object.values(PLACES), ...STAGES.values()].map((p) => p.res))) {
+  for (const res of new Set([...Object.values(PLACES), ...Object.values(EXPEDITION_PLACES), ...STAGES.values()].map((p) => p.res))) {
     const dir = path.join(resourceDir, 'map', String(res));
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, `${res}.swf`), cells);

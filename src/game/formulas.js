@@ -86,6 +86,15 @@ export function stageStats(monster, { level, tough = 1, power = 1, boss = false 
 }
 
 /**
+ * Đối thủ trong một toán quái của chiến dịch: chỉ số theo cấp như trong ải, nhưng máu chia ra vì cả toán đánh nối nhau.
+ * power: độ khó riêng của mức khó.
+ */
+export function squadStats(monster, { level, count, power, boss }, strength) {
+  const stats = stageStats(monster, { level }, strength);
+  return { ...stats, hp: Math.round((stats.hp * power * (boss ? 1.4 : 1)) / count ** 0.85) };
+}
+
+/**
  * Đối thủ trong phó bản tinh anh. round: chỉ số của cửa trong bảng gốc, dùng các tỉ lệ (chí mạng, né tránh...) và
  * tốc độ của nó; máu và công tính lại theo cấp như trong ải. growth: cửa này mạnh hơn cửa đầu bao nhiêu lần; count: số đối thủ cùng ra trận;
  * power: độ khó riêng của phó bản.

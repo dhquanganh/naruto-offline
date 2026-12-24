@@ -132,6 +132,29 @@ export function eliteLoot({ level, foes }, round, { items, ninjas, monsters }, {
   return round % 2 ? chest : one(card ?? scroll);
 }
 
+// ---- Chiến dịch ----
+
+const JADE = 110_001; // Ngọc xanh, dùng để bồi dưỡng đồng đội
+/** Vật phẩm thưởng khi qua một chiến dịch. gift: mã gói quà qua lần đầu; jade: Ngọc xanh thưởng thêm vì qua trước hạn cấp. */
+export const expeditionItems = ({ gift, jade, level }, { items }) => [
+  ...one(gift ? items.get(gift) : null),
+  ...one(items.get(JADE), jade + 5 + Math.floor(level / 10)),
+];
+
+/** Ba hàng thẻ, mỗi hàng bốn phần thưởng: miễn phí, VIP, và nguyên bảo. Client chỉ vẽ món đầu tiên của mỗi thẻ. */
+export function cardPrizes({ level, expedition, difficulty }, { items }, random = Math.random) {
+  const scale = 1 + difficulty * 0.5;
+  const scroll = items.get(SCROLLS.find((s) => level >= s.from).id);
+  const money = (reward) => ({ reward, items: [] });
+  const thing = (item, count) => ({ reward: {}, items: one(item, Math.max(1, Math.round(count * scale))) });
+  const rows = [
+    [money({ silver: Math.round(20_000 * level * scale) }), money({ arcana: Math.round(30 * level * scale) }), thing(items.get(JADE), 5), money({ gateShards: Math.round(expedition * scale) })],
+    [money({ silver: Math.round(40_000 * level * scale) }), thing(scroll, 2), thing(items.get(JADE), 12), thing(items.get(CHESTS.SILVER), 2)],
+    [money({ gateShards: Math.round(4 * expedition * scale) }), thing(scroll, 4), thing(items.get(JADE), 25), thing(items.get(CHESTS.GOLD), 1)],
+  ].map((row) => row.filter((p) => p.items.length || Object.keys(p.reward).length));
+  return rows.map((row) => row.map((prize) => ({ prize, order: random() })).sort((a, b) => a.order - b.order).map((p) => p.prize));
+}
+
 // ---- Vật phẩm dùng được ----
 
 const GEM_BOX = { 250_101: 1, 250_106: 2, 250_107: 3 };

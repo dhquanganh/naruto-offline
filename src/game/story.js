@@ -189,8 +189,7 @@ export class Story {
     if (!this.run) return;
     this.run.fights += 1;
     this.run.turns += battle.turns;
-    const sum = (key) => battle.teams.red.reduce((total, f) => total + f[key], 0);
-    this.run.lost += 1 - sum('hp') / sum('maxHp');
+    this.run.lost += battle.redLoss;
     if (this.session.foesLeft === 0 && !this.drama) this.#nextAct(place);
   }
 
