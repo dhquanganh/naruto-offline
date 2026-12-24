@@ -39,7 +39,7 @@ export class Foster {
     this.session.send([S2C.FOSTER_INFO, { traininfo: this.#info(fighterId), favor: jade ? itemMsg.itemObject({ item: jade, count: 1 }) : {} }]);
   }
 
-  /** type 1: trả bằng nguyên bảo, cả bốn thuộc tính tăng 3. Không thì tốn một Ngọc xanh, mỗi thuộc tính tăng 0 tới 2. */
+  /** type 1: trả bằng nguyên bảo, cả bốn thuộc tính tăng 3. Không thì tốn một Ngọc xanh, một thuộc tính ngẫu nhiên tăng 1. */
   train({ fighterId, type }) {
     const { team } = this.session;
     if (!team.has(fighterId)) return;
@@ -54,9 +54,12 @@ export class Foster {
       if (!team.inventory.count(JADE)) return;
       team.inventory.take(JADE, 1);
     }
-    const gains = points.map(() => (paid ? PAID_GAIN : Math.floor(this.random() * 3)));
-    if (!gains.some(Boolean)) gains[Math.floor(this.random() * gains.length)] = 1;
-    this.state[this.#key(fighterId)] = points.map((p, i) => Math.min(cap, p + gains[i]));
+    if (paid) points.forEach((p, i) => { points[i] = Math.min(cap, p + PAID_GAIN); });
+    else {
+      const growing = points.map((_, i) => i).filter((i) => points[i] < cap);
+      points[growing[Math.floor(this.random() * growing.length)]] += 1;
+    }
+    this.state[this.#key(fighterId)] = points;
     this.features.set(FEATURE, this.state);
     this.session.send([S2C.FOSTER_RESULT, { traininfo: this.#info(fighterId) }]);
     team.refresh();

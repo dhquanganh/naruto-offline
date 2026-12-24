@@ -1,5 +1,6 @@
 import { DID } from './activity.js';
 import { BOSS_LEVELS, DESERT, FLEE_AT, KILL_REWARD, OPEN_LEVEL, PRICE, SPOTS, SUMMON_MINUTES, WINDOWS } from './data/boss.js';
+import { SLOT_KEY } from './bonds.js';
 import * as msg from './boss-messages.js';
 import { today } from './features.js';
 import { bossStats, monsterReward } from './formulas.js';
@@ -14,6 +15,7 @@ const JUMP_MS = 15_000;
 const CHEER_ARCANA = 25;
 const CHEER = { specialAttack: 500, attack: 300 }; // ghi trong lời mô tả nút cổ vũ
 const CHEER_MAX = 10;
+const TAILED_SHARDS = Array.from({ length: 9 }, (_, i) => 21_609 + i * 100); // tinh linh Nhất Vĩ tới Cửu Vĩ, 30 cái ghép thành khế ước
 const MAX_TURNS = 30; // hết từng này hiệp thì hai bên tạm lui, máu giữ nguyên
 const ANSWER = { ENTER: '@boss_enter', CALL: '@boss_call', CLOSE: '@close' };
 const clock = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
@@ -181,7 +183,8 @@ export class WorldBoss {
 
   #killed() {
     const { session } = this;
-    const items = [250_040, 250_041].map((id) => ({ item: this.game.data.items.get(id), count: 2 })).filter((i) => i.item);
+    const shard = TAILED_SHARDS[Math.floor(this.random() * TAILED_SHARDS.length)];
+    const items = [[250_040, 2], [250_041, 2], [SLOT_KEY, 1], [shard, 5]].map(([id, count]) => ({ item: this.game.data.items.get(id), count })).filter((i) => i.item);
     session.reward(KILL_REWARD, items);
     session.send(sceneMsg.awardHint(KILL_REWARD, items, this.game.itemMsg));
     session.story.happened('boss');

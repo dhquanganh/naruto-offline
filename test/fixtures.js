@@ -139,7 +139,7 @@ const TABLES = {
     ...[[BOOST_FLAT, 5065], [BOOST_RATE, 5066], [BOOST_OTHER, 5067]].map(([编号, buff编号]) => xml('buff道具', { 编号, 道具名: `Bùa ${编号}`, Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号, 可叠加上限: 999 })),
     xml('buff道具', { 编号: FORM_CARD, 道具名: 'Thẻ biến hình', Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号: 5072, 可叠加上限: 999 }),
     xml('buff道具', { 编号: PET_CARD, 道具名: 'Thẻ triệu hồi', Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号: 5074, 可叠加上限: 999 }),
-    ...[119003, 119738, 250018, 295034, 295040, 250013, 250016, 250017, 260031, 260034, 269951, 250120, 1998, 259504, 250117].map((id) => script(id)),
+    ...[295105, 295112, 119003, 119738, 250018, 295034, 295040, 250013, 250016, 250017, 260031, 260034, 269951, 250120, 1998, 259504, 250117].map((id) => script(id)),
     xml('藏宝图', { 编号: 230001, 道具名: 'Sách', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1 }),
     xml('晶石', { 编号: 120001, 道具名: 'Tinh thể', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1, 查克拉: 30, 碎片: 0 }),
     xml('图鉴卡', { 编号: 300000, 道具名: 'Thẻ hình', Icon编号: 1, 出售类型: -9, 道具价格: 5, 可叠加上限: 3, 怪物Appr: 1028, 属性1: 37, 数值1: 2 }),
@@ -170,6 +170,9 @@ const TABLES = {
   }))),
   petskill: [xml('Sheet1', { skillID: 1001, pet: 'x', icon: 1, skillname: 'Phản kích', tips: '', att: 3, num: 18 })],
   jiban: [[1, [MATE]], [2, [MATE, ELITE_MATE]]].map(([ID, ids]) => xml('Sheet1', { ID, 羁绊名称: `Nhóm ${ID}`, ...Object.fromEntries(ids.map((id, i) => [`id${i + 1}`, id])), att1: 3, num1: 5000, att2: 1101, num2: 9 })),
+  hyzl: [[3, 1, 5, 250017, [1, 2], [2, 3]], [12, 1, 3, -1, [1, 500]], [52, 1, 4, -2, [1, 10]], [11, 1, 5, -18, [400, 7]]].map(([ID, param, recommend, itemID, ...steps]) => xml('hyzl', {
+    index: ID, ID, param, name: 'Việc', Directions: '', recommend, Icon: 1, Uiindex: 1, levelmin: 0, levelmax: 999, itemID, ...Object.fromEntries(steps.flatMap(([no, amount], i) => [[`No${i + 1}`, no], [`Num${i + 1}`, amount]])), family: 1,
+  })),
   npcsell: [sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6), sale('SSScard', MATE_NEXT, 1, -6), sale('EquipVIP50', RECIPE, 30, TSU)],
 };
 export const COMPRESS_XML = Object.entries(TABLES).map(([name, rows]) => `<config>${rows.join('')}</config>${name}\r\n`).join('@');

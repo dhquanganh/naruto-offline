@@ -21,6 +21,7 @@ import { Farm } from './farm.js';
 import { Foster } from './foster.js';
 import { Gates } from './gates.js';
 import { Gestures } from './gestures.js';
+import { HokageRoad } from './hokage-road.js';
 import { LoginGifts } from './login-gifts.js';
 import { HIRE_CARD, USABLES, isHireCard } from './usables.js';
 import { Pets, isContract } from './pets.js';
@@ -152,6 +153,9 @@ export class PlayerSession {
     [C2S.CLUB_SHUFFLE]: (data) => this.club?.shuffle(data),
     [C2S.CLUB_PICK]: (data) => this.club?.pick(data),
     [C2S.CLUB_CLAIM]: () => this.club?.claim(),
+    [C2S.ROAD]: () => this.road?.send(),
+    [C2S.ROAD_BOX]: (data) => this.road?.openBox(data),
+    [C2S.ROAD_CLAIM]: (data) => this.road?.claim(data),
     [C2S.TRANSFORMS]: () => this.transform?.send(),
     [C2S.TRANSFORM_BUY]: () => this.transform?.buyPoints(),
     [C2S.TRANSFORM_TRAIN]: () => this.transform?.train(),
@@ -230,6 +234,7 @@ export class PlayerSession {
     this.bonds = null;
     this.gestures = null;
     this.activity = null;
+    this.road = null;
     this.loginGifts = null;
     this.team = null;
     this.shop = null;
@@ -340,6 +345,7 @@ export class PlayerSession {
   #startPlaying() {
     this.features = new Features(this.character.id);
     this.activity = new Activity(this);
+    this.road = new HokageRoad(this);
     this.loginGifts = new LoginGifts(this);
     this.wallet = new Wallet(this);
     this.gates = new Gates(this);

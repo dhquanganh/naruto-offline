@@ -59,6 +59,7 @@ export class Workshop {
     entry.refined = quality === entry.quality ? null : quality; // không đổi thì client không cho chọn
     this.inventory.store.update(entry);
     this.session.send(this.msg.refined({ ...entry, quality }));
+    this.session.activity?.record(DID.WASH);
   }
 
   refineSave({ guid, issave }) {

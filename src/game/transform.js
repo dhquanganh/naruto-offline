@@ -1,3 +1,4 @@
+import { DID } from './activity.js';
 import { LOOK } from './boosts.js';
 import { statsOfProp } from './equipment.js';
 import * as sceneMsg from './messages.js';
@@ -67,7 +68,8 @@ export class Transform {
   /** Mỗi điểm sức mạnh là một kinh nghiệm. amount: dùng tối đa bấy nhiêu điểm. */
   #train(amount) {
     const { state } = this;
-    let left = Math.min(amount, state.points);
+    const points = state.points;
+    let left = Math.min(amount, points);
     if (left <= 0 || state.level >= this.data.levels.length) return;
     const before = state.level;
     while (left > 0 && state.level < this.data.levels.length) {
@@ -83,6 +85,7 @@ export class Transform {
     }
     this.#save();
     this.#sendBase();
+    this.session.activity?.record(DID.TRANSFORM, { amount: points - state.points });
     if (state.level === before) return;
     this.sendBonus();
     this.session.team.refresh();

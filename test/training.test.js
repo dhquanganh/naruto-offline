@@ -79,7 +79,7 @@ describe('bồi dưỡng', () => {
     assert.deepEqual([info.traininfo.fighterId, total(info.traininfo), info.favor.id], [MATE, 0, JADE]);
     c.send(C2S.FOSTER, { fighterId: MATE });
     const { traininfo } = await c.json(S2C.FOSTER_RESULT);
-    assert.ok(total(traininfo) >= 1 && total(traininfo) <= 8);
+    assert.equal(total(traininfo), 1);
     assert.equal(count(JADE), 1);
     const again = await reloadWith(c, 'naruto', () => {});
     again.send(C2S.FOSTER_INFO, { fighterId: MATE });

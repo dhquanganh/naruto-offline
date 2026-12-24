@@ -1,3 +1,4 @@
+import { DID } from './activity.js';
 import { statsOfProp } from './equipment.js';
 import * as sceneMsg from './messages.js';
 import * as msg from './pet-messages.js';
@@ -148,6 +149,7 @@ export class Pets {
       if (!session.team.inventory.count(FRUIT)) return false;
       session.team.inventory.take(FRUIT, 1);
       pet.fed += 1;
+      session.activity?.record(DID.PET);
     }
     const luck = this.random();
     const times = luck < 0.03 ? 10 : luck < 0.28 ? 2 : 1;

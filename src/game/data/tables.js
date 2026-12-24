@@ -319,6 +319,12 @@ const parseFloor = (r) => ({
   prizes: Array.from({ length: 9 }, (_, i) => ({ id: num(r[`prize${i + 1}`]), count: num(r[`number${i + 1}`]), rate: num(r[`rate${i + 1}`]) })).filter((p) => p.id),
 });
 
+/** Con đường Hokage. steps: từng bậc { count: số lần phải làm, amount: số quà }; item: mã vật phẩm, âm là loại tiền. */
+const parseRoadTask = (r) => ({
+  id: num(r.ID), param: num(r.param), stars: num(r.recommend), from: num(r.levelmin), to: num(r.levelmax), item: num(r.itemID),
+  steps: Array.from({ length: 10 }, (_, i) => ({ count: num(r[`No${i + 1}`]), amount: num(r[`Num${i + 1}`]) })).filter((s) => s.count),
+});
+
 /** Boss thế giới. Trả về Map: mã boss -> Map: cấp -> chỉ số. */
 function parseBosses(xml) {
   const bosses = new Map();
@@ -357,6 +363,7 @@ export function parseGameData(tables) {
     tower: [...records(table('losttower'), 'Sheet1')].map(parseFloor),
     pets: parsePets(table('netpet'), table('petskill')),
     bonds: byId(table('jiban'), 'Sheet1', parseBond),
+    road: [...records(table('hyzl'), 'hyzl')].map(parseRoadTask).filter((t) => t.steps.length),
     transforms: parseTransforms(table('apprnew')),
     items: new Map([
       ...byId(item, '材料', parseItem(ITEM.MATERIAL)),

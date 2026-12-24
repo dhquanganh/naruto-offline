@@ -16,6 +16,8 @@ const LEVELS_ABOVE = 3;
 const BONUS = 3; // qua lần đầu trước hạn cấp thì thưởng gấp ba
 
 const today = () => new Date().toLocaleDateString('sv'); // năm-tháng-ngày theo giờ máy
+/** Sức mạnh biến hình mỗi trận: client ghi rằng phó bản tinh anh là nơi kiếm thứ này. Con số là ƯỚC LƯỢNG. */
+export const eliteTransform = (level) => level * 5;
 const eliteOf = (id) => ELITES.find((e) => e.id === id);
 const FRESH = { cleared: 0, claimed: 0, beaten: [], lineup: [] };
 
@@ -129,7 +131,7 @@ export class EliteTrials {
     session.fight({
       foes: foes.map((data) => ({ data })),
       background: elite.background,
-      spoils: () => ({ reward: session.battleSpoils({ level }), items: [] }),
+      spoils: () => ({ reward: { ...session.battleSpoils({ level }), transform: eliteTransform(level) }, items: [] }),
       won: () => {
         session.wallet.spendVigour();
         if (this.#state(id).lineup !== lineup) return; // trận kéo qua nửa đêm, phó bản đã làm lại từ đầu

@@ -2,8 +2,8 @@
 
 Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
-**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, 11 phó bản tinh anh, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
-**Chưa có:** linh thú, bát môn, biến hình, bang hội, chiến dịch, đấu trường. Bấm vào những chỗ này sẽ không có phản hồi.
+**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, 11 phó bản tinh anh, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, nguyên bảo và VIP, tinh lực, 7 chiến dịch, boss thế giới, tháp 100 tầng, bát môn, biến hình, linh thú, nông trại, ràng buộc, kết ấn, bồi dưỡng, rút thẻ, việc và quà hằng ngày, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
+**Chưa có:** hộ tống tìm kho báu, phó bản ẩn, thành tựu, quỹ trưởng thành và các sự kiện theo ngày lễ. **Không làm được một mình:** đấu trường, bang hội, bang chiến, đấu liên server, bạn bè. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Chơi trên Windows
 
@@ -38,7 +38,7 @@ Trước đó, chép thư mục `cdn_rus` (bên trong có `Game`, `Resource`, `v
 
 Bấm đúp **`admin.bat`**: trình duyệt mở trang quản lý, đã đăng nhập sẵn bằng tài khoản `admin`. Server chưa chạy thì file này mở luôn; đang chơi thì cứ để nguyên. Lần đầu, nó cấp quyền quản lý cho tài khoản `admin`, hoặc tạo tài khoản đó rồi hiện mật khẩu nếu chưa có. Cách khác: mở `http://localhost/admin` rồi đăng nhập.
 
-- **Nhân vật:** sửa cấp, bạc, vàng, bí kỹ, uy danh, số thẻ, tên, giới tính và hệ phái. Tài khoản chưa có nhân vật thì tạo luôn ở đây.
+- **Nhân vật:** sửa cấp, bạc, nguyên bảo, phiếu, bí kỹ, uy danh, số thẻ, tinh lực, kinh nghiệm VIP, tên, giới tính và hệ phái. Tài khoản chưa có nhân vật thì tạo luôn ở đây.
 - **Vật phẩm:** tìm theo tên hoặc mã, không cần gõ dấu; lọc theo loại, vị trí, màu. Bấm vào món để chọn số lượng, cường hóa và phẩm chất rồi thêm vào túi. Bấm món đang có để sửa hoặc xóa.
 - **Nhẫn giả:** bấm vào chân dung để thêm, không cần thẻ hay cấp; chọn bậc từ thấp nhất tới cao nhất; xếp đội hình.
 - **Kỹ năng, Cốt truyện:** đặt cấp kỹ năng và cấm thuật, chuyển tới một nhiệm vụ bất kỳ, đánh dấu phó bản tinh anh đã qua.
@@ -46,7 +46,7 @@ Bấm đúp **`admin.bat`**: trình duyệt mở trang quản lý, đã đăng n
 
 Người đang chơi thấy thay đổi ngay trong game. Riêng tên, hình dạng, cốt truyện và phó bản thì game báo ngắt kết nối, bấm nút trong thông báo để vào lại.
 
-Danh mục mặc định chỉ hiện những món có tác dụng trong bản offline. Món thuộc phần chưa làm (linh thú, sự kiện...) vẫn thêm được nếu đánh dấu *Hiện cả món chưa có tác dụng*. Món nào launcher chưa từng tải hình thì trang này hiện hình của món cùng họ, hoặc chân dung người ghi trên thẻ.
+Danh mục mặc định chỉ hiện những món có tác dụng trong bản offline. Món thuộc phần chưa làm (vật phẩm đổi quà lễ hội, biểu tượng chỉ để hiện...) vẫn thêm được nếu đánh dấu *Hiện cả món chưa có tác dụng*. Món nào launcher chưa từng tải hình thì trang này hiện hình của món cùng họ, hoặc chân dung người ghi trên thẻ.
 
 ## Cốt truyện và các chương
 
@@ -73,7 +73,7 @@ Nhiệm vụ nằm trong `src/game/data/quests.js`, chương và ải trong `cha
 - **Thưởng gấp ba:** qua trọn lần đầu khi chưa quá cấp quy định thì phần thưởng vượt ải nhân ba, trong bảng có biểu tượng *X3*. Hạn cấp giống bản gốc: 40, 40, 50, 60, 70, 80, 82, 87, 92, 97, 102.
 - **Đồng đội mới:** qua trọn bảy phó bản đầu thì lần lượt chiêu mộ được Kabuto, Konohamaru, Iruka, Haku, Zabuza, Temari, Kankuro. Bốn phó bản cuối rơi thẻ Orochimaru, đủ 50 thẻ thì chiêu mộ được.
 - **Càn quét:** phó bản từng qua trọn thì lấy hết thưởng trong ngày bằng một lần bấm.
-- **Mỗi ngày** các phó bản mở lại lúc 0 giờ theo đồng hồ máy. Muốn đi thêm thì bấm *Làm Mới*, tối đa 10 lần một ngày, giá 100, 200, 300 rồi 400 vàng.
+- **Mỗi ngày** các phó bản mở lại lúc 0 giờ theo đồng hồ máy. Muốn đi thêm thì bấm *Làm Mới*, số lần mỗi ngày tùy cấp VIP (dưới VIP 3 thì không có), giá 100, 200, 300 rồi 400 nguyên bảo.
 
 Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, cấp mở, hạn thưởng gấp ba, người mở khóa chiêu mộ, tốc độ và các tỉ lệ (né, đỡ, chí mạng...) của từng cửa. Bản offline tự đặt: số đối thủ mỗi cửa, máu và công, mức thưởng, giới hạn 10 lần làm mới. Độ khó chỉnh ở `power` trong `src/game/data/elites.js`.
 
@@ -85,17 +85,48 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 - **Thăng cấp nhẫn giả:** cũng trong bảng Chiêu mộ, cần *uy danh*, *số thẻ* và cuộn thăng cấp, đều có ở bãi luyện tập.
 - **Đội hình:** ba người ra trận lần lượt theo số vị trí, người trước gục thì người sau vào.
 
+## Tiền, VIP và tinh lực
+
+- **Nguyên bảo** chỉ có khi nạp: bấm *Top up* cạnh ảnh nhân vật, hoặc mở `http://localhost/nap`. Bản offline không thu tiền, chọn bao nhiêu được bấy nhiêu.
+- **Phiếu** (*Lễ kim*) kiếm từ nhiệm vụ, sao và quà. Phiếu tiêu được mọi chỗ cần nguyên bảo và luôn bị trừ trước.
+- **VIP:** nạp 1 nguyên bảo được 1 kinh nghiệm VIP, mỗi ngày đăng nhập được 5. Quyền lợi 12 cấp đọc từ bảng của game: thêm lượt, càn quét, tự động leo tháp... Mỗi cấp có một gói quà.
+- **Tinh lực:** tối đa 200, cứ 30 phút hồi 5. Mỗi lượt đánh ải hoặc phó bản tinh anh tốn 5, càn quét cũng vậy. Hết thì mua thêm hoặc ăn mì ramen.
+- **Mèo chiêu tài:** đổi nguyên bảo lấy bạc, mỗi ngày vài lượt theo VIP.
+- **Xem nhanh kết quả trận** tốn 2 nguyên bảo, từ VIP 6 thì miễn phí.
+
+## Chiến dịch, boss và tháp
+
+- **Chiến dịch** (cấp 40 trở lên): 7 chiến dịch, mỗi cái ba độ khó. Cả đội dùng chung một ống máu trong ngày; nói chuyện với Kakashi để sang bản đồ kế tiếp. Qua xong được chấm điểm và lật thẻ: hàng đầu miễn phí, hàng hai cho VIP, hàng ba tốn nguyên bảo. VIP 4 được càn quét.
+- **Boss thế giới** (cấp 30): Hoang mạc Lục Đạo mở lúc 12:30 và 19:30 theo giờ máy, mỗi lần 30 phút. Ngoài giờ thì nhờ Ibiki ở Làng Lá triệu hồi, mỗi ngày một lần. Máu boss và máu đội giữ nguyên giữa các trận, thua vẫn có thưởng theo sát thương. Hạ được boss thì nhận 5 triệu bạc, 5000 sức mạnh biến hình và tinh linh Vĩ thú.
+- **Tháp Lãng Quên** (cấp 50): 100 tầng, quái và đồ rơi đúng bảng của game. Thua mất 20% máu tháp. Mỗi ngày đặt lại miễn phí một lần. VIP 3 được tự động leo những tầng từng qua.
+
+## Tăng sức cho đội
+
+- **Bát môn:** cứ 10 cấp từ cấp 30 mở một cổng cho mỗi người. Tu luyện bằng năng lượng từ lò *Luyện tinh thể*, lên hạng bằng mảnh lõi.
+- **Biến hình:** luyện bằng sức mạnh biến hình (phó bản tinh anh, boss) để tăng chỉ số nhân vật chính và mở 69 hình. Biến hình đổi cả hình và chiêu lúc ra trận; bỏ chọn trong bảng nếu muốn giữ chiêu của mình. *Tiến hóa* thì dùng hình đó mãi mãi.
+- **Linh thú** (cấp 50): 28 loài, 1 tới 5 sao. Gom đủ tinh linh thì tự ghép thành khế ước, bấm đúp để triệu hồi. Cho ăn *Linh thú quả* để lên cấp, tối đa cấp 10; mỗi nhẫn giả mang một con. Tẩy luyện số sao tốn một khế ước cùng loài.
+- **Nông trại:** trồng, tưới, bắt sâu, nhổ cỏ, thu hoạch để lấy bạc và Linh thú quả. Cây lớn cạnh ruộng tích kinh nghiệm, tối đa 24 giờ.
+- **Ràng buộc:** có đủ các nhẫn giả của một nhóm thì kích hoạt được, rồi gắn cho một người để cộng chỉ số. Mỗi người ba ô, ô hai và ba mở bằng *Chứng nhận ràng buộc* hoặc 200 nguyên bảo.
+- **Bồi dưỡng** (nút *Foster* ở bảng Nhân vật): tốn Ngọc xanh từ chiến dịch, hoặc nguyên bảo.
+- **Kết ấn:** mỗi lượt ra ba ấn, trúng ấn đang cần thì nhận bí kỹ.
+- **Câu lạc bộ Nhẫn giả:** chia bốn thẻ, bỏ bớt thẻ không muốn, úp xuống rồi chọn một. Có lượt miễn phí theo giờ.
+
+## Việc và quà hằng ngày
+
+Bấm biểu tượng *Hoạt động* ở góc trên bên phải: **Con đường Hokage** (làm việc, nhận sao, mở hộp), **điểm tiên phong** và **điểm danh** tháng. Cạnh đó là **quà online** và **quà bảy ngày đầu**. Mọi thứ tính theo ngày trên đồng hồ máy.
+
 ## Trang bị, cửa hàng và vật phẩm
 
 - **Mặc đồ:** mở *Role* và *Bag* rồi bấm đúp vào món đồ. Chọn đồng đội ở cột phải bảng Nhân vật để mặc cho người đó. Mặc đủ số món cùng bộ thì có thêm máu, chakra và tấn công.
 - **Cường hóa** (*Enhance*): tốn bạc, luôn thành công, tối đa bằng cấp nhân vật. Nút bên phải cường hóa một mạch tới khi hết bạc hoặc chạm trần.
 - **Tẩy luyện:** trang thứ hai của bảng Cường hóa, mở từ cấp 40. Quay lại phẩm chất C đến SSS, xem kết quả rồi mới chọn giữ hay bỏ.
 - **Ngọc** (*Gem*): khảm vào trang bị, tháo ra không mất. Ba viên cùng loại ghép thành một viên cấp cao hơn.
-- **Cửa hàng** (*Shop*): trang bị thường mua bằng bạc, hàng hiếm bằng uy danh, ngọc và rương bằng vàng, thẻ ninja bằng số thẻ. Đồ vừa bán nằm ở trang *Chuộc lại* cho tới khi thoát game.
-- **Rèn:** mua công thức ở trang *Công thức*, bấm đúp để mở bảng rèn. Cần món gốc và nguyên liệu; trả thêm vàng thì giữ được cấp cường hóa và phẩm chất.
+- **Cửa hàng** (*Shop*): trang bị thường mua bằng bạc, hàng hiếm bằng uy danh, ngọc và rương bằng nguyên bảo hoặc phiếu, thẻ ninja bằng số thẻ. Đồ vừa bán nằm ở trang *Chuộc lại* cho tới khi thoát game.
+- **Rèn:** mua công thức ở trang *Công thức*, bấm đúp để mở bảng rèn. Cần món gốc và nguyên liệu; trả thêm nguyên bảo thì giữ được cấp cường hóa và phẩm chất.
 - **Bùa tăng sức:** bấm đúp để dùng, có tác dụng với cả đội trong thời gian ghi trên bùa, thoát game vẫn tính giờ.
 - **Bãi luyện tập và các ải** rơi trang bị, rương, ngọc; từ cấp 60 có thêm mảnh trang bị, gom đủ thì tự ghép. Tsu (cấp 50), Thiên địa ngọc bài (60), Tinh túy lục đạo (65) và Tinh túy vĩ thú (85) trận nào cũng có.
 - **Gói Ninja** có sẵn trong túi: mỗi mốc cấp mở được một gói.
+- **Vật phẩm đặc biệt:** mì ramen, thẻ ngẫu nhiên, thẻ thuê nhẫn giả một ngày, hộp may mắn, gói biến hình... khai báo trong `usables.js`. Trong 2.188 mã vật phẩm của game có 1.669 mã dùng được. Phần còn lại chủ yếu là biểu tượng để hiện phần thưởng, và vật phẩm đổi quà của những sự kiện mà luật chỉ có trên server gốc.
 - Túi 108 ô, kho 162 ô. Túi đầy thì đồ mới vào kho.
 
 Kỹ năng, buff, trang bị, ngọc, điều kiện chiêu mộ đọc thẳng từ bảng dữ liệu của game. Bảng đó không có công thức sát thương, giá nâng kỹ năng, giá cường hóa và tỉ lệ rơi đồ, nên các số này do bản offline tự đặt: sửa trong `formulas.js`, `pace.js` (thưởng cốt truyện), `skill-book.js`, `equipment.js`, `shop.js` và `loot.js`.
@@ -125,6 +156,13 @@ src/
     story.js            hội thoại NPC, nhiệm vụ, phân cảnh, diễn biến trong ải
     campaign.js         các chương: ải nào đã mở, sao, rương, thưởng sao, càn quét
     elite.js            phó bản tinh anh: vòng quay, thưởng, càn quét, làm mới mỗi ngày (gói tin ở elite-messages.js)
+    wallet.js, vip.js   nguyên bảo, phiếu, VIP, tinh lực, mèo chiêu tài
+    features.js         nơi các hệ thống nhỏ cất trạng thái, và đếm lượt trong ngày
+    expedition.js       chiến dịch; boss.js là boss thế giới; tower.js là tháp lãng quên
+    gates.js            bát môn và luyện tinh thể; transform.js là biến hình; pets.js là linh thú; farm.js là nông trại
+    bonds.js            ràng buộc; foster.js là bồi dưỡng; gestures.js là kết ấn; club.js là câu lạc bộ rút thẻ
+    activity.js         điểm tiên phong, điểm danh; hokage-road.js là việc hằng ngày; login-gifts.js là quà đăng nhập và online
+    usables.js          những vật phẩm bấm vào có tác dụng riêng
     pace.js             mức thưởng của cốt truyện và phó bản, tính theo cấp
     quest-log.js        tiến độ nhiệm vụ của một nhân vật
     team.js             đồng đội, đội hình, chiêu mộ
@@ -142,7 +180,7 @@ src/
     loadout.js, loot.js thanh kỹ năng trong trận; đồ rơi và hộp quà
     formulas.js         chỉ số, sát thương, kinh nghiệm (ước lượng, sửa ở đây)
     battle/             luật trận đấu: battle.js, combatant.js (một người), buffs.js, traits.js (thiên phú), encode.js
-    data/               đọc bảng dữ liệu, bản đồ; chapters.js (chương, ải), elites.js (phó bản tinh anh), quests.js (nhiệm vụ), world.js (làng, NPC)
+    data/               đọc bảng dữ liệu, bản đồ; chapters.js (chương, ải), elites.js (phó bản tinh anh), expeditions.js (chiến dịch), boss.js, quests.js (nhiệm vụ), world.js (làng, NPC)
   utils/        mật khẩu, kiểm tra dữ liệu, lớp lỗi
 ```
 
@@ -206,6 +244,9 @@ npm run user -- full-ninja <tên>
 - Trận nào cũng phải gửi gói phần thưởng trước kết quả, kể cả khi thua, nếu không client kẹt ở màn hình K.O.
 - Gói `OPENED_UIS` kèm danh sách hướng dẫn đã xem. Bỏ trống thì màn hướng dẫn của client khóa bảng vừa mở.
 - Bảng phó bản tinh anh chỉ có bốn ô cho mỗi phần thưởng, tính cả tiền lẫn vật phẩm; nhiều hơn thì client lỗi, còn số món thay đổi giữa các phó bản thì ô thừa vẫn hiện hình cũ. Nút *Làm Mới* chỉ hiện khi gói quyền lợi VIP cho phép, nên server gửi gói đó dù không có VIP.
+- Thêm một hệ thống nhỏ: viết một lớp nhận `session`, cất trạng thái bằng `session.features`, tạo nó trong `#startPlaying` của `player-session.js`, thêm mã bảng vào `OPENED_UIS`. Nếu nó cộng chỉ số thì thêm hàm `bonusOf(id)` vào `team.js` và tạo cả trong `game-master.js`, để trang quản lý tính đúng.
+- Bảng nào không có mã trong `OPENED_UIS` thì client không mở, và không báo gì.
+- Phần thưởng gửi bạc là chuỗi: gửi `"0"` thì client vẽ thêm một ô bạc trống.
 - Client tự dời vật phẩm vào ô trống đầu tiên rồi gửi lại vị trí cả túi, nên `inventory.js` chọn ô theo đúng cách đó.
 - Bản client này thiếu một dòng khai báo ở hai chỗ trong cửa hàng (hộp xác nhận mua, trang chuộc lại). Cách tránh nằm ở hàm `shop` trong `item-messages.js`.
 - Mười bốn nhân vật (Konan, Killer Bee, Tobirama...) thiếu `fight.swf` và `d04.swf` trong cache của launcher. `art/battle-art.js` dựng hai file này từ dáng đứng và dáng chạy trên bản đồ của chính người đó. Có file gốc thì server tự dùng file gốc.

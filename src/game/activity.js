@@ -2,8 +2,8 @@ import { S2C } from './commands.js';
 import { today } from './features.js';
 import { awardHint, awardObject } from './messages.js';
 
-/** Cột evt của bảng huoyuedu.xml. Những việc cần người chơi khác (đấu trường, bang chiến, cướp bóc...) không có ở đây. */
-export const DID = { LOGIN: 1, STRENGTHEN: 2, VIGOUR: 3, CAT: 4, GESTURE: 5, FOSTER: 6, GATE: 9, ELITE: 12, EXPEDITION: 13, BOSS: 14, FARM: 15, RECRUIT: 16, TOWER: 19, TOWER_TOP: 20 };
+/** Cột evt của bảng huoyuedu.xml; từ 101 là việc chỉ Con đường Hokage đếm. Những việc cần người chơi khác (đấu trường, bang chiến, cướp bóc...) không có ở đây. */
+export const DID = { LOGIN: 1, STRENGTHEN: 2, VIGOUR: 3, CAT: 4, GESTURE: 5, FOSTER: 6, GATE: 9, ELITE: 12, EXPEDITION: 13, BOSS: 14, FARM: 15, RECRUIT: 16, TOWER: 19, TOWER_TOP: 20, WASH: 101, TRANSFORM: 102, PET: 103 };
 
 const ITEM = { SCROLL_B: 250_501, SCROLL_A: 250_502, GEMS: 250_101, FEATHER: 250_013, JADE: 110_001, GOLD_CHEST: 250_040, SILVER_CHEST: 250_041, CARD_B: 250_120, CARD_A: 250_121, CARD_S: 250_122, SEAL: 250_017 };
 /** Mốc điểm tiên phong trong ngày và quà. ƯỚC LƯỢNG: bảng quà gốc chỉ có trên server của nhà phát hành. */
@@ -55,6 +55,7 @@ export class Activity {
 
   /** Ghi nhận người chơi vừa làm một việc. target: phó bản hay chiến dịch nào; amount: số lần, hoặc lượng tinh lực đã tiêu. */
   record(event, { target = 1, amount = 1 } = {}) {
+    this.session.road?.record(event, { target, amount });
     const state = this.#day();
     for (const row of this.rows.filter((r) => r.event === event && this.#open(r))) {
       const perStep = event === DID.VIGOUR ? row.param : 1;

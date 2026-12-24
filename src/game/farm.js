@@ -53,7 +53,7 @@ export class Farm {
 
   // ---- Gửi cho client ----
 
-  #crop = (f) => ({ count: 8 + this.state.level * 2, silver: 300 * this.session.character.level + 100 * f.seed, fruit: 6 + this.state.level });
+  #crop = (f) => ({ count: 8 + this.state.level * 2, silver: 300 * this.session.character.level + 100 * f.seed, fruit: 20 + this.state.level * 8 });
 
   #fieldView(f, pos) {
     const now = this.now();
