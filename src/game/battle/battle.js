@@ -1,65 +1,135 @@
-import { CHAKRA_MAX, CHAKRA_PER_TURN, damage, rollHit } from '../formulas.js';
+import { CHAKRA_PER_TURN, chance, damage, rollHit } from '../formulas.js';
+import { FUNC, RESISTED_BY, SAMEHADA, SEAL_ARTS, applyRate, ignoredStats } from './buffs.js';
+import { Combatant } from './combatant.js';
+import { combine } from './traits.js';
 
 export const RED_WIN = 0;
 export const BLUE_WIN = 1;
 export const DRAW = 2;
 
-const MAX_TURNS = 200;
-const STUN_BUFF = 10_001;
-// Loại hiệu ứng phụ trong bảng kỹ năng.
-const EFFECT_BUFF = 3;
-const EFFECT_QTE = 4;
-const EFFECT_COMBO = 5;
+const MAX_TURNS = 300;
+
+/** Loại hiệu ứng trong bảng kỹ năng. */
+export const EFFECT = {
+  HP: 1, // hồi hoặc trừ máu ngay
+  CHAKRA: 2,
+  BUFF: 3,
+  QTE: 4, // nhân sát thương khi người chơi bấm đúng nhịp
+  COMBO: 5, // đánh nhiều nhịp, bỏ qua kỹ năng bị động
+  LIFESTEAL: 6,
+  IGNORE_STAT: 7,
+  STEAL_CHAKRA: 8,
+  HP_FROM_CHAKRA: 9,
+  COUNTER: 10, // chỉ có ở kỹ năng bị động: trả lại một phần sát thương vừa chặn
+  EXPLODE: 11, // chỉ có ở kỹ năng bị động: nổ khi chết
+};
+/** Loại kỹ năng bị động. 1 và 2 đều chặn trọn một đòn. */
+const PASSIVE_SURVIVE = 4;
+const PASSIVE_EXPLODE = 5;
+
+const HEAL_EFFECT = 10_004;
+const HP_LOW = 0.5;
+
+const find = (effects, type) => effects.find((e) => e.type === type);
+const cut = (amount, cap) => (cap > 0 ? Math.min(amount, cap) : amount);
 
 /**
- * Một trận 1 đấu 1. Đỏ là người chơi, xanh là quái. Client xin từng lượt; mỗi lượt là hành động của một bên.
- * Lớp này chỉ tính toán, việc đóng gói nằm ở encode.js.
+ * Một trận đấu giữa hai đội, mỗi bên lần lượt đưa từng người ra. Đỏ là người chơi.
+ * Client xin từng lượt; mỗi lượt là hành động của một bên. Lớp này chỉ tính toán và ghi lại diễn biến,
+ * việc đóng gói nằm ở encode.js.
  */
 export class Battle {
-  constructor({ red, blue, skills, random = Math.random }) {
+  /** red, blue: danh sách nhẫn giả theo thứ tự ra trận. data: bảng dữ liệu (cần buffs). arts: cấm thuật của người chơi. */
+  constructor({ red, blue, data, arts = [], random = Math.random }) {
     this.random = random;
-    this.skills = skills;
-    this.red = this.#prepare(red);
-    this.blue = this.#prepare(blue);
-    this.redActs = red.speed >= blue.speed;
+    this.data = data;
+    this.teams = { red: this.#team(red, true), blue: this.#team(blue, false) };
+    this.current = { red: 0, blue: 0 };
+    this.arts = arts.map((art) => ({ art, readyIn: 0 }));
     this.auto = false;
-    this.queued = null;
+    this.queuedSkill = null;
+    this.queuedArt = null;
     this.turns = 0;
     this.result = null;
+    this.#startDuel();
   }
 
-  #prepare(fighter) {
+  #team(specs, isRed) {
+    const team = combine(...specs.map((s) => s.traits?.team));
+    return specs.map((spec) => new Combatant({ ...spec, ...this.#auraStats(spec, team), traits: combine(spec.traits?.self, team) }, isRed));
+  }
+
+  /** Phần chỉ số mà thiên phú của đồng đội cộng cho cả đội. */
+  #auraStats(spec, team) {
+    const rate = (key) => 1 + (team[`${key}Rate`] ?? 0);
+    const flat = Object.fromEntries(['crit', 'toughness', 'hit', 'dodge', 'block', 'pierce', 'lethal'].map((k) => [k, spec[k] + (team[k] ?? 0)]));
     return {
-      ...fighter,
-      maxHp: fighter.hp,
-      energy: Math.min(CHAKRA_MAX, fighter.chakra),
-      stunned: 0,
-      skills: fighter.skills.map((id) => this.skills.get(id)).filter(Boolean).map((skill) => ({ skill, readyIn: 0 })),
+      ...flat,
+      hp: Math.round(spec.hp * rate('hp')),
+      attack: spec.attack.map((v) => Math.round(v * rate('attack'))),
+      defense: spec.defense.map((v) => Math.round(v * rate('defense'))),
+      specialDefense: Math.round(spec.specialDefense * rate('specialDefense')),
+      chakra: spec.chakra + (team.startChakra ?? 0),
     };
   }
 
-  #usable = (fighter, slot) => slot && slot.readyIn === 0 && fighter.energy >= slot.skill.cost;
+  get red() {
+    return this.teams.red[this.current.red];
+  }
 
-  /** Người chơi bấm kỹ năng: xếp hàng cho lượt kế tiếp. Trả về kỹ năng, hoặc null nếu chưa dùng được. */
+  get blue() {
+    return this.teams.blue[this.current.blue];
+  }
+
+  /** Hai người mới gặp nhau: ai nhanh hơn đánh trước. */
+  #startDuel() {
+    const { red, blue } = this;
+    this.duelTurns = 0;
+    this.strikes = { red: 0, blue: 0 };
+    this.redActs = red.stat('speed') >= blue.stat('speed');
+    this.queuedSkill = null;
+    for (const [self, enemy] of [[red, blue], [blue, red]]) {
+      if (self.greeted) continue;
+      self.greeted = true;
+      const { stealChakra, randomStance } = self.traits;
+      if (stealChakra) self.changeEnergy(-enemy.changeEnergy(-enemy.energy * stealChakra));
+      if (randomStance) self.stacks[this.random() < 0.5 ? 'specialAttack' : 'specialDefense'] = randomStance;
+    }
+  }
+
+  /** Lượt thứ mấy của cặp đấu hiện tại, bắt đầu từ 1. */
+  get round() {
+    return Math.floor(this.duelTurns / 2) + 1;
+  }
+
+  /** Thiên phú kiểu "có hiệu lực N lượt đầu". */
+  #during = (fighter, key) => this.round <= (fighter.traits[key] ?? 0);
+
+  // ---- Lệnh của người chơi ----
+
+  #usable(fighter, slot) {
+    return slot.readyIn === 0 && fighter.energy >= slot.skill.cost && !fighter.silenced;
+  }
+
+  /** Xếp kỹ năng cho lượt kế tiếp. Trả về kỹ năng, hoặc null nếu chưa dùng được. */
   queueSkill(index, poweredUp) {
-    const slot = this.red.skills[index];
-    if (this.result !== null || !this.#usable(this.red, slot)) return null;
-    this.queued = { slot, poweredUp: Boolean(poweredUp) };
+    const slot = this.red.slots[index];
+    if (this.result !== null || !slot?.skill || !this.#usable(this.red, slot)) return null;
+    this.queuedSkill = { slot, poweredUp: Boolean(poweredUp) };
     return slot.skill;
   }
 
-  #choose(fighter, isRed) {
-    if (isRed && this.queued) {
-      const { queued } = this;
-      this.queued = null;
-      return queued;
-    }
-    if (isRed && !this.auto) return null;
-    const slot = fighter.skills.findLast((s) => s.skill.power > 0 && this.#usable(fighter, s));
-    return slot ? { slot, poweredUp: false } : null;
+  queueArt(index) {
+    const slot = this.arts[index];
+    if (this.result !== null || this.queuedArt || slot?.readyIn !== 0) return null;
+    if (this.#during(this.blue, 'sealArts') || this.red.hasBuff(SEAL_ARTS)) return null;
+    this.queuedArt = slot;
+    return slot.art;
   }
 
-  /** Tính một lượt. Trả về mô tả để client phát lại. */
+  // ---- Một lượt ----
+
+  /** Tính một lượt. Trả về diễn biến để client phát lại. */
   nextTurn() {
     if (this.result !== null) throw new Error('Trận đấu đã kết thúc');
     const isRed = this.redActs;
@@ -67,59 +137,393 @@ export class Battle {
     this.redActs = !isRed;
     this.turns += 1;
 
-    const turn = { isRed, stunned: self.stunned > 0, skill: null, hits: [], buffs: [], energyGain: 0 };
-    if (turn.stunned) self.stunned -= 1;
-    else this.#attack(turn, self, enemy, this.#choose(self, isRed));
-
-    // Giảm ở cuối lượt, khớp với cách client đếm: hồi 3 lượt nghĩa là dùng lại được ở lượt thứ ba sau đó.
-    for (const slot of self.skills) slot.readyIn = Math.max(0, slot.readyIn - 1);
-    turn.energyGain = Math.min(CHAKRA_PER_TURN, CHAKRA_MAX - self.energy);
-    self.energy += turn.energyGain;
-    turn.red = { hp: this.red.hp, energy: this.red.energy };
-    turn.blue = { hp: this.blue.hp, energy: this.blue.energy };
-
-    if (enemy.hp === 0) this.result = isRed ? RED_WIN : BLUE_WIN;
-    else if (this.turns >= MAX_TURNS) this.result = DRAW;
+    // ticks: máu và chakra thay đổi đầu lượt của người ra đòn; end: phản hồi cuối lượt.
+    const turn = { isRed, ticks: [], art: null, action: null, end: [], change: null };
+    this.#startOfTurn(turn, self, enemy);
+    if (self.alive) {
+      if (isRed) this.#useArt(turn, self, enemy);
+      if (!self.stunned) this.#act(turn, self, enemy);
+    }
+    this.#endOfTurn(turn, self, enemy);
+    this.#settle(turn, self, enemy);
     return turn;
   }
 
-  #attack(turn, self, enemy, choice) {
-    let power = 1;
-    let times = 1;
-    if (choice) {
-      const { slot, poweredUp } = choice;
-      const { skill } = slot;
-      turn.skill = skill;
-      turn.poweredUp = poweredUp;
-      self.energy -= skill.cost;
-      slot.readyIn = skill.cooldown;
-      power = skill.power;
-      for (const e of skill.effects) {
-        if (e.type === EFFECT_QTE && poweredUp) power *= e.value;
-        // Đòn liên hoàn: mỗi nhịp gây value phần sát thương.
-        if (e.type === EFFECT_COMBO) {
-          times = Math.max(1, e.rounds);
-          power *= e.value;
-        }
+  #startOfTurn(turn, self, enemy) {
+    const { traits } = self;
+    const hp = (amount) => {
+      const changed = amount && self.alive ? self.changeHp(amount) : 0;
+      if (changed) turn.ticks.push({ type: 'hp', value: changed });
+    };
+    const chakra = (amount) => {
+      const changed = amount ? self.changeEnergy(amount) : 0;
+      if (changed) turn.ticks.push({ type: 'energy', value: changed });
+    };
+
+    for (const b of self.all(FUNC.DAMAGE_OVER_TIME)) {
+      const loss = cut(applyRate(self.maxHp, b.value), b.cap);
+      hp(traits.bleedHeals ? this.#healing(self, enemy, loss) : -loss);
+    }
+    if (enemy.traits.auraHp) hp(-self.maxHp * enemy.traits.auraHp);
+    if (!self.alive) return;
+
+    for (const b of self.all(FUNC.HEAL_OVER_TIME)) hp(this.#healing(self, enemy, cut(applyRate(self.maxHp, b.value), b.cap)));
+    if (traits.regenHp) hp(this.#healing(self, enemy, cut(self.maxHp * traits.regenHp, traits.regenHpCap)));
+    if (traits.regenLost) hp(this.#healing(self, enemy, (self.maxHp - self.hp) * traits.regenLost));
+    if (traits.regenPerChakra) hp(this.#healing(self, enemy, self.energy * traits.regenPerChakra));
+
+    chakra(-self.sum(FUNC.CHAKRA_DRAIN) - (enemy.traits.auraChakra ?? 0));
+    if (traits.evadeForChakra && self.energy >= traits.evadeForChakra) chakra(-traits.evadeForChakra);
+    if (this.#canGainChakra(self, enemy)) {
+      const samehada = self.hasBuff(SAMEHADA) ? 10 : 0;
+      chakra(self.sum(FUNC.CHAKRA_REGEN) + (traits.regenChakra ?? 0) + samehada);
+      if (samehada && this.random() < 0.25) chakra(Math.min(75, -enemy.changeEnergy(-Math.min(75, enemy.energy * 0.1))));
+    }
+    if (traits.cleanse && this.random() < traits.cleanse) {
+      const bad = self.buffs.find((b) => b.fromEnemy);
+      if (bad) {
+        self.removeBuff(bad.id);
+        turn.end.push({ red: self.isRed, kind: 'buffRemove', id: bad.id });
       }
     }
-    for (let i = 0; i < times && enemy.hp > 0; i += 1) {
-      const roll = rollHit(self, enemy, this.random);
-      const dealt = roll.missed ? 0 : Math.min(enemy.hp, damage(self, enemy, { power, special: Boolean(choice), ...roll }, this.random));
-      enemy.hp -= dealt;
-      turn.hits.push({ ...roll, damage: dealt });
-    }
-    if (choice && enemy.hp > 0 && turn.hits.some((h) => !h.missed)) this.#applyBuffs(turn, enemy, choice.slot.skill);
   }
 
-  // Hiện mới có choáng. Các buff khác trong bảng dữ liệu chưa được tính.
-  #applyBuffs(turn, enemy, skill) {
-    for (const e of skill.effects) {
-      if (e.type !== EFFECT_BUFF || e.buff !== STUN_BUFF || !e.onEnemy) continue;
-      if (this.random() * 10_000 >= e.chance) continue;
-      enemy.stunned = Math.max(enemy.stunned, e.rounds);
-      turn.buffs.push(e);
+  #canGainChakra = (self, enemy) => !self.silenced && !this.#during(enemy, 'enemyNoChakra');
+
+  /** Lượng máu hồi được sau khi tính các hiệu ứng cản hồi máu. */
+  #healing(self, enemy, amount) {
+    if (this.#during(enemy, 'enemyNoHeal')) return 0;
+    const less = self.sum(FUNC.LESS_HEALING) + (enemy.traits.enemyNoHealRate ?? 0);
+    return amount * Math.max(0, 1 - less);
+  }
+
+  // ---- Ra đòn ----
+
+  #choose(self, isRed) {
+    if (isRed && this.queuedSkill) {
+      const { queuedSkill } = this;
+      this.queuedSkill = null;
+      if (this.#usable(self, queuedSkill.slot)) return queuedSkill;
     }
+    if (isRed && !this.auto) return null;
+    const ready = self.skills.filter((slot) => this.#usable(self, slot));
+    const heals = (slot) => slot.skill.effects.some((e) => !e.onEnemy && e.type === EFFECT.HP && e.value > 0);
+    const wounded = self.hp < self.maxHp * HP_LOW;
+    const slot =
+      (wounded && ready.find(heals)) ||
+      ready.findLast((s) => s.skill.power > 0) ||
+      ready.find((s) => !heals(s) && s.skill.effects.some((e) => e.type === EFFECT.BUFF && !self.hasBuff(e.buff)));
+    return slot ? { slot, poweredUp: false } : null;
+  }
+
+  #act(turn, self, enemy) {
+    const choice = this.#choose(self, turn.isRed);
+    const skill = choice?.slot.skill ?? null;
+    const effects = skill?.effects ?? [];
+    const side = turn.isRed ? 'red' : 'blue';
+    this.strikes[side] += 1;
+
+    // suites: mỗi phần tử là phản hồi của một nhịp đánh.
+    const action = { skill, poweredUp: choice?.poweredUp ?? false, suites: [], combo: 0 };
+    turn.action = action;
+    if (skill) {
+      self.changeEnergy(-skill.cost);
+      choice.slot.readyIn = skill.cooldown;
+      if (skill.cost) turn.end.push({ red: self.isRed, kind: 'energy', value: -skill.cost });
+      this.#gainStacks(self);
+    }
+
+    const plan = this.#plan(self, enemy, skill, action.poweredUp, side);
+    if (plan.power > 0) this.#strike(turn, self, enemy, plan);
+    if (skill) this.#skillEffects(turn, self, enemy, effects, plan);
+    if (!skill && plan.landed && enemy.alive && self.traits.doubleStrike && this.random() < self.traits.doubleStrike) {
+      this.#strike(turn, self, enemy, { ...plan, landed: 0, total: 0 });
+    }
+    if (skill && enemy.traits.skillBurn && enemy.energy >= enemy.traits.skillBurnChakra && self.alive) {
+      enemy.changeEnergy(-enemy.traits.skillBurnChakra);
+      this.#changeHp(turn, self, -self.maxHp * enemy.traits.skillBurn);
+    }
+  }
+
+  #gainStacks(self) {
+    for (const { stat, per, max } of self.traits.onSkill ?? []) {
+      // Thiên phú loại này cộng cho mọi người trong đội.
+      for (const mate of self.isRed ? this.teams.red : this.teams.blue) {
+        mate.stacks[stat] = Math.min(max, (mate.stacks[stat] ?? 0) + per);
+      }
+    }
+  }
+
+  /** Tính trước các hệ số của đòn đánh. */
+  #plan(self, enemy, skill, poweredUp, side) {
+    const { traits } = self;
+    const effects = skill?.effects ?? [];
+    const combo = find(effects, EFFECT.COMBO);
+    let power = skill ? skill.power : 1;
+    if (poweredUp) power *= find(effects, EFFECT.QTE)?.value || 1;
+    if (skill && traits.secondStrike && this.strikes[side] === 2) power *= 2;
+    if (enemy.stunned && traits.vsStunned) power *= 1 + traits.vsStunned;
+    if (traits.vsSchool === enemy.school) power *= 1 + traits.vsSchoolBonus;
+    if (!skill && enemy.traits.normalTaken) power *= enemy.traits.normalTaken;
+    if (this.round <= (enemy.traits.enemyWeakRounds ?? 0)) power *= 1 - enemy.traits.enemyWeak;
+
+    const ignored = new Set();
+    for (const e of effects) {
+      if (e.type === EFFECT.IGNORE_STAT && chance(e.chance, this.random)) for (const stat of ignoredStats(e.value)) ignored.add(stat);
+    }
+    if (this.#during(self, 'ignoreDodge')) ignored.add('dodge');
+    if (this.#during(self, 'ignoreBlock')) ignored.add('block');
+    return {
+      skill,
+      power: combo ? power * combo.value : power,
+      times: combo ? Math.max(1, combo.rounds) : 1,
+      combo: Boolean(combo),
+      ignored,
+      sure: Boolean(traits.secondStrike && this.strikes[side] === 2),
+      crit: Boolean(traits.firstCrit && this.strikes[side] === 1 && self.stat('crit') > enemy.stat('toughness')),
+      landed: 0,
+      total: 0, // sát thương đã gây ra
+    };
+  }
+
+  #strike(turn, self, enemy, plan) {
+    const { action } = turn;
+    if (plan.combo) action.combo = plan.times;
+    const guard = plan.combo ? null : this.#guard(self, enemy);
+    for (let i = 0; i < plan.times && enemy.alive; i += 1) {
+      const suite = [];
+      action.suites.push(suite);
+      const roll = rollHit(self.stat, (key) => (plan.ignored.has(key) ? 0 : enemy.stat(key)), this.random, plan);
+      if (roll.missed || this.#evades(enemy, plan)) {
+        suite.push({ red: enemy.isRed, kind: 'avoid' });
+        continue;
+      }
+      const amount = this.#amount(self, enemy, plan, roll);
+      if (guard) {
+        this.#block(turn, suite, self, enemy, guard, amount);
+        return;
+      }
+      plan.landed += 1;
+      const dealt = -enemy.changeHp(-this.#absorb(turn, enemy, amount));
+      plan.total += dealt;
+      suite.push({ red: enemy.isRed, kind: 'injured', damage: dealt, crit: roll.crit, blocked: roll.blocked });
+      this.#afterHit(turn, suite, self, enemy, plan, dealt);
+    }
+  }
+
+  #evades(enemy, { skill }) {
+    const { traits } = enemy;
+    if (!skill && traits.avoidNormal) return true;
+    const ready = (traits.evadeForChakra && enemy.energy >= traits.evadeForChakra) || (traits.evadeAtChakra && enemy.energy >= traits.evadeAtChakra);
+    return Boolean(ready) && this.random() < traits.evadeChance;
+  }
+
+  #amount(self, enemy, plan, roll) {
+    const guard = (key) => (plan.ignored.has(key) ? 0 : enemy.stat(key));
+    let amount = damage(self.stat, guard, self.school, { power: plan.power, special: Boolean(plan.skill), ...roll }, this.random);
+    if (self.traits.bodyAtHighChakra && self.energy >= self.traits.bodyAtHighChakra && self.school === 0) amount *= 2;
+    const { traits } = enemy;
+    amount *= 1 + enemy.sum(FUNC.MORE_DAMAGE_TAKEN) + enemy.marks * (self.traits.markDamage ?? 0);
+    let less = enemy.sum(FUNC.LESS_DAMAGE_TAKEN) - (traits.damageTaken ?? 0);
+    if (traits.chakraShield) less += Math.min(traits.chakraShieldMax, (enemy.energy * traits.chakraShield) / 100);
+    amount *= Math.max(0.1, 1 - less);
+    if (plan.skill && traits.chakraWard && this.round <= 5 && enemy.energy > self.energy && this.random() < traits.chakraWard) amount = 1;
+    return Math.max(1, Math.round(amount));
+  }
+
+  /** Buff Izanagi: có tỉ lệ không mất máu mà còn hồi. Trả về sát thương còn lại. */
+  #absorb(turn, enemy, amount) {
+    const buff = enemy.all(FUNC.ABSORB)[0];
+    if (!buff || !chance(buff.chance, this.random)) return amount;
+    this.#changeHp(turn, enemy, amount * buff.value);
+    return 0;
+  }
+
+  /** Kỹ năng bị động đỡ trọn đòn của đối thủ, nếu kích hoạt được. */
+  #guard(self, enemy) {
+    if (this.#during(self, 'sealPassives') || enemy.stunned) return null;
+    const slot = enemy.passives.find((p) => p.passive.kind < PASSIVE_SURVIVE && p.readyIn === 0);
+    if (!slot || !chance(slot.passive.chance, this.random)) return null;
+    slot.readyIn = slot.passive.cooldown;
+    return slot.passive;
+  }
+
+  #block(turn, suite, self, enemy, passive, amount) {
+    suite.push({ red: enemy.isRed, kind: 'passive', passive });
+    for (const e of passive.effects) {
+      if (e.type === EFFECT.LIFESTEAL) this.#changeHp(turn, enemy, cut(amount * e.value, e.cap));
+      else if (e.type === EFFECT.COUNTER) this.#changeHp(turn, self, -cut(amount * e.value, e.cap));
+      else if (e.type === EFFECT.BUFF) this.#applyBuff(turn, enemy, self, e);
+    }
+  }
+
+  #afterHit(turn, suite, self, enemy, plan, dealt) {
+    const steal = find(plan.skill?.effects ?? [], EFFECT.LIFESTEAL);
+    const rate = (steal?.value ?? 0) + (self.traits.lifesteal ?? 0);
+    if (rate) {
+      const healed = self.changeHp(this.#healing(self, enemy, cut(dealt * rate, steal?.cap)));
+      if (healed) suite.push({ red: self.isRed, kind: 'suck', value: healed });
+    }
+    const drained = find(plan.skill?.effects ?? [], EFFECT.STEAL_CHAKRA)?.value ?? 0;
+    const taken = -enemy.changeEnergy(-(drained + enemy.energy * (self.traits.drainOnHit ?? 0)));
+    if (taken) {
+      self.changeEnergy(taken);
+      turn.end.push({ red: enemy.isRed, kind: 'energy', value: -taken }, { red: self.isRed, kind: 'energy', value: taken });
+    }
+    let reflected = dealt * (enemy.traits.reflect ?? 0);
+    for (const b of enemy.all(FUNC.REFLECT)) reflected += cut(dealt * b.value, b.cap);
+    if (reflected >= 1) suite.push({ red: self.isRed, kind: 'reflect', value: self.changeHp(-reflected) });
+    if (enemy.traits.toxicSkin) this.#changeHp(turn, self, -self.maxHp * enemy.traits.toxicSkin);
+    if (self.traits.markDamage) enemy.marks = Math.min(self.traits.markMax, enemy.marks + 1);
+    if (self.traits.weakenChance && this.random() < self.traits.weakenChance) {
+      this.#applyBuff(turn, enemy, self, { buff: 10_011, onEnemy: true, chance: 10_000, value: 0.6, rounds: 2, effectId: 0, cap: 0, proc: 0 });
+    }
+  }
+
+  // ---- Hiệu ứng ----
+
+  /** Hiệu ứng kèm theo kỹ năng. Hiệu ứng lên đối thủ chỉ có khi đòn trúng, trừ kỹ năng không gây sát thương. */
+  #skillEffects(turn, self, enemy, effects, { power, landed }) {
+    for (const e of effects) {
+      const target = e.onEnemy ? enemy : self;
+      if (!target.alive || (e.onEnemy && power > 0 && !landed)) continue;
+      this.#effect(turn, self, enemy, target, e);
+    }
+  }
+
+  #effect(turn, self, enemy, target, e) {
+    if (e.type === EFFECT.BUFF) this.#applyBuff(turn, target, target === self ? enemy : self, e);
+    else if (e.type === EFFECT.HP && e.value && chance(e.chance, this.random)) {
+      const amount = applyRate(target.maxHp, e.value);
+      const size = cut(Math.abs(amount), e.cap);
+      this.#changeHp(turn, target, amount > 0 ? this.#healing(self, enemy, size) : -size);
+    } else if (e.type === EFFECT.CHAKRA && chance(e.chance, this.random)) {
+      const changed = target.changeEnergy(applyRate(target.energy, e.value));
+      if (changed) turn.end.push({ red: target.isRed, kind: 'energy', value: changed });
+    } else if (e.type === EFFECT.HP_FROM_CHAKRA) {
+      this.#changeHp(turn, target, this.#healing(self, enemy, cut(target.energy * e.value, e.cap)));
+    }
+  }
+
+  #changeHp(turn, target, amount) {
+    const changed = target.changeHp(amount);
+    if (changed) turn.end.push({ red: target.isRed, kind: 'hp', value: changed, effectId: changed > 0 ? HEAL_EFFECT : 0 });
+  }
+
+  /** other: người đứng đối diện target. */
+  #applyBuff(turn, target, other, e) {
+    const info = this.data.buffs.get(e.buff);
+    if (!info) return;
+    if (e.onEnemy && info.func === FUNC.STUN && target.traits.reflectControl) {
+      this.#applyBuff(turn, other, target, { ...e, onEnemy: false });
+      return;
+    }
+    let odds = e.chance || 10_000;
+    const resist = target.sum(RESISTED_BY.get(info.func)) + (info.func === FUNC.STUN ? target.traits.resistControl ?? 0 : 0);
+    if (e.onEnemy && resist) odds = resist <= 1 ? odds * (1 - resist) : odds - resist;
+    if (!chance(odds, this.random)) return;
+    const buff = target.addBuff(info, { ...e, chance: e.proc || e.chance, effectId: e.effectId || info.effectId });
+    buff.fromEnemy = e.onEnemy;
+    turn.end.push({ red: target.isRed, kind: 'buffAdd', buff });
+  }
+
+  #useArt(turn, self, enemy) {
+    const slot = this.queuedArt;
+    if (!slot) return;
+    this.queuedArt = null;
+    slot.readyIn = slot.art.cooldown;
+    const before = turn.end.length;
+    for (const e of slot.art.effects) this.#effect(turn, self, enemy, e.onEnemy ? enemy : self, e);
+    // Client phát hiệu ứng cấm thuật trước đòn đánh, nên tách phần phản hồi vừa sinh ra.
+    turn.art = { art: slot.art, feedback: turn.end.splice(before) };
+  }
+
+  // ---- Cuối lượt ----
+
+  #endOfTurn(turn, self, enemy) {
+    if (self.alive && this.#canGainChakra(self, enemy)) {
+      const gained = self.changeEnergy(CHAKRA_PER_TURN);
+      if (gained) turn.end.push({ red: self.isRed, kind: 'energy', value: gained });
+    }
+    for (const fighter of [this.red, this.blue]) {
+      for (const id of fighter.tickBuffs()) turn.end.push({ red: fighter.isRed, kind: 'buffRemove', id });
+    }
+    if (self.alive && self.traits.resetCooldown) {
+      const slot = self.skills.find((s) => s.readyIn > 0);
+      if (slot) {
+        self.traits.resetCooldown -= 1;
+        slot.readyIn = 0;
+        turn.end.push({ red: self.isRed, kind: 'clearCooldown', skill: slot.skill.id });
+      }
+    }
+  }
+
+  /** Xử lý người gục, đổi người và kết quả. */
+  #settle(turn, self, enemy) {
+    const isNormalKill = turn.action && !turn.action.skill;
+    if (!enemy.alive && !this.#revive(turn, enemy, self, isNormalKill)) this.#explode(turn, enemy, self);
+    if (!self.alive) this.#revive(turn, self, enemy, false);
+    if (!enemy.alive && self.alive && self.traits.takeChakraOnKill) self.changeEnergy(enemy.energy);
+
+    this.duelTurns += 1;
+    const redDead = !this.red.alive;
+    const blueDead = !this.blue.alive;
+    // Client giảm hồi chiêu sau mỗi hai lượt, hoặc khi có người gục.
+    if (this.duelTurns % 2 === 0 || redDead || blueDead) {
+      this.red.tickCooldowns();
+      this.blue.tickCooldowns();
+      for (const slot of this.arts) slot.readyIn = Math.max(0, slot.readyIn - 1);
+    }
+    this.#report(turn);
+
+    const redOut = redDead && this.current.red + 1 === this.teams.red.length;
+    const blueOut = blueDead && this.current.blue + 1 === this.teams.blue.length;
+    if (redOut && blueOut) this.result = turn.isRed ? RED_WIN : BLUE_WIN;
+    else if (redOut) this.result = BLUE_WIN;
+    else if (blueOut) this.result = RED_WIN;
+    else if (this.turns >= MAX_TURNS) this.result = DRAW;
+    else if (redDead || blueDead) {
+      if (redDead) this.current.red += 1;
+      if (blueDead) this.current.blue += 1;
+      this.#startDuel();
+      turn.change = { redDead, blueDead };
+    }
+  }
+
+  /** Chốt máu và chakra của hai bên sau lượt này, trước khi đổi người. */
+  #report(turn) {
+    const state = (f) => ({ hp: f.hp, energy: f.energy, silenced: f.silenced });
+    turn.red = state(this.red);
+    turn.blue = state(this.blue);
+  }
+
+  #revive(turn, fighter, killer, isNormalKill) {
+    const { traits } = fighter;
+    let hp = 0;
+    const buff = fighter.all(FUNC.REVIVE)[0];
+    if (isNormalKill && traits.surviveNormal) hp = 1;
+    else if (buff && chance(buff.chance, this.random)) {
+      hp = applyRate(fighter.maxHp, buff.value);
+      fighter.removeBuff(buff.id);
+      turn.end.push({ red: fighter.isRed, kind: 'buffRemove', id: buff.id });
+    } else if (!this.#during(killer, 'sealPassives')) {
+      const slot = fighter.passives.find((p) => p.passive.kind === PASSIVE_SURVIVE && p.readyIn === 0);
+      if (slot && chance(slot.passive.chance, this.random)) {
+        slot.readyIn = slot.passive.cooldown;
+        hp = 1 + fighter.maxHp * (traits.reviveBonus ?? 0);
+      }
+    }
+    if (!hp) return false;
+    turn.end.push({ red: fighter.isRed, kind: 'revive', value: fighter.changeHp(Math.max(1, hp)), effectId: HEAL_EFFECT });
+    return true;
+  }
+
+  #explode(turn, fighter, killer) {
+    const slot = fighter.passives.find((p) => p.passive.kind === PASSIVE_EXPLODE);
+    if (!slot || !killer.alive || !chance(slot.passive.chance, this.random)) return;
+    const power = find(slot.passive.effects, EFFECT.EXPLODE)?.value ?? 0;
+    const amount = damage(fighter.stat, killer.stat, fighter.school, { power, special: true }, this.random);
+    this.#changeHp(turn, killer, -amount);
   }
 
   /** Bỏ qua phần xem: tính nốt trận. */

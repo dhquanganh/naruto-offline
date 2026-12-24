@@ -74,6 +74,25 @@ describe('launcher', () => {
 });
 
 describe('chống giả mạo', () => {
+  it('thiếu hình thì trả hình gần giống nhất trong máy người chơi', async () => {
+    const save = async (file) => {
+      const full = path.join(env.dir, 'cdn_rus/Resource', file);
+      await mkdir(path.dirname(full), { recursive: true });
+      await writeFile(full, file);
+    };
+    await Promise.all(['icon/skill/10201.png', 'icon/skill/10206.png', 'creature/2/99003.swf', 'creature/1/99003.swf'].map(save));
+    const got = async (file) => {
+      const res = await get(`/cdn_rus/Resource/${file}?v=1`);
+      return res.status === 200 ? res.text() : res.status;
+    };
+    assert.equal(await got('icon/skill/10203.png'), 'icon/skill/10201.png');
+    assert.equal(await got('icon/skill/10210.png'), 'icon/skill/10206.png');
+    assert.equal(await got('icon/skill/10211.png'), 404, 'không lấy nhầm kỹ năng khác');
+    assert.equal(await got('creature/4/99003.swf'), 'creature/2/99003.swf', 'cùng giới tính');
+    assert.equal(await got('creature/5/99003.swf'), 'creature/1/99003.swf');
+    assert.equal(await got('creature/5006/99003.swf'), 404);
+  });
+
   it('chặn CSRF từ trang khác', async () => {
     const cookie = cookieOf(await app.form('/register', { username: 'naruto', password: PASSWORD }));
     for (const origin of ['http://evil.example', 'null']) {

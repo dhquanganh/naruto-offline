@@ -1,0 +1,239 @@
+import * as teamModel from '../models/team.model.js';
+import { pay } from '../services/character.service.js';
+import { battleScore, ninjaStats } from './formulas.js';
+import { packetInfo } from './item-messages.js';
+import { loadoutOf } from './loadout.js';
+import * as msg from './messages.js';
+import { SkillBook } from './skill-book.js';
+import * as teamMsg from './team-messages.js';
+import { traitsOf } from './battle/traits.js';
+
+const MAIN = msg.MAIN_FIGHTER_ID;
+const RANK_S = 6;
+/** Loại tiền trong bảng chiêu mộ -> tên trong nhân vật. */
+const CURRENCY = { 2: 'silver', 3: 'gold', 6: 'fame', 22: 'cards' };
+
+const plainName = (name) => name.replace(/<[^>]*>/g, '').trim();
+
+/** Đồng đội, đội hình, kỹ năng và túi đồ của một người chơi. session lo kết nối và trận đấu. */
+export class Team {
+  constructor(session, store = teamModel) {
+    this.session = session;
+    this.character = session.character;
+    this.game = session.game;
+    this.store = store;
+    const { id } = this.character;
+    this.book = new SkillBook(this.character, store);
+    this.owned = new Set(store.listNinjas(id));
+    this.formation = store.getFormation(id) ?? [MAIN, 0, 0];
+    this.items = store.listItems(id);
+  }
+
+  // ---- Thông tin từng người ----
+
+  #record = (id) => this.game.data.ninjas.get(id === MAIN ? this.character.heroId : id);
+  #name = (id, ninja) => (id === MAIN ? this.character.name : plainName(ninja.name));
+  #skillIds = ({ slots }) => slots.map((id, i) => Math.abs(id) + Math.max(0, this.book.levels[i] - 1));
+
+  #member(id, bonus = this.book.bonus) {
+    const ninja = this.#record(id);
+    const traits = traitsOf(ninja.talents, this.game.data.talents);
+    return {
+      id,
+      ninja,
+      name: this.#name(id, ninja),
+      stats: ninjaStats(ninja, this.character.level, bonus, traits.self),
+      skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),
+      traits,
+    };
+  }
+
+  /** Mọi người đang có, nhân vật chính đứng đầu. */
+  get members() {
+    const { bonus } = this.book;
+    return [MAIN, ...this.owned].map((id) => this.#member(id, bonus));
+  }
+
+  /** Những người ra trận, theo thứ tự vị trí. */
+  battleSpecs() {
+    const { levels } = this.book;
+    return this.formation.filter(Boolean).map((id) => {
+      const { ninja, name, stats, traits } = this.#member(id);
+      return { ...ninja, ...stats, battleId: id, name, level: this.character.level, traits, loadout: loadoutOf(ninja, this.game, levels) };
+    });
+  }
+
+  battleArts = () => this.book.equippedArts.filter(Boolean).map((id) => this.game.data.arts.get(id));
+
+  /** Người mạnh nhất trong đội hình gấp mấy lần nhân vật chính khi chưa nâng gì. */
+  get strength() {
+    const plain = battleScore(ninjaStats(this.#record(MAIN), this.character.level));
+    return Math.max(...this.formation.filter(Boolean).map((id) => battleScore(this.#member(id).stats))) / plain;
+  }
+
+  // ---- Kỹ năng ----
+
+  sendSkills() {
+    const { slots, appr } = this.#record(MAIN);
+    const idAt = (entry, level) => Math.abs(slots[entry.slot]) + level - 1;
+    const artAt = (entry, level) => this.book.artId({ ...entry, level });
+    this.session.send(teamMsg.skillInfo({
+      skills: this.book.describe('skill', idAt),
+      arts: this.book.describe('art', artAt),
+      equipped: this.book.equippedArts,
+      appr,
+    }));
+  }
+
+  #buySkill(step) {
+    if (!step || !pay(this.character, { arcana: step.cost })) return;
+    step.apply();
+    this.refresh();
+    this.sendSkills();
+    this.session.story?.happened('skill');
+  }
+
+  openNode = ({ fid, sl, unique }) => this.#buySkill(this.book.nextNode(unique ? 'art' : 'skill', fid, sl));
+  upgradeSkill = ({ fid, unique }) => this.#buySkill(this.book.nextLevel(unique ? 'art' : 'skill', fid));
+
+  equipArt({ fid, skillIdx }) {
+    this.book.equipArt(fid, skillIdx);
+    this.sendSkills(); // gửi lại cả khi không hợp lệ, để client trả hình về chỗ cũ
+  }
+
+  // ---- Đội hình ----
+
+  setFormation({ fightid, pos }) {
+    if (!(pos >= 0 && pos < this.formation.length) || !this.#has(fightid)) return;
+    const from = this.formation.indexOf(fightid);
+    const replaced = this.formation[pos];
+    // Nhân vật chính luôn ở trong đội: bị thay chỗ thì chuyển sang ô trống, hết ô thì không cho thay.
+    const free = from >= 0 ? from : this.formation.findIndex((id, i) => !id && i !== pos);
+    if (replaced === MAIN && fightid !== MAIN && free < 0) return;
+    if (from >= 0) this.formation[from] = 0;
+    this.formation[pos] = fightid;
+    if (from >= 0) this.formation[from] = replaced === fightid ? fightid : replaced;
+    else if (replaced === MAIN) this.formation[free] = MAIN;
+    this.#saveFormation();
+    this.session.send(teamMsg.formationSet());
+  }
+
+  unsetFormation({ fightid }) {
+    const pos = this.formation.indexOf(fightid);
+    if (pos < 0 || fightid === MAIN) return;
+    this.formation[pos] = 0;
+    this.#saveFormation();
+    this.session.send(teamMsg.formationUnset());
+  }
+
+  #has = (id) => id === MAIN || this.owned.has(id);
+
+  #saveFormation() {
+    this.store.saveFormation(this.character.id, this.formation);
+    this.session.send(msg.formationInfo(this.formation));
+  }
+
+  // ---- Chiêu mộ và thăng cấp ----
+
+  /** Số đồng đội từ hạng C, B, A, S trở lên. */
+  #countByRank() {
+    const ranks = [...this.owned].map((id) => this.#record(id).rank);
+    return [3, 4, 5, RANK_S].map((rank) => ranks.filter((r) => r >= rank).length);
+  }
+
+  #nextOf(id) {
+    const next = this.game.data.upgrades.get(id);
+    return next && this.game.recruitable.canUse(next) ? next : 0;
+  }
+
+  sendRecruits() {
+    const families = new Set([...this.owned].map(this.game.recruitable.familyOf));
+    const listed = this.game.recruitable.list.filter((id) => !families.has(id));
+    const entry = (id, owned) => {
+      const ninja = this.#record(id);
+      const skills = ninja.slots.map((s, i) => ({ id: Math.abs(s), level: this.book.levels[i] })).filter((s) => s.id);
+      return { id, school: ninja.school, owned, next: owned && id !== MAIN ? this.#nextOf(id) : 0, skills };
+    };
+    const mates = [...this.owned].map((id) => entry(id, true));
+    const available = listed.map((id) => entry(id, false));
+    const upgraded = mates.filter((n) => n.next).map((n) => entry(n.next, false));
+    this.session.send(teamMsg.ninjaCatalog([...mates, ...upgraded, ...available]));
+    this.session.send(teamMsg.recruitList(this.#countByRank(), [entry(MAIN, true), ...mates, ...available]));
+  }
+
+  /** Trừ mọi thứ mà bảng dữ liệu yêu cầu. Trả về false nếu chưa đủ điều kiện. */
+  #payFor(id) {
+    const need = this.game.data.recruits.get(id);
+    const ranks = this.#countByRank();
+    if (!need || this.character.level < need.level) return false;
+    if (Object.entries(need.owned).some(([rank, count]) => ranks[rank - 3] < count)) return false;
+    if (!need.requires.every((r) => this.owned.has(r))) return false;
+    if (!need.items.every((i) => this.countItem(i.id) >= i.count)) return false;
+    const costs = {};
+    for (const { type, amount } of need.costs) {
+      if (!CURRENCY[type]) return false;
+      costs[CURRENCY[type]] = (costs[CURRENCY[type]] ?? 0) + amount;
+    }
+    if (!pay(this.character, costs)) return false;
+    for (const i of need.items) this.#changeItem(i.id, -i.count);
+    return true;
+  }
+
+  recruit({ fightid }) {
+    const { recruitable } = this.game;
+    const family = recruitable.familyOf(fightid);
+    if (!recruitable.list.includes(fightid) || [...this.owned].some((id) => recruitable.familyOf(id) === family)) return;
+    if (!this.#payFor(fightid)) return;
+    this.owned.add(fightid);
+    this.store.addNinja(this.character.id, fightid);
+    this.#joined(fightid);
+    const free = this.formation.indexOf(0);
+    if (free >= 0) this.setFormation({ fightid, pos: free });
+    this.session.story?.happened('recruit');
+  }
+
+  upgrade({ fightid }) {
+    const next = this.owned.has(fightid) ? this.#nextOf(fightid) : 0;
+    if (!next || !this.#payFor(next)) return;
+    this.owned = new Set([...this.owned].map((id) => (id === fightid ? next : id)));
+    this.store.replaceNinja(this.character.id, fightid, next);
+    const pos = this.formation.indexOf(fightid);
+    if (pos >= 0) this.formation[pos] = next;
+    this.#joined(next);
+    if (pos >= 0) this.#saveFormation();
+  }
+
+  #joined(id) {
+    this.refresh();
+    this.sendItems();
+    this.sendRecruits();
+    this.session.send(teamMsg.recruitResult(id));
+  }
+
+  // ---- Túi đồ ----
+
+  countItem = (id) => this.items.get(id) ?? 0;
+
+  #changeItem(id, amount) {
+    const count = Math.max(0, Math.min(this.game.data.items.get(id).maxStack, this.countItem(id) + amount));
+    if (count) this.items.set(id, count);
+    else this.items.delete(id);
+    this.store.saveItem(this.character.id, id, count);
+  }
+
+  /** items: mảng { item, count }. */
+  addItems(items) {
+    for (const { item, count } of items) this.#changeItem(item.id, count);
+    if (items.length) this.sendItems();
+  }
+
+  sendItems() {
+    this.session.send(packetInfo([...this.items].filter(([, count]) => count).map(([id, count]) => ({ item: this.game.data.items.get(id), count }))));
+  }
+
+  /** Cập nhật chỉ số mọi người và thanh trạng thái, sau khi lên cấp hoặc nâng kỹ năng. */
+  refresh() {
+    this.session.send(msg.allFighters(this.members));
+    this.session.send(msg.playerPart(this.character, this.#record(MAIN)));
+  }
+}

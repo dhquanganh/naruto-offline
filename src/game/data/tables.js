@@ -29,7 +29,8 @@ function* records(xml, tag) {
   }
 }
 
-const skillIds = (r) => [r.技能1, r.技能2, r.技能3, r.技能4].map(num).filter((id) => id > 0);
+/** Đọc các cột đánh số: tên1, tên2... */
+const numbered = (r, name, count) => Array.from({ length: count }, (_, i) => r[`${name}${i + 1}`]);
 
 const commonFighter = (r) => ({
   id: num(r.武将编号),
@@ -49,39 +50,29 @@ const commonFighter = (r) => ({
   block: num(r.格挡),
   pierce: num(r.破击),
   lethal: num(r.必杀),
-  skills: skillIds(r),
+  slots: numbered(r, '技能', 4).map(num), // số dương là kỹ năng chủ động, số âm là bị động
+  talents: (r.天赋 ?? '').split('|').map(num).filter(Boolean),
 });
 
-/** Nhân vật người chơi: các chỉ số ở đây là hệ số, không phải giá trị cuối. */
-const parseHero = (r) => ({
+/** Nhẫn giả của người chơi: các chỉ số ở đây là hệ số, giá trị cuối tính trong formulas.js. */
+const parseNinja = (r) => ({
   ...commonFighter(r),
+  rank: num(r.等级), // 3 C, 4 B, 5 A, 6 S, 7 SS, 8 SSS; nhân vật chính là 0
   rates: { body: num(r.体术), ninjutsu: num(r.忍术), genjutsu: num(r.幻术), special: num(r.特技) },
-  talents: (r.天赋 ?? '').split('|').map(num).filter(Boolean),
 });
 
 const parseMonster = (r) => ({
   ...commonFighter(r),
-  level: num(r.等级),
-  attack: [num(r.体术攻击), num(r.忍术攻击), num(r.幻术攻击)],
-  defense: [num(r.体术防御), num(r.忍术防御), num(r.幻术防御)],
-  specialAttack: num(r.特技攻击),
-  specialDefense: num(r.特技防御),
+  level: Math.round(num(r.等级)),
+  hp: Math.round(num(r.生命)),
+  attack: [r.体术攻击, r.忍术攻击, r.幻术攻击].map((v) => Math.round(num(v))),
+  defense: [r.体术防御, r.忍术防御, r.幻术防御].map((v) => Math.round(num(v))),
+  specialAttack: Math.round(num(r.特技攻击)),
+  specialDefense: Math.round(num(r.特技防御)),
 });
 
-const parseSkill = (r) => ({
-  id: num(r.技能编号),
-  name: r.名称,
-  icon: num(r.icon),
-  tips: r.tips ?? '',
-  action: num(r.动作编号),
-  hurtAction: num(r.受击动作),
-  hurtEffect: num(r.受击特效),
-  distance: num(r.远近),
-  castDistance: num(r.施法距离),
-  power: num(r.伤害系数),
-  cooldown: num(r.冷却CD回合),
-  cost: -num(r.怒气消耗),
-  effects: [1, 2, 3, 4]
+const parseEffects = (r) =>
+  [1, 2, 3, 4, 5]
     .map((i) => ({
       type: num(r[`附加效果${i}`]),
       buff: num(r[`buff编号${i}`]),
@@ -89,24 +80,117 @@ const parseSkill = (r) => ({
       chance: num(r[`命中概率${i}`]),
       rounds: num(r[`持续回合${i}`]),
       value: num(r[`buff伤害值${i}`]),
+      proc: num(r[`触发概率${i}`] ?? r[`buff触发概率${i}`]), // tỉ lệ buff tự phát huy, ví dụ hồi sinh
       effectId: num(r[`特效编号${i}`]),
+      cap: num(r[`上限值${i}`]),
     }))
-    .filter((e) => e.type),
+    .filter((e) => e.type);
+
+const commonSkill = (r) => ({
+  id: num(r.技能编号),
+  name: r.名称,
+  icon: num(r.icon),
+  tips: r.tips ?? '',
+  cooldown: num(r.冷却CD回合),
+  effects: parseEffects(r),
 });
 
-const parseBuff = (r) => ({ id: num(r.编号), icon: num(r.icon), location: num(r.Icon显示位置), effectId: num(r.特效编号) });
+const parseSkill = (r) => ({
+  ...commonSkill(r),
+  action: num(r.动作编号),
+  hurtAction: num(r.受击动作),
+  hurtEffect: num(r.受击特效),
+  distance: num(r.远近),
+  castDistance: num(r.施法距离),
+  power: num(r.伤害系数),
+  cost: -num(r.怒气消耗),
+});
+
+const parsePassive = (r) => ({
+  ...commonSkill(r),
+  action: num(r.动作编号),
+  distance: num(r.施法距离),
+  chance: num(r.触发概率),
+  kind: num(r.特殊功能),
+});
+
+const parseArt = (r) => ({ ...commonSkill(r), effectId: num(r.特效编号) });
+
+const parseBuff = (r) => ({
+  id: num(r.编号),
+  name: r.名称,
+  icon: num(r.icon),
+  location: num(r.Icon显示位置),
+  effectId: num(r.特效编号),
+  func: num(r.功能), // ý nghĩa xem battle/buffs.js
+  stacks: num(r.属性叠加) === 1,
+});
+
+const parseTalent = (r) => ({ id: num(r.index), name: r.name, tips: r.tips ?? '' });
+
+const pairs = (values) => values.filter((v) => v?.includes('|')).map((v) => v.split('|').map(num));
+
+/** Điều kiện để có một nhẫn giả. Client tự kiểm tra theo đúng bảng này trước khi cho bấm. */
+const parseRecruit = (r) => ({
+  id: num(r.index),
+  listed: num(r.type) === 1, // hiện trong danh sách chiêu mộ
+  level: num(r.level),
+  owned: { 3: num(r.C), 4: num(r.B), 5: num(r.A), 6: num(r.S) }, // số đồng đội cần có theo hạng
+  requires: numbered(r, 'require', 2).map(num).filter(Boolean),
+  dungeon: r.dup1?.includes('|') ?? false,
+  costs: pairs(numbered(r, 'waste', 3)).map(([type, amount]) => ({ type: Math.abs(type), amount })),
+  items: pairs(numbered(r, 'love', 4)).map(([id, count]) => ({ id, count })),
+});
+
+const ITEM_MATERIAL = 3;
+const ITEM_SCRIPT = 6;
+const parseItem = (type) => (r) => ({
+  id: num(r.编号),
+  type,
+  name: r.道具名,
+  icon: num(r.Icon编号),
+  color: num(r.名字颜色),
+  useLevel: num(r.使用等级),
+  sellType: num(r.出售类型),
+  price: num(r.道具价格),
+  maxStack: num(r.可叠加上限) || 1,
+  ninja: num(r.武将), // thẻ này dùng để chiêu mộ ai
+});
 
 const byId = (xml, tag, parse) => new Map([...records(xml, tag)].map(parse).map((x) => [x.id, x]));
 
+/** Thăng cấp nhẫn giả: mã hiện tại -> mã kế tiếp. */
+function parseUpgrades(xml) {
+  const next = new Map();
+  for (const r of records(xml, 'levelup')) {
+    let from = num(r.fighterid);
+    for (let i = 1; num(r[`level${i}`]); i += 1) {
+      const to = num(r[`level${i}`]);
+      next.set(from, to);
+      from = to;
+    }
+  }
+  return next;
+}
+
 export function parseGameData(tables) {
-  const config = tables.get('config');
-  const skill = tables.get('skill');
-  if (!config || !skill) throw new Error('thiếu bảng config hoặc skill');
+  const table = (name) => {
+    const xml = tables.get(name);
+    if (!xml) throw new Error(`thiếu bảng ${name}`);
+    return xml;
+  };
+  const [config, skill, recruit, item] = ['config', 'skill', 'zhaomu', 'item'].map(table);
   return {
-    heroes: byId(config, '主角-忍术', parseHero),
+    ninjas: byId(config, '主角-忍术', parseNinja),
     monsters: byId(config, '怪物属性', parseMonster),
     skills: byId(skill, '主动技能', parseSkill),
+    passives: byId(skill, '被动技能', parsePassive),
+    arts: byId(skill, '禁术', parseArt),
     buffs: byId(skill, 'Buff', parseBuff),
+    talents: byId(skill, 'talent', parseTalent),
+    recruits: byId(recruit, 'zhaomu', parseRecruit),
+    upgrades: parseUpgrades(recruit),
+    items: new Map([...byId(item, '材料', parseItem(ITEM_MATERIAL)), ...byId(item, '脚本道具', parseItem(ITEM_SCRIPT))]),
   };
 }
 

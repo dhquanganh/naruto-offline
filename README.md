@@ -2,8 +2,8 @@
 
 Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
-**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, nói chuyện với NPC, làm nhiệm vụ cốt truyện, đánh quái bằng đòn thường, kỹ năng hoặc auto, nhận kinh nghiệm và bạc, lên cấp, thoát ra vào lại vẫn còn.
-**Chưa có:** vật phẩm, trang bị, đồng đội, linh thú, phó bản, cốt truyện sau bài kiểm tra chuông của Kakashi. Bấm vào những chỗ này sẽ không có phản hồi.
+**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, nói chuyện với NPC, làm nhiệm vụ cốt truyện, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
+**Chưa có:** trang bị, cửa hàng, linh thú, phó bản, cốt truyện sau bài kiểm tra chuông của Kakashi. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Chơi trên Windows
 
@@ -44,6 +44,16 @@ Trước đó, chép thư mục `cdn_rus` (bên trong có `Game`, `Resource`, `v
 
 Thêm hoặc sửa nhiệm vụ trong `src/game/data/quests.js`; khu vực, NPC và boss trong `src/game/data/world.js`.
 
+## Nhân vật và kỹ năng
+
+- **Kỹ năng:** mỗi cấp có 7 điểm thuộc tính, mở đủ rồi bấm vòng tròn giữa để lên cấp. Trả bằng *bí kỹ*. Nâng kỹ năng số N là nâng cho mọi đồng đội. Kỹ năng 3 mở ở cấp 5, kỹ năng 4 ở cấp 10.
+- **Cấm thuật:** trang thứ hai của bảng Kỹ năng, mở từ cấp 15. Kích hoạt xong thì kéo vào ô ở trên để mang vào trận.
+- **Chiêu mộ:** Đội hình → *Recruit partner*. Mỗi người cần cấp, bạc và thẻ riêng. Thắng ai ở bãi luyện tập thì có thể nhận thẻ của người đó.
+- **Thăng cấp nhẫn giả:** cũng trong bảng Chiêu mộ, cần *uy danh*, *số thẻ* và cuộn thăng cấp, đều có ở bãi luyện tập.
+- **Đội hình:** ba người ra trận lần lượt theo số vị trí, người trước gục thì người sau vào.
+
+Kỹ năng, buff, điều kiện chiêu mộ đọc thẳng từ bảng dữ liệu của game. Bảng đó không có công thức sát thương, giá nâng kỹ năng và tỉ lệ rơi đồ, nên các số này do bản offline tự đặt: sửa trong `formulas.js`, `skill-book.js` và `loot.js`.
+
 ## Gói tin chưa hỗ trợ
 
 Khi bạn bấm vào tính năng chưa có, server ghi mã gói tin (hoặc yêu cầu web) vào `captures/<ngày>.jsonl`. Đó là danh sách việc cần viết tiếp.
@@ -54,21 +64,25 @@ Mật khẩu và token được ẩn, nhưng dữ liệu nhị phân và chữ t
 ```
 src/
   config/       đọc .env, mở database và cập nhật cấu trúc bảng (db.js)
-  models/       câu lệnh SQL cho tài khoản, phiên đăng nhập, nhân vật, nhiệm vụ
+  models/       câu lệnh SQL cho tài khoản, phiên đăng nhập, nhân vật, đội, nhiệm vụ
   views/        trang EJS: đăng nhập, đăng ký, chơi, lỗi
   controllers/  nhận yêu cầu, gọi service, trả kết quả
   services/     nghiệp vụ
   routes/       địa chỉ → middleware → controller
-  middlewares/  auth, bảo mật, giới hạn tốc độ, ghi yêu cầu lạ, xử lý lỗi
+  middlewares/  auth, bảo mật, giới hạn tốc độ, hình thay thế, ghi yêu cầu lạ, xử lý lỗi
   game/         server game qua socket TCP
     codec.js            đóng gói và tách gói tin
     commands.js         mã gói tin
-    messages.js         nội dung các gói gửi cho client
+    messages.js         nội dung các gói gửi cho client (thêm team-messages.js, item-messages.js)
     player-session.js   xử lý từng gói của người chơi, bản đồ, trận đấu
     story.js            hội thoại NPC, nhiệm vụ, phân cảnh
     quest-log.js        tiến độ nhiệm vụ của một nhân vật
+    team.js             đồng đội, đội hình, chiêu mộ, túi đồ
+    skill-book.js       cấp kỹ năng, cấm thuật và chỉ số cộng thêm
+    recruitable.js      ai chiêu mộ được, ai làm đối thủ luyện tập
+    loadout.js, loot.js thanh kỹ năng trong trận, đồ rơi
     formulas.js         chỉ số, sát thương, kinh nghiệm (ước lượng, sửa ở đây)
-    battle/             luật trận đấu và cách mã hóa trận đấu
+    battle/             luật trận đấu: battle.js, combatant.js (một người), buffs.js, traits.js (thiên phú), encode.js
     data/               đọc bảng dữ liệu, bản đồ; world.js (khu vực, NPC, quái), quests.js (nhiệm vụ)
   utils/        mật khẩu, kiểm tra dữ liệu, lớp lỗi
 ```
@@ -117,6 +131,8 @@ npm run user -- reset-password <tên>
 - Phân cảnh cốt truyện có sẵn trong `drama.xml` của client. Server chỉ gọi số phân cảnh và nhận báo khi diễn xong.
 - Khi đổi bản đồ phải báo từng NPC và quái biến mất, client không tự dọn.
 - Trận nào cũng phải gửi gói phần thưởng trước kết quả, kể cả khi thua, nếu không client kẹt ở màn hình K.O.
+- Gói `OPENED_UIS` kèm danh sách hướng dẫn đã xem. Bỏ trống thì màn hướng dẫn của client khóa bảng vừa mở.
+- Client chỉ có những hình mà launcher từng tải. `data/art.js` lo hoạt ảnh trận, `middlewares/missing-art.js` lo icon và chân dung.
 - Client chỉ đọc được gói tối đa 32.767 byte.
 - Muốn đổi cấu trúc bảng thì thêm một phần tử vào cuối `MIGRATIONS` trong `config/db.js`, không sửa phần tử cũ.
 

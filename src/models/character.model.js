@@ -11,6 +11,9 @@ const toCharacter = (row) =>
     exp: row.exp,
     gold: row.gold,
     silver: row.silver,
+    arcana: row.arcana,
+    fame: row.fame,
+    cards: row.cards,
     mapId: row.map_id,
     position: row.x === null ? null : { x: row.x, y: row.y },
     createdAt: new Date(row.created_at),
@@ -30,5 +33,6 @@ export const remove = (ownerId, id) =>
   sql('DELETE FROM characters WHERE id = ? AND owner_id = ?').run(id, ownerId).changes === 1;
 
 export const savePosition = (id, { x, y }) => sql('UPDATE characters SET x = ?, y = ? WHERE id = ?').run(x, y, id);
-export const saveProgress = ({ id, level, exp, gold, silver }) =>
-  sql('UPDATE characters SET level = ?, exp = ?, gold = ?, silver = ? WHERE id = ?').run(level, exp, gold, silver, id);
+export const saveProgress = ({ id, level, exp, gold, silver, arcana, fame, cards }) =>
+  sql('UPDATE characters SET level = ?, exp = ?, gold = ?, silver = ?, arcana = ?, fame = ?, cards = ? WHERE id = ?')
+    .run(level, exp, gold, silver, arcana, fame, cards, id);

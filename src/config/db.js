@@ -53,6 +53,39 @@ const MIGRATIONS = [
      done         INTEGER NOT NULL,
      PRIMARY KEY (character_id, quest_id)
    ) STRICT;`,
+
+  // Bí kỹ (arcana) để nâng kỹ năng; uy danh (fame) và số thẻ (cards) để thăng cấp nhẫn giả.
+  // Đổi bản đồ làng nên vị trí cũ không còn dùng được.
+  `ALTER TABLE characters ADD COLUMN arcana INTEGER NOT NULL DEFAULT 300;
+   ALTER TABLE characters ADD COLUMN fame INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE characters ADD COLUMN cards INTEGER NOT NULL DEFAULT 0;
+   UPDATE characters SET x = NULL, y = NULL;
+   CREATE TABLE character_ninjas (
+     character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+     ninja_id     INTEGER NOT NULL,
+     PRIMARY KEY (character_id, ninja_id)
+   ) STRICT;
+   CREATE TABLE character_formation (
+     character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+     pos          INTEGER NOT NULL,
+     ninja_id     INTEGER NOT NULL,
+     PRIMARY KEY (character_id, pos)
+   ) STRICT;
+   CREATE TABLE character_skills (
+     character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+     kind         TEXT NOT NULL CHECK (kind IN ('skill', 'art')),
+     slot         INTEGER NOT NULL,
+     level        INTEGER NOT NULL,
+     nodes        INTEGER NOT NULL,
+     equipped     INTEGER NOT NULL DEFAULT -1,
+     PRIMARY KEY (character_id, kind, slot)
+   ) STRICT;
+   CREATE TABLE character_items (
+     character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+     item_id      INTEGER NOT NULL,
+     count        INTEGER NOT NULL,
+     PRIMARY KEY (character_id, item_id)
+   ) STRICT;`,
 ];
 
 const UNIQUE_VIOLATION = 2067; // SQLITE_CONSTRAINT_UNIQUE

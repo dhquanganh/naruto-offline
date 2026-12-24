@@ -1,120 +1,23 @@
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import path from 'node:path';
-import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
-import { C2S, S2C } from '../src/game/commands.js';
-import { GameServer } from '../src/game/game-server.js';
+import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
-import { writeGameFiles } from './fixtures.js';
+import { C2S, S2C } from '../src/game/commands.js';
 import { NPC } from '../src/game/data/world.js';
-import { GameClient, Reader, readBattle, readNewTask, readObject, readRole, readTaskList, readTaskUpdate } from './game-client.js';
-import { PASSWORD, clearDb, startTestServer } from './helpers.js';
-
-let env;
-let game;
-let app;
-let unknown;
-const clients = [];
-
-before(async () => {
-  env = await startTestServer();
-  const { dir } = await env.start();
-  unknown = [];
-  game = await GameServer.load({ resourceDir: await writeGameFiles(dir), allowedHosts: ['localhost', '127.0.0.1'], onUnknown: (m) => unknown.push(m) });
-  await game.listen(0, '127.0.0.1');
-});
-beforeEach(async () => {
-  clearDb();
-  app = await env.start({}, game);
-});
-afterEach(() => Promise.all(clients.splice(0).map((c) => c.close())));
-after(async () => {
-  await game.close();
-  await env.stop();
-});
-
-const connect = async () => {
-  const c = await GameClient.connect(game.port);
-  clients.push(c);
-  return c;
-};
-
-/** Lấy vé đúng như trình duyệt: đăng nhập web rồi đọc flashvars trong trang /play. */
-async function ticketFor(username) {
-  let res = await app.form('/register', { username, password: PASSWORD });
-  if (res.status !== 303) res = await app.form('/launcher/login.php', { username, password: PASSWORD });
-  const page = await fetch(`${app.url}/play`, { headers: { cookie: res.headers.getSetCookie()[0].split(';')[0] } });
-  assert.equal(page.headers.get('cache-control'), 'no-store');
-  const vars = new URLSearchParams(/flashvars="([^"]+)"/.exec(await page.text())[1].replaceAll('&amp;', '&'));
-  assert.equal(Number(vars.get('serverport')), game.port);
-  assert.equal(vars.get('respath'), '/cdn_rus/Resource/');
-  return vars.get('token');
-}
-
-async function signIn(username) {
-  const c = await connect();
-  c.send(C2S.LOGIN, { username, token: await ticketFor(username) });
-  return c;
-}
-
-/** Tạo nhân vật mới và vào làng. */
-async function newPlayer(username, name = username, { sex = 0, type = 0 } = {}) {
-  const c = await signIn(username);
-  await c.expect(S2C.SELECT_SEX);
-  c.send(C2S.SELECT_SEX, { sex });
-  assert.deepEqual(await c.json(S2C.LOGIN), { success: true, errorCode: 0, first: true });
-  c.send(C2S.ENTER_GAME);
-  assert.equal((await c.json(S2C.OPEN_UI)).ui, 41);
-  c.send(C2S.CREATE_ROLE, { playername: name, type });
-  await c.expect(S2C.CREATE_ROLE_OK);
-  c.role = await c.expect(S2C.ROLE_INFO);
-  await inTown(c);
-  return c;
-}
-
-/** Đọc những gì server gửi khi vào làng. */
-async function inTown(c) {
-  assert.equal((await c.json(S2C.SCENE_INFO)).no, 1);
-  c.self = await c.json(S2C.SELF_OBJECT);
-  c.npcs = {};
-  for (let i = 0; i < 5; i += 1) {
-    const npc = readObject(await c.expect(S2C.OBJECT_APPEAR));
-    c.npcs[npc.id] = npc;
-  }
-}
-
-/** Mở hội thoại, chọn dòng thứ index. Trả về lời NPC. */
-async function talk(c, npcId, index) {
-  const { uid } = c.npcs[npcId];
-  c.send(C2S.CLICK_NPC, { id: uid, command: '@main', input: '' });
-  const dialog = await c.json(S2C.NPC_DIALOG);
-  assert.equal(dialog.id, uid);
-  const commands = [...dialog.options.matchAll(/<([^<>/]+)\/(@\w+)>/g)];
-  if (index !== undefined) {
-    c.send(C2S.CLICK_NPC, { id: uid, command: commands[index][2], input: '' });
-    await c.expect(S2C.CLOSE_NPC_DIALOG);
-  }
-  return { tell: dialog.tell, labels: commands.map((m) => m[1]) };
-}
-
-async function toTraining(c) {
-  await talk(c, NPC.KAKASHI, 0);
-  assert.equal((await c.json(S2C.SCENE_INFO)).no, 1007);
-  await c.expect(S2C.SELF_OBJECT);
-}
-
-const saved = (name) => sql('SELECT * FROM characters WHERE name = ?').get(name);
-const cell = (x, y) => ({ x: x * 50 + 25, y: y * 50 + 25, at: '0', pet: false });
+import { GameServer } from '../src/game/game-server.js';
+import { Reader, readBattle, readNewTask, readObject, readPlayerPart, readRole, readTaskList, readTaskUpdate } from './game-client.js';
+import { cell, connect, inTown, newPlayer, saved, server, signIn, talk, ticketFor, toTraining, win } from './game-player.js';
 
 describe('vào game', () => {
   it('trả file chính sách cho Flash Player', async () => {
     const text = await new Promise((resolve) => {
-      const s = net.connect(game.port, '127.0.0.1', () => s.write('<policy-file-request/>\0'));
+      const s = net.connect(server.game.port, '127.0.0.1', () => s.write('<policy-file-request/>\0'));
       let got = '';
       s.on('data', (d) => { got += d; });
       s.on('close', () => resolve(got));
     });
-    assert.match(text, new RegExp(`domain="localhost" to-ports="${game.port}"`));
+    assert.match(text, new RegExp(`domain="localhost" to-ports="${server.game.port}"`));
     assert.ok(text.endsWith('\0'));
   });
 
@@ -138,8 +41,8 @@ describe('vào game', () => {
     const c = await newPlayer('naruto', 'Naruto Đệ', { sex: 1, type: 2 });
     const role = readRole(c.role);
     assert.deepEqual([role.name, role.sex, role.school, role.appr, role.level], ['Naruto Đệ', 1, 2, 6, 1]);
-    assert.deepEqual(role.fighters.map((f) => [f.id, f.appr, f.skills]), [[1, 6, [100, 101]]], 'nhân vật chính luôn có mã 1');
-    assert.deepEqual(role.formation, [{ pos: 1, id: 1 }]);
+    assert.deepEqual(role.fighters.map((f) => [f.id, f.appr, f.skills]), [[1, 6, [1000, 1010, 1020, 1030]]], 'nhân vật chính luôn có mã 1');
+    assert.deepEqual(role.formation, [{ pos: 0, id: 1 }, { pos: 1, id: 0 }, { pos: 2, id: 0 }]);
     assert.equal(c.self.appr, 6);
     c.send(C2S.MOVE_END, cell(50, 20));
     await c.close();
@@ -178,12 +81,12 @@ describe('vào game', () => {
   });
 
   it('tắt server thì vị trí người đang chơi được lưu', async () => {
-    const other = await GameServer.load({ resourceDir: path.join(env.dir, 'cdn_rus/Resource'), allowedHosts: ['localhost'] });
+    const other = await GameServer.load({ resourceDir: path.join(server.env.dir, 'cdn_rus/Resource'), allowedHosts: ['localhost'] });
     await other.listen(0, '127.0.0.1');
-    const main = game;
+    const main = server.game;
     try {
-      game = other;
-      app = await env.start({}, other);
+      server.game = other;
+      server.app = await server.env.start({}, other);
       const c = await newPlayer('naruto');
       c.send(C2S.MOVE_END, cell(50, 20));
       c.send(4485);
@@ -191,7 +94,7 @@ describe('vào game', () => {
       await other.close();
       assert.deepEqual([saved('naruto').x, saved('naruto').y], [2525, 1025]);
     } finally {
-      game = main;
+      server.game = main;
     }
   });
 
@@ -213,7 +116,7 @@ describe('vào game', () => {
     c.send(4485, { a: 1 });
     c.send(C2S.MOVE, cell(0, 0));
     await c.expect(S2C.OBJECT_ADJUST);
-    assert.deepEqual(unknown.at(-1), { cmd: 4485, data: { a: 1 } });
+    assert.deepEqual(server.unknown.at(-1), { cmd: 4485, data: { a: 1 } });
   });
 });
 
@@ -265,12 +168,12 @@ describe('trong game', () => {
     const { start, change } = await startBattle(c);
     const [red] = start.red;
     const [blue] = start.blue;
-    assert.deepEqual([red.name, blue.name, start.pve, change.red, change.blue], ['naruto', 'Quái 10', true, red.id, blue.id]);
+    assert.deepEqual([red.name, blue.name, start.pve, change.red, change.blue], ['naruto', 'Đồng đội', true, red.id, blue.id]);
     assert.equal(red.guid, saved('naruto').id);
-    assert.deepEqual(red.skills.map((s) => [s.id, s.index, s.qte]), [[100, 0, false], [101, 1, true]]);
+    assert.deepEqual(red.skills.map((s) => [s.id, s.index, s.qte]), [[1000, 0, false], [1010, 1, true]]);
 
     c.send(C2S.BATTLE_USE_SKILL, { idx: 0, powerup: false });
-    assert.deepEqual(readBattle(await c.expect(S2C.BATTLE_DATA)).launch, { isRed: true, skill: 100, qte: false });
+    assert.deepEqual(readBattle(await c.expect(S2C.BATTLE_DATA)).launch, { isRed: true, skill: 1000, qte: false });
     c.send(C2S.BATTLE_USE_SKILL, { idx: 7, powerup: false });
     assert.equal(readBattle(await c.expect(S2C.BATTLE_DATA)).launch.skill, 0);
 
@@ -281,22 +184,18 @@ describe('trong game', () => {
       c.send(C2S.BATTLE_NEXT_ROUND, { cycle: i });
       const packet = readBattle(await c.expect(S2C.BATTLE_DATA));
       const [turn] = packet.round;
-      if (i === 0) assert.equal(turn.action.skill, 100);
-      const target = turn.isRed ? 'blue' : 'red';
-      for (const h of turn.hits) {
-        assert.equal(h.isRed, !turn.isRed);
-        hp[target] -= h.damage ?? 0;
-      }
+      if (i === 0) assert.equal(turn.action.skill, 1000);
+      for (const f of [...(turn.hits ?? []), ...turn.after]) hp[f.isRed ? 'red' : 'blue'] += (f.hp ?? 0) - (f.damage ?? 0);
       assert.deepEqual([turn.check.red.hp, turn.check.blue.hp], [hp.red, hp.blue]);
       result = packet.result;
     }
     assert.deepEqual([result.result, hp.blue], [0, 0]);
     const { level, exp } = await c.json(S2C.LEVEL_EXP);
-    const part = new Reader(await c.expect(S2C.PLAYER_PART));
-    assert.deepEqual([part.str(), part.str(), part.ints(4), part.str()], ['naruto', '', [0, 0, 0, 0], '160']);
+    const part = readPlayerPart(await c.expect(S2C.PLAYER_PART));
+    assert.deepEqual([part.name, part.silver, part.arcana, part.cards], ['naruto', '900', 307, 2]);
     await c.expect(S2C.OBJECT_DISAPPEAR);
     const character = saved('naruto');
-    assert.deepEqual([character.level, String(character.exp), character.silver], [level, exp, 160]);
+    assert.deepEqual([character.level, String(character.exp), character.silver], [level, exp, 900]);
     c.send(C2S.BATTLE_REQUEST, { id: MONSTER });
     c.send(C2S.MOVE, cell(0, 5));
     await c.expect(S2C.OBJECT_ADJUST);
@@ -308,15 +207,15 @@ describe('trong game', () => {
     await startBattle(c);
     c.send(C2S.BATTLE_AUTO, { enable: true });
     c.send(C2S.BATTLE_NEXT_ROUND, { cycle: 0 });
-    assert.equal(readBattle(await c.expect(S2C.BATTLE_DATA)).launch.skill, 101);
+    assert.equal(readBattle(await c.expect(S2C.BATTLE_DATA)).launch.skill, 1010);
     c.send(C2S.BATTLE_SKIP);
     c.send(C2S.BATTLE_SKIP);
     c.send(C2S.BATTLE_NEXT_ROUND, { cycle: 1 });
-    assert.deepEqual((await c.json(S2C.AWARD)).award.silver, '160');
+    assert.deepEqual((await c.json(S2C.AWARD)).award.silver, '900');
     assert.deepEqual(readBattle(await c.expect(S2C.BATTLE_DATA)).result, { result: 0, url: '', type: 1 });
     c.send(C2S.MOVE, cell(0, 5));
     await c.expect(S2C.OBJECT_ADJUST);
-    assert.equal((saved('naruto')).silver, 160);
+    assert.equal((saved('naruto')).silver, 900);
   });
 
   it('bỏ trận giữa chừng thì không có thưởng', async () => {
@@ -331,15 +230,6 @@ describe('trong game', () => {
 });
 
 describe('nhiệm vụ', () => {
-  /** Thắng trận đang chờ. Trả về gói đầu tiên. */
-  async function win(c, uid, cmd = C2S.BATTLE_REQUEST, data = { id: uid, drama: 0 }) {
-    c.send(cmd, data);
-    const { start } = readBattle(await c.expect(S2C.BATTLE_DATA));
-    c.send(C2S.BATTLE_SKIP);
-    await c.expect(S2C.AWARD);
-    assert.equal(readBattle(await c.expect(S2C.BATTLE_DATA)).result.result, 0);
-    return start;
-  }
   const claim = async (c, id) => {
     c.send(C2S.CLAIM_QUEST, { id });
     assert.equal((await c.json(S2C.DELETE_TASK)).id, id);
@@ -357,10 +247,12 @@ describe('nhiệm vụ', () => {
     assert.equal(c.npcs[NPC.IRUKA].effect, 0);
     assert.ok(Object.values(c.npcs).every((n) => n.interactive && n.reach > 0 && !n.notice));
     const uis = new Reader(c.history.find((m) => m.cmd === S2C.OPENED_UIS).body);
-    assert.ok(uis.list(() => uis.ints(2)[0]).includes(18), 'bảng Nhiệm vụ phải mở được để nhận thưởng');
+    const opened = uis.list(() => ({ id: uis.int(), guides: uis.list(() => uis.int()) }));
+    assert.ok(opened.some((u) => u.id === 18), 'bảng Nhiệm vụ phải mở được để nhận thưởng');
+    assert.ok(opened.every((u) => u.guides.includes(1)), 'nếu không, màn hướng dẫn của client khóa bảng');
     const [task, ...rest] = readTaskList(await c.expect(S2C.TASK_LIST));
     assert.deepEqual([task.id, task.kind, rest.length], [1, 0, 0]);
-    assert.equal(task.trace, `Gặp <Hokage Đệ Tam|key="1">[1,3:${NPC.HOKAGE}]`);
+    assert.equal(task.trace, `Gặp <Hokage Đệ Tam|key="1">[10001,3:${NPC.HOKAGE}]`);
   });
 
   it('nói chuyện, nhận thưởng, mở nhiệm vụ sau; không nhận sớm hay nhận hai lần được', async () => {
@@ -378,7 +270,7 @@ describe('nhiệm vụ', () => {
     assert.equal((await claim(c, 1)).id, 2);
     c.send(C2S.CLAIM_QUEST, { id: 1 });
     assert.doesNotMatch((await talk(c, NPC.HOKAGE)).tell, /Chào mừng/);
-    assert.equal(saved('naruto').silver, 500);
+    assert.equal(saved('naruto').silver, 2000);
     assert.deepEqual(questRows(), [[1, 0, 1]]);
   });
 
@@ -419,7 +311,7 @@ describe('nhiệm vụ', () => {
 
   it('trận đấu trong phân cảnh: thắng thì xong, nhận thưởng thì về làng', async () => {
     const c = await at(3);
-    assert.equal(c.tasks[0].trace, 'Đến <Căn nhà trong rừng|key="1">[1,6:quest_3]');
+    assert.equal(c.tasks[0].trace, 'Đến <Căn nhà trong rừng|key="1">[10001,6:quest_3]');
     const boss = await enterScene(c, 3, 1002);
     assert.deepEqual([boss.type, boss.id], [3, 339], 'client tìm boss bằng mã này');
     assert.equal((await c.json(S2C.PLAY_DRAMA)).dId, 3);
@@ -433,7 +325,7 @@ describe('nhiệm vụ', () => {
   });
 
   it('thua trận trong phân cảnh thì về làng, chưa xong nhiệm vụ', async () => {
-    const { boss } = game.places.get('scrollHut');
+    const { boss } = server.game.places.get('scrollHut');
     const normal = boss.data;
     boss.data = { ...normal, hp: 1e9, attack: [1e7, 1e7, 1e7], specialAttack: 1e7 };
     try {
@@ -484,7 +376,7 @@ describe('nhiệm vụ', () => {
     for (const [uid, at] of Object.entries(nearest)) {
       c.send(C2S.MOVE_END, at);
       const { blue } = await win(c, undefined, C2S.CALL_FUNCTION, { guide: 'quest_100' });
-      assert.equal(blue[0].id, Number(uid), 'bấm nhiệm vụ thì đánh quái gần nhất');
+      assert.equal(blue[0].id, 1_000_000 + Number(uid), 'bấm nhiệm vụ thì đánh quái gần nhất');
       counts.push(readTaskUpdate(await c.expect(S2C.UPDATE_TASK)).states[0]);
     }
     assert.deepEqual(counts.map((n) => n.state), [1, 2, 3]);
@@ -496,15 +388,15 @@ describe('nhiệm vụ', () => {
 
   it('chuỗi nhiệm vụ liền mạch, mọi nơi và NPC được nhắc tới đều tồn tại', async () => {
     const { QUESTS } = await import('../src/game/data/quests.js');
-    const town = game.places.get('town');
+    const town = server.game.places.get('town');
     const ids = new Set(QUESTS.map((q) => q.id));
     assert.equal(ids.size, QUESTS.length);
     for (const q of QUESTS) {
       assert.ok(!q.after || ids.has(q.after), q.name);
       if (q.objective.npc) assert.ok(town.npcs.some((n) => n.id === q.objective.npc), q.name);
-      if (q.objective.place) assert.ok(game.places.has(q.objective.place), q.name);
-      if (q.objective.type === 'scene') assert.ok(game.places.get(q.objective.place).boss, q.name);
+      if (q.objective.place) assert.ok(server.game.places.has(q.objective.place), q.name);
+      if (q.objective.type === 'scene') assert.ok(server.game.places.get(q.objective.place).boss, q.name);
     }
-    assert.equal(new Set([...game.places.values()].map((p) => p.no)).size, game.places.size);
+    assert.equal(new Set([...server.game.places.values()].map((p) => p.no)).size, server.game.places.size);
   });
 });

@@ -32,7 +32,7 @@ describe('file game', () => {
 
   it('chép đè bản cũ, giữ file khác, bỏ mã nguồn, và biết còn thiếu gì', async () => {
     const to = path.join(dir, 'dich');
-    assert.ok(missingFiles(to).includes('Resource/map/1/1.swf'));
+    assert.ok(missingFiles(to).includes('Resource/map/10001/10001.swf'));
     await copyGameFolder(path.join(dir, 'Tải về/swf_cache/cdn_rus'), to);
     assert.equal(await readFile(path.join(to, 'Game/Client.swf'), 'utf8'), 'mới');
     assert.equal(await readFile(path.join(to, 'Resource/icon/1.png'), 'utf8'), 'từ cache');

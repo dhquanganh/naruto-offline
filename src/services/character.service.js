@@ -9,7 +9,7 @@ export const heroIdFor = (school, sex) => school * 2 + sex + 1;
 export const { findByOwner } = Character;
 
 /** Nhân vật tạm, không lưu, dùng khi người chơi chưa đặt tên. */
-export const draft = (heroId, sex) => ({ id: '', name: '', heroId, sex, level: 1, exp: 0, gold: 0, silver: 0 });
+export const draft = (heroId, sex) => ({ id: '', name: '', heroId, sex, level: 1, exp: 0, gold: 0, silver: 0, arcana: 0, fame: 0, cards: 0 });
 
 export function createCharacter(ownerId, { name, school, sex }) {
   try {
@@ -26,13 +26,23 @@ export function deleteCharacter(ownerId, id) {
 
 export const savePosition = (character, position) => Character.savePosition(character.id, position);
 
+const CURRENCIES = ['gold', 'silver', 'arcana', 'fame', 'cards'];
+
 /** Cộng thưởng và lên cấp (có thể nhiều cấp một lúc). */
-export function addReward(character, { exp, silver }) {
-  character.silver += silver;
+export function addReward(character, { exp = 0, ...reward }) {
+  for (const key of CURRENCIES) character[key] += reward[key] ?? 0;
   character.exp += exp;
   while (character.level < MAX_LEVEL && character.exp >= expToNext(character.level)) {
     character.exp -= expToNext(character.level);
     character.level += 1;
   }
   Character.saveProgress(character);
+}
+
+/** Trừ tiền. costs: { silver: 100, ... }. Trả về false và không trừ gì nếu thiếu. */
+export function pay(character, costs) {
+  if (Object.entries(costs).some(([key, amount]) => character[key] < amount)) return false;
+  for (const [key, amount] of Object.entries(costs)) character[key] -= amount;
+  Character.saveProgress(character);
+  return true;
 }

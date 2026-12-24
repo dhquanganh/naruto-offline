@@ -3,9 +3,11 @@ import path from 'node:path';
 import { FrameReader, encodeFrame } from './codec.js';
 import { S2C } from './commands.js';
 import { loadMap } from './data/maps.js';
+import { ArtLibrary } from './data/art.js';
 import { loadGameData } from './data/tables.js';
 import { PLACES } from './data/world.js';
 import { strengthen } from './formulas.js';
+import { Recruitable } from './recruitable.js';
 import { PlayerSession } from './player-session.js';
 import { TicketStore } from './tickets.js';
 
@@ -23,8 +25,10 @@ export class GameServer {
   #sessions = new Map();
   #connections = new Map();
 
-  constructor({ data, places, allowedHosts, onUnknown = () => {} }) {
+  constructor({ data, art, places, allowedHosts, onUnknown = () => {} }) {
     this.data = data;
+    this.art = art;
+    this.recruitable = new Recruitable(data, art);
     this.places = places;
     this.allowedHosts = allowedHosts;
     this.onUnknown = onUnknown;
@@ -43,10 +47,10 @@ export class GameServer {
     const places = await Promise.all(
       Object.entries(PLACES).map(async ([key, place]) => {
         const map = await loadMap(resourceDir, place.res);
-        return [key, { ...place, key, map, monsters: place.monsters?.map(withData), boss: place.boss && withData(place.boss) }];
+        return [key, { ...place, key, map, boss: place.boss && withData(place.boss) }];
       }),
     );
-    return new GameServer({ data, places: new Map(places), ...options });
+    return new GameServer({ data, art: new ArtLibrary(resourceDir), places: new Map(places), ...options });
   }
 
   listen(port, host) {

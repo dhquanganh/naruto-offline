@@ -1,0 +1,38 @@
+/** Những nhẫn giả chiêu mộ được trên máy này: có trong bảng dữ liệu và đủ hình để ra trận. */
+export class Recruitable {
+  constructor({ recruits, ninjas, upgrades, items }, art) {
+    const previous = new Map([...upgrades].map(([from, to]) => [to, from]));
+    /** Mã của dạng ban đầu, trước mọi lần thăng cấp. */
+    this.familyOf = (id) => {
+      let root = id;
+      while (previous.has(root)) root = previous.get(root);
+      return root;
+    };
+    this.canUse = (id) => ninjas.has(id) && art.canFight(ninjas.get(id).appr);
+    this.list = [...recruits.values()].filter((r) => r.listed && !r.dungeon && !r.requires.length && this.canUse(r.id)).map((r) => r.id);
+
+    // Đối thủ ở bãi luyện tập: thắng ai thì có thể nhận thẻ chiêu mộ của người đó.
+    const cardByAppr = new Map();
+    for (const item of items.values()) {
+      const ninja = ninjas.get(item.ninja);
+      if (ninja) cardByAppr.set(ninja.appr, item);
+    }
+    this.sparring = this.list
+      .map((id) => ({ ninja: ninjas.get(id), level: recruits.get(id).level, card: cardByAppr.get(ninjas.get(id).appr) }))
+      .filter((s) => s.card)
+      .sort((a, b) => a.level - b.level);
+  }
+
+  /** Chọn ngẫu nhiên đối thủ hợp với cấp người chơi. */
+  pickSparring(level, count, random = Math.random) {
+    const limit = Math.max(35, level + 10);
+    const suitable = this.sparring.filter((s) => s.level <= limit);
+    const picked = [];
+    let pool = [];
+    while (suitable.length && picked.length < count) {
+      if (!pool.length) pool = [...suitable]; // ít người quá thì cho lặp lại
+      picked.push(...pool.splice(Math.floor(random() * pool.length), 1));
+    }
+    return picked;
+  }
+}

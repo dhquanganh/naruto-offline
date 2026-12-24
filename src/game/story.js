@@ -19,7 +19,11 @@ export class Story {
     this.bossBeaten = false;
   }
 
-  #task = (quest) => ({ quest, progress: this.log.progress(quest), goal: this.log.goal(quest) });
+  /** Vật phẩm thưởng của nhiệm vụ, dạng { item, count }. */
+  #items = ({ reward }) =>
+    Object.entries(reward.items ?? {}).map(([id, count]) => ({ item: this.session.game.data.items.get(Number(id)), count })).filter((i) => i.item);
+
+  #task = (quest) => ({ quest, progress: this.log.progress(quest), goal: this.log.goal(quest), items: this.#items(quest) });
   #talkQuest = (npcId) => this.log.pending((o) => o.type === 'talk' && o.npc === npcId)[0];
   hasQuestFor = (npcId) => Boolean(this.#talkQuest(npcId));
 
@@ -70,7 +74,7 @@ export class Story {
     const claimed = this.log.claim(id);
     if (!claimed) return;
     const { quest, added } = claimed;
-    session.reward(quest.reward);
+    session.reward(quest.reward, this.#items(quest));
     if (quest.objective.type === 'scene' && session.place.key !== TOWN) session.enterPlace(TOWN);
     session.send(msg.deleteTask(quest.id));
     for (const q of added) session.send(msg.addTask(this.#task(q), this.places));
@@ -113,6 +117,11 @@ export class Story {
     if (!quest) return;
     if (place.outro) this.#play(place.outro, () => this.#advance(quest));
     else this.#advance(quest);
+  }
+
+  /** Người chơi vừa làm một việc trong bảng của client, ví dụ 'skill' hoặc 'recruit'. */
+  happened(event) {
+    for (const quest of this.log.pending((o) => o.type === 'do' && o.event === event)) this.#advance(quest);
   }
 
   battleWon(place) {

@@ -86,7 +86,7 @@ export function readTask(r) {
   r.ints(2);
   t.states = readStates(r);
   [t.exp, , t.silver] = r.ints(11);
-  if (r.int()) throw new Error('chưa hỗ trợ vật phẩm');
+  t.items = r.list(() => ({ ...readItem(r), total: r.int() }));
   r.bool();
   r.ints(11);
   return t;
@@ -112,38 +112,78 @@ export const readObject = whole((r) => {
   return o;
 });
 
-/** Giống RoleInfoSrvPtl và PlayerFighter trong client. */
-export function readRole(buffer) {
-  const r = new Reader(buffer);
-  const role = { name: r.str(), guid: r.str(), title: r.str(), school: r.int(), sex: r.int(), vip: r.int(), gold: r.int(), silver: r.str() };
-  r.ints(17);
+/** Giống FighterProperty và PlayerFighter trong client. */
+const readNinja = (r) => {
+  const f = { id: r.int(), name: r.str(), appr: r.int(), hp: r.int(), chakra: r.int(), school: r.int(), speed: r.int() };
+  r.ints(4 + 8 + 7 + 2);
+  if (r.bool()) throw new Error('chưa hỗ trợ hồn');
+  r.ints(4 + 1);
+  if (r.int()) throw new Error('chưa hỗ trợ bát môn');
+  Object.assign(f, { talents: r.list(() => r.int()), skills: r.list(() => r.int()), pet: r.str() });
+  r.ints(3);
+  if (r.int()) throw new Error('chưa hỗ trợ ràng buộc');
+  f.emptySlots = r.list(() => r.bool());
+  return f;
+};
+const readFormation = (r) => r.list(() => ({ pos: r.int(), id: r.int() }));
+export const readAllFighters = whole((r) => r.list(() => readNinja(r)));
+export const readFormationInfo = whole(readFormation);
+
+/** Phần đầu chung của RoleInfoSrvPtl và PlayerPartSrvPtl. */
+const readPart = (r, withGuid) => {
+  const role = { name: r.str(), ...(withGuid && { guid: r.str() }), title: r.str(), school: r.int(), sex: r.int(), vip: r.int(), gold: r.int(), silver: r.str() };
+  [, role.fame, role.arcana] = r.ints(17);
   r.bool();
   Object.assign(role, { appr: r.int(), level: r.int(), exp: r.str(), maxExp: r.str() });
   r.ints(2);
   r.bool();
-  r.ints(7);
-  role.fighters = r.list(() => {
-    const f = { id: r.int(), name: r.str(), appr: r.int(), hp: r.int(), chakra: r.int(), school: r.int(), speed: r.int() };
-    r.ints(4 + 8 + 7 + 2);
-    if (r.bool()) throw new Error('chưa hỗ trợ hồn');
-    r.ints(4 + 1);
-    if (r.int()) throw new Error('chưa hỗ trợ bát môn');
-    Object.assign(f, { talents: r.list(() => r.int()), skills: r.list(() => r.int()), pet: r.str() });
-    r.ints(3);
-    if (r.int()) throw new Error('chưa hỗ trợ ràng buộc');
-    f.emptySlots = r.list(() => r.bool());
-    return f;
-  });
-  role.formation = r.list(() => ({ pos: r.int(), id: r.int() }));
-  r.end();
+  role.cards = r.ints(7)[5];
   return role;
-}
+};
+export const readRole = whole((r) => ({ ...readPart(r, true), fighters: r.list(() => readNinja(r)), formation: readFormation(r) }));
+export const readPlayerPart = whole((r) => readPart(r, false));
+
+/** Giống Item.parseBinary: chỉ có nguyên liệu và vật phẩm kịch bản. */
+const readItem = (r) => {
+  const [type, pos, id] = r.ints(3);
+  const item = { type, pos, id, guid: r.str() };
+  r.ints(4);
+  item.count = r.int();
+  r.ints(4);
+  return item;
+};
+export const readPacket = whole((r) => {
+  r.ints(2);
+  r.bool();
+  return r.list(() => readItem(r));
+});
+
+/** Giống RecuritInfo.parse. */
+const readRecruit = (r) => {
+  const n = { id: r.int(), owned: r.int() === 0 };
+  r.int();
+  r.bool();
+  n.skills = r.list(() => ({ id: r.int(), level: r.int() }));
+  r.bool();
+  n.next = r.int();
+  r.bool();
+  return n;
+};
+export const readCatalog = whole((r) => r.list(() => readRecruit(r)));
+
+/** Giống BuzhenSrvPtl. */
+export const readRecruits = whole((r) => {
+  const counts = r.ints(4);
+  const ninjas = [0, 1, 2].flatMap((school) => r.list(() => ({ school, ...readRecruit(r) })));
+  r.ints(3);
+  return { counts, ninjas };
+});
 
 const readFighter = (r) => {
   const f = { id: r.int(), school: r.int(), slot: r.int(), name: r.str(), appr: r.int(), hp: r.int(), maxHp: r.int(), level: r.int(), speed: r.int(), energy: r.int() };
   r.ints(15);
   f.guid = r.str();
-  r.int();
+  f.capacity = r.int();
   f.skills = r.list(() => ({ id: r.int(), name: r.str(), action: r.int(), icon: r.int(), cost: r.int(), tips: r.str(), cd: r.int(), index: r.int(), active: r.bool(), qte: r.bool() }));
   if (r.bool()) throw new Error('chưa hỗ trợ linh thú');
   return f;
@@ -153,6 +193,11 @@ const readFeedback = (r) => {
   if (f.type === 0) Object.assign(f, { damage: r.int(), action: r.int(), effect: r.int(), crit: r.bool(), blocked: r.bool() });
   else if (f.type === 3) Object.assign(f, { effect: r.int(), energy: r.int() });
   else if (f.type === 4) Object.assign(f, { buff: r.int(), icon: r.int(), at: r.int(), rounds: r.int(), chance: r.int(), value: r.float(), effect: r.int() });
+  else if (f.type === 2) Object.assign(f, { effect: r.int(), hp: r.int() });
+  else if (f.type === 5) f.buff = r.int();
+  else if (f.type === 6) Object.assign(f, { skill: r.int(), name: r.str(), action: r.int(), after: r.int() });
+  else if (f.type === 8 || f.type === 9 || f.type === 10) Object.assign(f, { hp: r.int(), effect: r.int() });
+  else if (f.type === 12) f.skill = r.int();
   else if (f.type !== 1) throw new Error(`phản hồi lạ ${f.type}`);
   return f;
 };
@@ -160,7 +205,9 @@ const readRound = (r) => {
   if (r.int() || r.int()) throw new Error('không mong đợi vật phẩm');
   return r.list(() => {
     const t = { isRed: r.bool() };
-    if (r.int() || r.int() || r.bool()) throw new Error('không mong đợi');
+    if (r.int()) throw new Error('không mong đợi phản hồi đầu lượt');
+    t.ticks = r.list(() => ({ type: r.int(), value: r.int() }));
+    if (r.bool()) t.art = { id: r.int(), name: r.str(), effect: r.int(), feedback: r.list(() => ({ isRed: r.bool(), ...readFeedback(r) })) };
     if (r.bool()) {
       t.action = { skill: r.int(), name: r.str(), id: r.int(), before: r.int(), after: r.int(), qte: r.bool(), combo: r.int() };
       t.hits = r.list(() => r.list(() => ({ isRed: r.bool(), ...readFeedback(r) }))).flat();
@@ -172,6 +219,13 @@ const readRound = (r) => {
   });
 };
 
+const readPlayer = (r) => {
+  const p = { guid: r.str(), name: r.str(), appr: r.int(), level: r.int() };
+  if (r.int()) throw new Error('chưa hỗ trợ buff ngoài trận');
+  p.arts = r.list(() => ({ id: r.int(), name: r.str(), icon: r.int(), tips: r.str(), cooldown: r.int() }));
+  return p;
+};
+
 /** Giống BattleDataSrvPtl trong client. */
 export function readBattle(buffer) {
   const r = new Reader(buffer);
@@ -179,12 +233,13 @@ export function readBattle(buffer) {
   for (let n = r.int(); n > 0; n -= 1) {
     const type = r.int();
     if (type === 0) {
-      out.start = { red: r.list(readFighter), blue: r.list(readFighter), players: r.list(() => ({ guid: r.str(), name: r.str(), rest: r.ints(4) })), effects: r.list(() => r.int()) };
+      out.start = { red: r.list(readFighter), blue: r.list(readFighter), players: r.list(() => readPlayer(r)), effects: r.list(() => r.int()) };
       Object.assign(out.start, { bg: r.int(), pve: r.bool(), first: r.bool(), pvp: r.bool(), wait: r.ushort(), escape: r.bool(), boss: r.bool(), cross: r.bool(), mode: r.int(), battleId: r.str(), mode2: r.bool() });
     } else if (type === 1) out.change = { red: r.int(), redEnergy: r.int(), redDead: r.bool(), blue: r.int(), blueEnergy: r.int(), blueDead: r.bool() };
     else if (type === 2) out.round = readRound(r);
     else if (type === 3) out.result = { result: r.int(), url: r.str(), type: r.int() };
     else if (type === 4) out.launch = { isRed: r.bool(), skill: r.int(), qte: r.bool() };
+    else if (type === 5) out.launchArt = { isRed: r.bool(), art: r.int() };
     else throw new Error(`sự kiện lạ ${type}`);
   }
   r.end();
