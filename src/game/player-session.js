@@ -48,6 +48,7 @@ export class PlayerSession {
     [C2S.OPEN_CHEST]: () => this.story?.campaign.openChest(),
     [C2S.CLAIM_STARS]: ({ id }) => this.story?.campaign.claimStars(id),
     [C2S.CHAPTER_RANK]: ({ bigmappt }) => this.story?.campaign.sendRank(bigmappt),
+    [C2S.CLAIM_RANK]: ({ bigmappt }) => this.story?.campaign.claimRank(bigmappt),
     [C2S.SWEEP]: this.#sweep,
     [C2S.SWEEP_STOP]: () => {}, // càn quét xong ngay trong một lượt gửi
     [C2S.SWEEP_FASTER]: () => {},
@@ -55,7 +56,7 @@ export class PlayerSession {
     [C2S.CLAIM_QUEST]: this.#claimQuest,
     [C2S.CALL_FUNCTION]: this.#callFunction,
     [C2S.DRAMA_COMPLETE]: this.#dramaComplete,
-    [C2S.DRAMA_BATTLE]: this.#startBattle,
+    [C2S.DRAMA_BATTLE]: this.#startDramaBattle,
     [C2S.BATTLE_REQUEST]: this.#startBattle,
     [C2S.BATTLE_NEXT_ROUND]: this.#nextTurn,
     [C2S.BATTLE_USE_SKILL]: this.#useSkill,
@@ -462,6 +463,12 @@ export class PlayerSession {
     this.#fight(monster);
   }
 
+  /** Phân cảnh tự gọi trận đấu, dù nhân vật đang đứng ở đâu. Từ chối thì client kẹt trong phân cảnh. */
+  #startDramaBattle({ id }) {
+    const monster = this.monsters.get(id);
+    if (!this.battle && this.story?.drama && monster?.alive) this.#fight(monster);
+  }
+
   #distanceTo = ({ x, y }) => Math.hypot(x - this.position.x, y - this.position.y);
 
   /** Vào trận với quái còn sống gần nhất, bất kể xa gần. */
@@ -486,7 +493,7 @@ export class PlayerSession {
     const { id, name, level } = this.character;
     this.send([
       S2C.BATTLE_DATA,
-      encodeStart(this.battle, { guid: id, playerName: name, playerAppr: this.hero.appr, playerLevel: level, background: this.place.map.res }),
+      encodeStart(this.battle, { guid: id, playerName: name, playerAppr: this.hero.appr, playerLevel: level, background: this.place.map.background }),
     ]);
   }
 

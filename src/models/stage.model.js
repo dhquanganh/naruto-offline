@@ -9,11 +9,15 @@ export const saveStars = (characterId, stageId, stars) =>
        ON CONFLICT (character_id, stage_id) DO UPDATE SET stars = excluded.stars`)
     .run(characterId, stageId, stars);
 
-/** Trả về Map: số chương -> mốc sao đã nhận thưởng. */
-export const listClaimed = (characterId) =>
-  new Map(sql('SELECT seq, claimed FROM character_chapters WHERE character_id = ?').all(characterId).map((r) => [r.seq, r.claimed]));
+/** Trả về Map: số chương -> { claimed, finishedAt, ranked }. */
+export const listChapters = (characterId) =>
+  new Map(
+    sql('SELECT seq, claimed, finished_at, ranked FROM character_chapters WHERE character_id = ?')
+      .all(characterId)
+      .map((r) => [r.seq, { claimed: r.claimed, finishedAt: r.finished_at, ranked: r.ranked === 1 }]),
+  );
 
-export const saveClaimed = (characterId, seq, claimed) =>
-  sql(`INSERT INTO character_chapters (character_id, seq, claimed) VALUES (?, ?, ?)
-       ON CONFLICT (character_id, seq) DO UPDATE SET claimed = excluded.claimed`)
-    .run(characterId, seq, claimed);
+export const saveChapter = (characterId, seq, { claimed, finishedAt, ranked }) =>
+  sql(`INSERT INTO character_chapters (character_id, seq, claimed, finished_at, ranked) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (character_id, seq) DO UPDATE SET claimed = excluded.claimed, finished_at = excluded.finished_at, ranked = excluded.ranked`)
+    .run(characterId, seq, claimed, finishedAt, ranked ? 1 : 0);

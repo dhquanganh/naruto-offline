@@ -115,7 +115,8 @@ const MIGRATIONS = [
      PRIMARY KEY (character_id, boost_id)
    ) STRICT;`,
 
-  // Các chương cốt truyện. stars: số sao cao nhất từng đạt ở mỗi ải. claimed: mốc sao đã nhận thưởng của mỗi chương.
+  // Các chương cốt truyện. stars: số sao cao nhất từng đạt ở mỗi ải.
+  // claimed: mốc sao đã nhận thưởng. finished_at: lúc qua hết chương (mili giây, 0 là chưa). ranked: đã nhận thưởng qua chương.
   // Nhiệm vụ được đánh số lại theo phân cảnh gốc, nên chuyển tiến độ cũ sang mã mới và tính các ải tương ứng là đã qua.
   // Ai đã xong bài học cuối cùng (9) thì coi như xong những nhiệm vụ mới chen vào trước đó.
   `CREATE TABLE character_stages (
@@ -128,6 +129,8 @@ const MIGRATIONS = [
      character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
      seq          INTEGER NOT NULL,
      claimed      INTEGER NOT NULL,
+     finished_at  INTEGER NOT NULL,
+     ranked       INTEGER NOT NULL,
      PRIMARY KEY (character_id, seq)
    ) STRICT;
    CREATE TEMP TABLE moved (old INTEGER, new INTEGER, stage INTEGER);

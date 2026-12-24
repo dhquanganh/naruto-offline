@@ -70,13 +70,13 @@ const FULL_TEAM_LEVEL = 40; // tới cấp này thì thường đã đủ ba ng�
  * máu gấp 34 lần nhân vật, vì tính cho người chơi có đủ linh thú, bát môn, biến hình... mà bản này chưa có.
  * tough: quái này trâu hơn hay yếu hơn những quái cùng cấp trong bảng, không tính cho Thủ Lĩnh. Đội yếu hơn mức dự kiến thì quái cũng yếu theo, để không bị kẹt.
  */
-export function stageStats(monster, { level, tough = 1, boss = false }, strength) {
+export function stageStats(monster, { level, tough = 1, power = 1, boss = false }, strength) {
   const stats = sparringStats(monster, level, Math.min(strength, expectedStrength(level)));
   // Người chơi ra trận ngày càng đông mà quái chỉ có một mình.
   const crowd = Math.min(1, level / FULL_TEAM_LEVEL);
   const rage = boss ? Math.min(1, level / 90) : 0;
-  const hp = (boss ? 1 : tough) * (1 + 1.4 * crowd) * (1 + 0.6 * rage);
-  const attack = (1 + 0.25 * crowd) * (1 + 0.15 * rage);
+  const hp = power * (boss ? 1 : tough) * (1 + 1.4 * crowd) * (1 + 0.6 * rage);
+  const attack = power * (1 + 0.25 * crowd) * (1 + 0.15 * rage);
   return {
     ...stats,
     hp: Math.round(stats.hp * hp),

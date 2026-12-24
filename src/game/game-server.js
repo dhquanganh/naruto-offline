@@ -8,7 +8,7 @@ import { loadGameData } from './data/tables.js';
 import { MAP_UI, PLACES } from './data/world.js';
 import { CHAPTERS, stageKey } from './data/chapters.js';
 import { createItemWriter } from './item-messages.js';
-import { starItems } from './loot.js';
+import { rankItems, starItems } from './loot.js';
 import { planPace } from './pace.js';
 import { Recruitable } from './recruitable.js';
 import { PlayerSession } from './player-session.js';
@@ -24,20 +24,21 @@ const policyFile = (hosts, port) =>
     .map((h) => `<allow-access-from domain="${h}" to-ports="${port}" secure="false"/>`)
     .join('')}</cross-domain-policy>\0`;
 
+const SPARE_MAP = 7; // bãi thí luyện, dùng thay cho những bản đồ mà launcher chưa từng tải
 const FOE_SPOTS = [[17, 8], [14, 10], [19, 6]];
 const median = (list) => list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)];
 const clean = (name) => name.replace(/<[^>]*>/g, '').replace(/^Khu [vV]ực[- ]*| \((?:trùm|Boss|boss|\d+)\)$| Boss$| \d+$/g, '');
 
-/** Trả về hàm dựng quái từ { id, level, at, boss }. */
+/** Trả về hàm dựng quái từ { id, level, at, power, boss }. */
 function createFoes({ monsters }, recruitable) {
   const story = CHAPTERS.flatMap((c) => c.stages.flatMap((s) => s.foes.map((f) => monsters.get(f.id)))).filter(Boolean);
   const cards = new Map(recruitable.sparring.map((s) => [s.ninja.appr, s.card]));
-  return ({ id, level, at, boss = false }) => {
+  return ({ id, level, at, power = 1, boss = false }) => {
     const monster = monsters.get(id);
     if (!monster) throw new Error(`Bảng dữ liệu không có quái ${id}`);
     const peers = story.filter((m) => Math.abs(m.level - monster.level) <= 3).map((m) => m.hp);
     const tough = peers.length ? Math.min(1.35, Math.max(0.8, (monster.hp / median(peers)) ** 0.35)) : 1;
-    return { data: { ...monster, name: clean(monster.name) }, level: level ?? monster.level, at, boss, tough, card: cards.get(monster.appr) };
+    return { data: { ...monster, name: clean(monster.name) }, level: level ?? monster.level, at, power, boss, tough, card: cards.get(monster.appr) };
   };
 }
 
@@ -69,7 +70,13 @@ export class GameServer {
       chapter.stages.map((stage) => [stageKey(stage.id), { no: stage.id, name: stage.name, res: stage.res, ui: MAP_UI.STAGE, stage }]),
     );
     const maps = new Map(); // nhiều ải dùng chung một hình
-    const mapOf = (res) => maps.get(res) ?? maps.set(res, loadMap(resourceDir, res)).get(res);
+    const load = (res) =>
+      loadMap(resourceDir, res).catch((err) => {
+        if (err.code !== 'ENOENT' || res === SPARE_MAP) throw err;
+        console.warn(`Thiếu hình bản đồ ${res}, dùng tạm bản đồ ${SPARE_MAP}`);
+        return loadMap(resourceDir, SPARE_MAP);
+      });
+    const mapOf = (res) => maps.get(res) ?? maps.set(res, load(res)).get(res);
     const [data, ...places] = await Promise.all([
       loadGameData(resourceDir),
       ...[...Object.entries(PLACES), ...stages].map(async ([key, place]) => [key, { ...place, key, map: await mapOf(place.res) }]),
@@ -100,6 +107,7 @@ export class GameServer {
   }
 
   starItems = (level, step) => starItems(level, step, this.data);
+  rankItems = (level, card) => rankItems(level, card, this.data);
 
   listen(port, host) {
     return new Promise((resolve, reject) => {

@@ -146,12 +146,16 @@ export const chest = (reward, items, { itemObject }) => [S2C.CHEST, { awards: aw
 export const sweepStarted = (id, count) => [S2C.SWEEP_STARTED, { id, count, time: 0, gold: 0, sell: false }];
 export const sweepStopped = (id) => [S2C.SWEEP_STOPPED, { id }];
 
-/** Bảng xếp hạng một chương. players: { id, name, school, level, appr }. */
-export function chapterRank(seq, players, { writeItem }) {
+/** Phần thưởng qua trọn chương: chưa được nhận, nhận được, đã nhận. */
+export const RANK_AWARD = { LOCKED: 0, READY: 1, TAKEN: 2 };
+
+/** Bảng xếp hạng một chương. player: người duy nhất trên bảng { id, name, school, level, appr, finishedAt }, null nếu chưa qua hết chương. */
+export function chapterRank(seq, player, { state, items }, { writeItem }) {
+  const seconds = player ? Math.floor(player.finishedAt / 1000) : 0;
   const w = new BinaryWriter().int(seq);
-  w.list(players, (_, p) => w.str(p.id).str(p.name).ints(p.school, p.level, 0, p.appr)).int(1);
-  writeAward(w, {}, [], writeItem);
-  return [S2C.CHAPTER_RANK, w.ints(players.length ? 1 : 0, 0).end()];
+  w.list(player ? [player] : [], (_, p) => w.str(p.id).str(p.name).ints(p.school, p.level, seconds, p.appr)).int(state);
+  writeAward(w, {}, items, writeItem);
+  return [S2C.CHAPTER_RANK, w.ints(player ? 1 : 0, seconds).end()];
 }
 
 export const selfObject = (uid, c, hero, { x, y }) => [

@@ -9,7 +9,8 @@
  *
  * icon: hình trên bản đồ thế giới, xem worldmapui/mapcoin.swf: 1 tháp, 2 rừng, 3 rừng già, 4 rừng tối, 5 cầu, 6 tượng Hokage.
  * at: chỗ của chương trên bản đồ thế giới, đặt theo tên các quốc gia vẽ trên đó, tính bằng px.
- * Mỗi ải: [mã, tên, thư mục hình trong Resource/map, [quái...], vị trí quái (tùy chọn)]. Quái là mã, hoặc [mã, cấp] nếu đổi cấp.
+ * Mỗi ải: [mã, tên, thư mục hình trong Resource/map, [quái...], vị trí quái (tùy chọn)]. Quái là mã,
+ * hoặc { id, level, power } khi cấp trong bảng không hợp với chỗ này, hay chiêu của quái quá mạnh so với cấp (power dưới 1).
  * Quái đứng trùng chỗ nhân vật xuất hiện trong phân cảnh, nên những ải có phân cảnh thì ghi rõ vị trí.
  */
 const numbered = (name, from, count) => Array.from({ length: count }, (_, i) => `${name} (${from + i})`);
@@ -31,9 +32,9 @@ const chapters = [
       [133, 'Làng Phía Đông', 46, [13], [[11, 10]]],
       [134, 'Đỉnh Tượng Hokage', 3, [14], [[12, 9]]],
       [135, 'Học Viện Ninja', 6, [9992], [[12, 11]]],
-      [136, 'Bãi Thí Luyện (1)', 7, [[9991, 12]], [[17, 8]]],
+      [136, 'Bãi Thí Luyện (1)', 7, [{ id: 9991, level: 12 }], [[17, 8]]],
       [137, 'Bãi Thí Luyện (2)', 8, [49], [[13, 8]]],
-      [138, 'Bãi Thí Luyện (3)', 21, [[12, 15], [15, 16], [16, 17]], [[17, 9], [14, 6], [16, 6]]],
+      [138, 'Bãi Thí Luyện (3)', 21, [{ id: 12, level: 15 }, { id: 15, level: 16, power: 0.85 }, { id: 16, level: 17, power: 0.8 }], [[17, 9], [14, 6], [16, 6]]],
     ],
   },
   {
@@ -72,7 +73,7 @@ const chapters = [
       [162, 'Đấu Trường (1)', 24, [41], [[16, 10]]],
       [163, 'Đấu Trường (2)', 25, [42], [[15, 10]]],
       [164, 'Lối Vào Đấu Trường', 26, [43, 44], [[19, 10], [19, 12]]],
-      [165, 'Sân Đấu Giải (1)', 27, [45], [[22, 8]]],
+      [165, 'Sân Đấu Giải (1)', 27, [{ id: 45, power: 0.9 }], [[22, 8]]],
       [166, 'Sân Đấu Giải (2)', 29, [47, 48, 46]],
     ],
   },
@@ -94,7 +95,7 @@ const chapters = [
     desc: 'Truy đuổi Gaara vào Rừng Chết, rồi đối mặt với linh hồn của hai vị Hokage trên đỉnh tháp cổng.',
     icon: 4,
     at: [555, 525],
-    boss: [305, 1004, 31],
+    boss: [305, { id: 1004, power: 0.9 }, 31],
     stages: [
       ...run(183, numbered('Rừng Chết', 1, 6), 31, [62, 63, 64, 65, 66, 67], { 1: [[18, 8]], 3: [[14, 6]], 4: [[14, 7]], 5: [[16, 8]] }),
       ...run(189, numbered('Trên Đỉnh Tháp Cổng', 1, 6), 32, [68, 69, 70, 71, 72, 73], { 2: [[11, 9]], 5: [[11, 8]] }),
@@ -152,7 +153,7 @@ const chapters = [
       ...run(240, numbered('Rừng Lạc Lối', 1, 8), 40, [127, 128, 129, 130, 131, 132, 133, 134], {
         1: [[13, 7]], 3: [[16, 8]], 5: [[17, 8]], 7: [[18, 7]],
       }),
-      ...run(248, numbered('Thung Lũng Tận Cùng', 1, 3), 44, [135, [[121, 69], [122, 69]], 137], { 2: [[15, 7]] }),
+      ...run(248, numbered('Thung Lũng Tận Cùng', 1, 3), 44, [135, [{ id: 121, level: 69 }, { id: 122, level: 69 }], 137], { 2: [[15, 7]] }),
     ],
   },
   {
@@ -244,7 +245,7 @@ const chapters = [
       ...run(343, numbered('Làng Cát', 1, 2), 2032, [219, 220]),
       ...run(345, numbered('Biên Giới Hà Quốc', 1, 2), 10, [221, 222]),
       ...run(347, numbered('Hà Quốc', 1, 4), 12, [223, 224, 225, 226]),
-      ...run(351, numbered('Căn Cứ Akatsuki', 1, 2), 42, [227, 228]),
+      ...run(351, numbered('Căn Cứ Akatsuki', 1, 2), 42, [{ id: 227, power: 0.7 }, 228]),
     ],
   },
   {
@@ -257,7 +258,7 @@ const chapters = [
     stages: [
       ...run(354, numbered('Cầu Thiên Địa', 1, 4), 37, [230, 231, 232, 233]),
       ...run(358, numbered('Căn Cứ Làng Âm Thanh', 1, 5), 48, [234, 235, 236, 237, 238]),
-      ...run(363, numbered('Chùa Lửa', 1, 2), 18, [239, 240]),
+      ...run(363, numbered('Chùa Lửa', 1, 2), 18, [{ id: 239, power: 0.6 }, 240]),
       [365, 'Rừng Hươu', 23, [241]],
     ],
   },
@@ -278,7 +279,7 @@ const chapters = [
 
 const toStage = (chapter) => ([id, name, res, monsters, spots = []], index) => ({
   id, name, res, index, seq: chapter.seq,
-  foes: monsters.map((m, i) => ({ id: [m].flat()[0], level: [m].flat()[1], at: spots[i] })),
+  foes: monsters.map((m, i) => ({ ...(typeof m === 'number' ? { id: m } : m), at: spots[i] })),
 });
 
 /** Mỗi chương có thêm ải cuối là ải Thủ Lĩnh, khai báo dạng [mã, mã quái, hình]. */

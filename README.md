@@ -2,8 +2,8 @@
 
 Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
-**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, nói chuyện với NPC, làm nhiệm vụ cốt truyện, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
-**Chưa có:** linh thú, bát môn, biến hình, bang hội, phó bản, cốt truyện sau bài kiểm tra chuông của Kakashi. Bấm vào những chỗ này sẽ không có phản hồi.
+**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
+**Chưa có:** linh thú, bát môn, biến hình, bang hội, phó bản tinh anh, chiến dịch, đấu trường. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Chơi trên Windows
 
@@ -34,15 +34,21 @@ npm start
 
 Trước đó, chép thư mục `cdn_rus` (bên trong có `Game`, `Resource`, `version`) vào `game-files/`. Khi đủ file, cửa sổ lệnh hiện `Game chạy ở cổng 9010`.
 
-## Nhiệm vụ
+## Cốt truyện và các chương
 
-- NPC có mũi tên xanh trên đầu là đang có nhiệm vụ cho bạn. Bấm dòng chữ vàng trong bảng *Mission trace* để tự đi tới nơi.
-- Đang ở trong khu vực nhiệm vụ mà bấm dòng đó lần nữa thì vào trận luôn.
-- Thua boss thì được đưa về làng. Lên cấp ở **bãi luyện tập** (nói chuyện với Kakashi) rồi quay lại.
-- Muốn rời khu vực thì bấm quả địa cầu ở góc trên bên phải.
+- **Nhiệm vụ:** NPC có mũi tên xanh trên đầu là đang có nhiệm vụ cho bạn. Bấm dòng chữ vàng trong bảng *Mission trace* để tự đi tới nơi.
+- **Vào ải:** nhiệm vụ đánh ải mở bản đồ thế giới, tự chạy tới chương và chỉ vào ải cần đánh. Bấm vào ải rồi bấm *Thử thách phụ bản*. Quả địa cầu ở góc trên bên phải cũng mở bản đồ này.
+- **Trong ải:** xem phân cảnh (có nút *Skip plot*), hạ hết quái, rồi bấm vào **rương** để xem thưởng và quay về bảng chương. Rời ải giữa chừng hoặc thua trong phân cảnh thì phải đánh lại từ đầu.
+- **Ải mở lần lượt.** Ải cuối mỗi chương là Thủ Lĩnh, khó hơn hẳn: hãy cường hóa trang bị và nâng kỹ năng trước.
+- **Sao:** ít hiệp và mất ít máu thì được nhiều sao, tối đa 5. Gom sao để nhận thưởng ở bảng xếp hạng, góc trên bên trái bản đồ thế giới. Qua trọn chương thì nhận thêm một phần thưởng ở đó.
+- **Càn quét:** từ cấp 19, ải đã qua có nút càn quét để lấy thưởng mà không cần đánh lại.
+- **Đồ rơi:** bảng chương liệt kê những món rơi ở đó. Lần đầu qua ải chắc chắn có món riêng của ải.
+- **Bãi luyện tập** (nói chuyện với Kakashi) là chỗ kiếm thêm thẻ, cuộn thăng cấp và nguyên liệu.
 - Nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước, nhận thưởng bằng cách bấm dòng chữ xanh.
 
-Thêm hoặc sửa nhiệm vụ trong `src/game/data/quests.js`; khu vực, NPC và boss trong `src/game/data/world.js`.
+**Giống bản gốc tới đâu:** thứ tự cốt truyện, 185 phân cảnh kèm lời thoại (bỏ 7 cảnh trùng nội dung hoặc nói về biến hình), tên và thứ tự ải, quái và cấp của từng ải, món rơi ở mỗi ải đều lấy từ file game của bạn. Những thứ chỉ có trên server gốc thì bản offline viết lại: tên và mô tả nhiệm vụ, lời NPC trước phân cảnh, mức thưởng, sức mạnh của quái, và lời dẫn của ba chương cuối (file game không có phân cảnh nào cho ba chương này).
+
+Nhiệm vụ nằm trong `src/game/data/quests.js`, chương và ải trong `chapters.js`, NPC và các khu vực khác trong `world.js`.
 
 ## Nhân vật và kỹ năng
 
@@ -61,11 +67,11 @@ Thêm hoặc sửa nhiệm vụ trong `src/game/data/quests.js`; khu vực, NPC 
 - **Cửa hàng** (*Shop*): trang bị thường mua bằng bạc, hàng hiếm bằng uy danh, ngọc và rương bằng vàng, thẻ ninja bằng số thẻ. Đồ vừa bán nằm ở trang *Chuộc lại* cho tới khi thoát game.
 - **Rèn:** mua công thức ở trang *Công thức*, bấm đúp để mở bảng rèn. Cần món gốc và nguyên liệu; trả thêm vàng thì giữ được cấp cường hóa và phẩm chất.
 - **Bùa tăng sức:** bấm đúp để dùng, có tác dụng với cả đội trong thời gian ghi trên bùa, thoát game vẫn tính giờ.
-- **Bãi luyện tập** rơi trang bị, rương, ngọc; từ cấp 60 có thêm mảnh trang bị, gom đủ thì tự ghép. Tsu (cấp 50), Thiên địa ngọc bài (60), Tinh túy lục đạo (65) và Tinh túy vĩ thú (85) trận nào cũng có.
+- **Bãi luyện tập và các ải** rơi trang bị, rương, ngọc; từ cấp 60 có thêm mảnh trang bị, gom đủ thì tự ghép. Tsu (cấp 50), Thiên địa ngọc bài (60), Tinh túy lục đạo (65) và Tinh túy vĩ thú (85) trận nào cũng có.
 - **Gói Ninja** có sẵn trong túi: mỗi mốc cấp mở được một gói.
 - Túi 108 ô, kho 162 ô. Túi đầy thì đồ mới vào kho.
 
-Kỹ năng, buff, trang bị, ngọc, điều kiện chiêu mộ đọc thẳng từ bảng dữ liệu của game. Bảng đó không có công thức sát thương, giá nâng kỹ năng, giá cường hóa và tỉ lệ rơi đồ, nên các số này do bản offline tự đặt: sửa trong `formulas.js`, `skill-book.js`, `equipment.js`, `shop.js` và `loot.js`.
+Kỹ năng, buff, trang bị, ngọc, điều kiện chiêu mộ đọc thẳng từ bảng dữ liệu của game. Bảng đó không có công thức sát thương, giá nâng kỹ năng, giá cường hóa và tỉ lệ rơi đồ, nên các số này do bản offline tự đặt: sửa trong `formulas.js`, `pace.js` (thưởng cốt truyện), `skill-book.js`, `equipment.js`, `shop.js` và `loot.js`.
 
 ## Gói tin chưa hỗ trợ
 
@@ -88,7 +94,9 @@ src/
     commands.js         mã gói tin
     messages.js         nội dung các gói gửi cho client (thêm team-messages.js, item-messages.js)
     player-session.js   xử lý từng gói của người chơi, bản đồ, trận đấu
-    story.js            hội thoại NPC, nhiệm vụ, phân cảnh
+    story.js            hội thoại NPC, nhiệm vụ, phân cảnh, diễn biến trong ải
+    campaign.js         các chương: ải nào đã mở, sao, rương, thưởng sao, càn quét
+    pace.js             mức thưởng của cốt truyện, tính theo cấp
     quest-log.js        tiến độ nhiệm vụ của một nhân vật
     team.js             đồng đội, đội hình, chiêu mộ
     inventory.js        túi, kho, đồ đang mặc, bán và chuộc lại
@@ -103,7 +111,7 @@ src/
     loadout.js, loot.js thanh kỹ năng trong trận; đồ rơi và hộp quà
     formulas.js         chỉ số, sát thương, kinh nghiệm (ước lượng, sửa ở đây)
     battle/             luật trận đấu: battle.js, combatant.js (một người), buffs.js, traits.js (thiên phú), encode.js
-    data/               đọc bảng dữ liệu, bản đồ; world.js (khu vực, NPC, quái), quests.js (nhiệm vụ)
+    data/               đọc bảng dữ liệu, bản đồ; chapters.js (chương, ải), quests.js (nhiệm vụ), world.js (làng, NPC)
   utils/        mật khẩu, kiểm tra dữ liệu, lớp lỗi
 ```
 
@@ -149,9 +157,15 @@ npm run user -- full-ninja <tên>
 - Launcher đọc chữ trên mọi trang nó tải: thấy `OK200` thì mở trang đăng nhập, thấy `FAIL` thì mở `/startpage.php`. Không trang HTML nào được chứa hai chuỗi này.
 - Launcher dùng Chromium 79, nên JavaScript và CSS của trang phải chạy được trên bản đó (ví dụ chưa có `?.`).
 - Trận đấu do server tính, client chỉ phát lại. Công thức gốc không có trong client, nên `formulas.js` là ước lượng.
-- Vị trí quái và NPC cũng không có trong client, phải tự đặt trong `data/world.js`.
+- Vị trí quái và NPC cũng không có trong client. Trong ải, quái đứng đúng chỗ nhân vật đó xuất hiện trong phân cảnh; ải không có phân cảnh thì `game-server.js` tự chọn ô đi được.
 - Bảng dữ liệu (nhân vật, quái, kỹ năng, vật phẩm...) nằm trong `Resource/ui/newshare/CompressXML.swf`, thực chất là XML nén zlib.
 - Phân cảnh cốt truyện có sẵn trong `drama.xml` của client. Server chỉ gọi số phân cảnh và nhận báo khi diễn xong.
+- Client chỉ nhận gói bản đồ thế giới một lần mỗi phiên: gửi lại thì các chương biến mất. Mở thêm chương hay ải thì dùng gói `CHAPTER_OPENED`, `STAGE_OPENED`.
+- Rời bản đồ loại 2 (ải) thì client mở lại bảng chương, và treo nếu bảng đó chưa từng được tải. Vì vậy ải chỉ vào được từ bản đồ thế giới, còn khu vực khác dùng loại 3.
+- Nhiệm vụ có thưởng uy danh làm client không đọc được cả danh sách nhiệm vụ (lỗi trong `Task.GetTaskOtherPrize`), nên uy danh chỉ nằm trong rương ải.
+- Phân cảnh có `AttackMonster` tự gọi trận đấu với quái mang mã đội đó (`DRAMA_TEAMS` trong `story.js`). Server mà từ chối trận này thì client kẹt trong phân cảnh.
+- Trận đấu treo ở màn hình đen nếu thiếu hình nền. Bản đồ không có hình nền riêng thì `data/maps.js` chọn cảnh giống nhất.
+- Mã nhiệm vụ và mã ải được lưu trong database, đừng đổi mã đã phát hành.
 - Khi đổi bản đồ phải báo từng NPC và quái biến mất, client không tự dọn.
 - Trận nào cũng phải gửi gói phần thưởng trước kết quả, kể cả khi thua, nếu không client kẹt ở màn hình K.O.
 - Gói `OPENED_UIS` kèm danh sách hướng dẫn đã xem. Bỏ trống thì màn hướng dẫn của client khóa bảng vừa mở.

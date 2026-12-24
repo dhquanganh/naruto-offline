@@ -34,7 +34,7 @@ export const PLACES = {
     npcs: [
       { id: NPC.HOKAGE, until: 90, name: 'Hokage Đệ Tam', appr: 20001, at: [22, 16], idle: 'Ngọn lửa ý chí vẫn cháy trong tim mỗi người dân Làng Lá.' },
       { id: NPC.TSUNADE, after: 90, name: 'Hokage Đệ Ngũ', appr: 5029, at: [22, 16], idle: 'Đừng gọi ta là bà. Và đừng nhắc đến tiền nợ sòng bạc.' },
-      { id: NPC.IRUKA, name: 'Iruka', appr: 5020, at: [28, 21], idle: 'Học viện lúc nào cũng ồn ào, nhưng ta thích thế.' },
+      { id: NPC.IRUKA, name: 'Iruka', appr: 5020, at: [22, 13], idle: 'Học viện lúc nào cũng ồn ào, nhưng ta thích thế.' },
       {
         id: NPC.KAKASHI,
         name: 'Kakashi',

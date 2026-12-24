@@ -13,6 +13,7 @@ const PRIZE_STEPS = [0.4, 0.7, 1]; // phần số sao của chương phải gom 
 const SWEEP_MAX = 40; // bằng 200 thể lực chia 5 mỗi lượt, giống số client cho nhập
 const CHEAP_TIER = 1; // trang bị trắng
 
+const chapterBySeq = (seq) => CHAPTERS.find((c) => c.seq === seq);
 const questByStage = new Map();
 for (const quest of QUESTS) {
   const { stage } = quest.objective;
@@ -34,12 +35,20 @@ export class Campaign {
     this.log = log;
     this.store = store;
     this.stars = store.listStars(session.character.id);
-    this.claimed = store.listClaimed(session.character.id);
+    this.chapters = store.listChapters(session.character.id);
     this.announced = new Set(); // chương và ải client đã biết là mở
     this.chest = null;
   }
 
   starsOf = (id) => this.stars.get(id) ?? 0;
+  #stateOf = (seq) => this.chapters.get(seq) ?? { claimed: 0, finishedAt: 0, ranked: false };
+
+  #saveState(seq, change) {
+    const state = { ...this.#stateOf(seq), ...change };
+    this.chapters.set(seq, state);
+    this.store.saveChapter(this.session.character.id, seq, state);
+  }
+
   #reached = (id) => (questByStage.get(id) ?? []).some(this.log.isOpen);
   /** Một chương mở khi cốt truyện dẫn tới ải đầu tiên có nhiệm vụ của nó. */
   isChapterOpen = (chapter) => chapter.stages.some((s) => this.#reached(s.id));
@@ -47,7 +56,7 @@ export class Campaign {
   /** Ải mở lần lượt; ải có nhiệm vụ thì còn phải chờ tới nhiệm vụ đó, để phân cảnh diễn đúng thứ tự. */
   isOpen(stage) {
     if (this.starsOf(stage.id)) return true;
-    const chapter = CHAPTERS.find((c) => c.seq === stage.seq);
+    const chapter = chapterBySeq(stage.seq);
     const before = chapter.stages[stage.index - 1];
     if (before ? !this.starsOf(before.id) : !this.isChapterOpen(chapter)) return false;
     return !questByStage.has(stage.id) || this.#reached(stage.id);
@@ -76,7 +85,7 @@ export class Campaign {
         const desc = `cấp ${levelOf(foes)}`;
         return { stage, desc, open: isOpen, stars: this.starsOf(stage.id), drops, foes: foes.map((f) => ({ name: f.data.name, level: f.level, id: f.data.id })) };
       });
-      return { chapter, open, claimed: this.claimed.get(chapter.seq) ?? 0, stages, prizes: this.#prizes(chapter) };
+      return { chapter, open, claimed: this.#stateOf(chapter.seq).claimed, stages, prizes: this.#prizes(chapter) };
     });
     for (const m of msg.worldMap(this.game.places.get('town'), chapters, this.#latest(), this.game.itemMsg)) this.session.send(m);
   }
@@ -118,6 +127,8 @@ export class Campaign {
       this.stars.set(stage.id, stars);
       this.store.saveStars(this.session.character.id, stage.id, stars);
       this.session.send(msg.stageStars(stage, stars));
+      const chapter = chapterBySeq(stage.seq);
+      if (!this.#stateOf(stage.seq).finishedAt && chapter.stages.every((s) => this.starsOf(s.id))) this.#saveState(stage.seq, { finishedAt: Date.now() });
     }
     this.session.reward(reward, items);
     this.chest = { reward, items };
@@ -132,27 +143,42 @@ export class Campaign {
   // ---- Thưởng sao, xếp hạng, càn quét ----
 
   claimStars(seq) {
-    const chapter = CHAPTERS.find((c) => c.seq === seq);
+    const chapter = chapterBySeq(seq);
     if (!chapter) return;
-    const claimed = this.claimed.get(seq) ?? 0;
+    const { claimed } = this.#stateOf(seq);
     const prize = this.#prizes(chapter).find((p) => p.stars > claimed);
     const stars = chapter.stages.reduce((sum, s) => sum + this.starsOf(s.id), 0);
     if (!prize || stars < prize.stars) return;
-    this.claimed.set(seq, prize.stars);
-    this.store.saveClaimed(this.session.character.id, seq, prize.stars);
+    this.#saveState(seq, { claimed: prize.stars });
     this.session.reward(prize.reward, prize.items);
     this.session.send(msg.starsClaimed(seq, prize.stars));
     this.session.send(msg.awardHint(prize.reward, prize.items, this.game.itemMsg));
   }
 
+  #rankItems = (chapter) => this.game.rankItems(this.#levelOf(chapter), this.game.places.get(stageKey(chapter.stages.at(-1).id)).foes[0].card);
+
   /** Bản chơi một mình nên bảng xếp hạng chỉ có chính người chơi, sau khi qua hết chương. */
   sendRank(seq) {
-    const chapter = CHAPTERS.find((c) => c.seq === seq);
+    const chapter = chapterBySeq(seq);
     if (!chapter) return;
+    const { finishedAt, ranked } = this.#stateOf(seq);
     const { id, name, level } = this.session.character;
     const { school, appr } = this.session.hero;
-    const finished = chapter.stages.every((s) => this.starsOf(s.id));
-    this.session.send(msg.chapterRank(seq, finished ? [{ id, name, level, school, appr }] : [], this.game.itemMsg));
+    const { LOCKED, READY, TAKEN } = msg.RANK_AWARD;
+    const award = { state: ranked ? TAKEN : finishedAt ? READY : LOCKED, items: this.#rankItems(chapter) };
+    this.session.send(msg.chapterRank(seq, finishedAt ? { id, name, level, school, appr, finishedAt } : null, award, this.game.itemMsg));
+  }
+
+  /** Thưởng một lần khi đã qua trọn chương. */
+  claimRank(seq) {
+    const chapter = chapterBySeq(seq);
+    const { finishedAt, ranked } = this.#stateOf(seq);
+    if (!chapter || !finishedAt || ranked) return;
+    const items = this.#rankItems(chapter);
+    this.#saveState(seq, { ranked: true });
+    this.session.reward({}, items);
+    this.session.send(msg.awardHint({}, items, this.game.itemMsg));
+    this.sendRank(seq);
   }
 
   /** Lấy thưởng của một ải đã qua mà không cần đánh lại. sell: bán luôn trang bị trắng. */

@@ -211,10 +211,9 @@ export const readWorldPoint = whole((r) => {
 /** Giống PassRankInfoReturnSrvPtl. */
 export const readChapterRank = whole((r) => {
   const rank = { seq: r.int(), players: r.list(() => ({ id: r.str(), name: r.str(), school: r.int(), level: r.int(), time: r.int(), appr: r.int() })) };
-  r.int();
-  readAward(r);
-  rank.mine = r.int();
-  r.int();
+  rank.state = r.int();
+  rank.items = readAward(r).items;
+  [rank.mine, rank.time] = r.ints(2);
   return rank;
 });
 export const readGuidItem = whole((r) => ({ guid: r.str(), item: readItem(r) }));

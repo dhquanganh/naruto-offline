@@ -22,7 +22,8 @@ export const UI = {
  *            kill:  thắng count trận bất kỳ trong khu vực
  *            do:    làm một việc trong bảng của client. panel là mã bảng, event xem Story.happened.
  *            acts:  các màn của ải: [{ dramas: [...], foes: [...] }]. Mỗi màn diễn phân cảnh rồi đánh.
- *                   foes chỉ ghi khi khác với quái có sẵn của ải: { id, level, at }.
+ *                   foes chỉ ghi khi khác với quái có sẵn của ải: { id, level, at, power }.
+ *                   power dưới 1 khi đối thủ có chiêu quá mạnh so với cấp lúc gặp.
  *            outro: phân cảnh sau khi thắng hết
  * reward     phần cộng thêm ngoài mức thưởng chung tính theo cấp (xem pace.js). items: { mã vật phẩm: số lượng }
  */
@@ -60,7 +61,7 @@ const MAIN = [
   stage(6, 133, 'Lời thách đấu của Konohamaru', 'Konohamaru đang chờ ở phía đông làng và đòi đấu với bạn.'),
   stage(7, 134, 'Người thầy nghiêm khắc', 'Ebisu, thầy riêng của Konohamaru, không muốn bạn đến gần cậu chủ. Ông ấy đang chờ trên đỉnh tượng Hokage.', { items: { [CARD.EBISU]: 1 } }),
   talk(1108, HOKAGE, 'Cầu cứu Hokage', 'Ebisu vẫn chưa nguôi giận. Có lẽ chỉ Hokage mới khuyên được ông ấy.',
-    'Có chuyện gì mà con hớt hải thế?', 'Thầy Ebisu đuổi theo con!'),
+    'Có chuyện gì mà con hớt hải thế?', 'Thầy Ebisu đuổi theo con!', { at: 'plaza' }),
   talk(8, IRUKA, 'Lời nhắn của thầy', 'Thầy Iruka có điều muốn nói trước khi bạn rời học viện.',
     'Con trưởng thành nhanh thật. Ta có một yêu cầu cuối cùng.', 'Thầy cứ nói ạ.', { items: { [ITEMS.BRONZE_CHEST]: 2 } }),
   stage(9, 135, 'Bài học cuối cùng', 'Đến lớp học cũ và đánh bại thầy Iruka để chứng minh bạn đã sẵn sàng.', { items: { [ITEMS.SILVER_CHEST]: 1 } }),
@@ -73,15 +74,15 @@ const MAIN = [
   stage(14, 137, 'Bóng đen trong rừng', 'Tìm con mèo Tora ở bãi thí luyện. Hình như ở đó không chỉ có mình nó.', { outro: [1004] }),
   talk(1005, KAKASHI, 'Báo cáo nhiệm vụ', 'Ninja Làng Âm Thanh xuất hiện gần làng. Hãy báo cho Kakashi ngay.', 'Sao mặt con căng thẳng thế? Không tìm thấy mèo à?', 'Có ninja Âm Thanh trong rừng!'),
   scene(1104, 'plaza', 'Akatsuki đột nhập', 'Hai kẻ mặc áo choàng mây đỏ đang đối mặt với Hokage ngay trong làng!',
-    { acts: [{ dramas: [1104], foes: [{ id: 203, level: 16, at: [17, 6] }] }] }),
+    { acts: [{ dramas: [1104], foes: [{ id: 203, level: 16, power: 0.6, at: [17, 6] }] }] }),
   talk(1105, HOKAGE, 'Sau cuộc đột nhập', 'Itachi và Kisame đã rút lui. Hãy hỏi Hokage xem chúng muốn gì.', 'Con có bị thương không? Thật may là có Jiraiya ở đây.', 'Bọn chúng là ai vậy ạ?'),
   talk(1006, KAKASHI, 'Xin được luyện tập', 'Bạn cần mạnh hơn nữa. Hãy xin Kakashi chỉ dạy.', 'Hiếm khi thấy ai tự tìm đến để bị hành hạ.', 'Em muốn mạnh hơn!'),
   stage(1106, 138, 'Buổi tập hỗn loạn', 'Naruto và Sasuke lại gây gổ ở bãi thí luyện. Hãy ngăn họ lại, trước khi có thêm người nhảy vào.', {
     acts: [
       { dramas: [1106], foes: [{ id: 12, level: 14, at: [13, 9] }] },
       { dramas: [1107], foes: [{ id: 13, level: 15, at: [15, 6] }] },
-      { dramas: [1110], foes: [{ id: 15, level: 16, at: [14, 6] }] },
-      { dramas: [1111], foes: [{ id: 16, level: 17, at: [16, 6] }] },
+      { dramas: [1110], foes: [{ id: 15, level: 16, power: 0.85, at: [14, 6] }] },
+      { dramas: [1111], foes: [{ id: 16, level: 17, power: 0.8, at: [16, 6] }] },
     ],
     items: { [CARD.SASUKE]: 2, [CARD.LEE]: 2 },
   }),

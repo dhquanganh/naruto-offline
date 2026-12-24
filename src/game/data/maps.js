@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export const CELL = 50; // mỗi ô đi được rộng 50px, mỗi ảnh nền 200px
@@ -17,14 +17,28 @@ export function parseWalkable(buffer) {
   return cells;
 }
 
+/** Bản đồ không có hình nền trận đấu riêng thì dùng cảnh giống nhất: hang đá, sân làng, sa mạc. */
+const SIMILAR_BACKGROUND = { 42: 48, 2008: 1001, 2032: 10010, 2033: 10010 };
+const PLAIN_BACKGROUND = 7;
+
+/** Số hình nền trận đấu. Client treo ở màn hình đen nếu hình không có. */
+async function backgroundOf(resourceDir, res) {
+  const exists = (id) => access(path.join(resourceDir, 'ui/dialog/fightui/background', `${id}.jpg`)).then(() => true, () => false);
+  for (const id of [res, SIMILAR_BACKGROUND[res]]) if (id && (await exists(id))) return id;
+  return PLAIN_BACKGROUND;
+}
+
 export async function loadMap(resourceDir, res) {
   const dir = path.join(resourceDir, 'map', String(res));
-  const [files, blocks] = await Promise.all([readdir(dir), readFile(path.join(dir, `${res}.swf`))]);
+  const [files, blocks, background] = await Promise.all([
+    readdir(dir), readFile(path.join(dir, `${res}.swf`)), backgroundOf(resourceDir, res),
+  ]);
   const tiles = files.map((f) => /^(\d+)_(\d+)\.jpg$/.exec(f)).filter(Boolean);
   const walkable = parseWalkable(blocks);
   const cells = [...walkable].map((c) => c.split(',').map(Number));
   return {
     res: String(res),
+    background: String(background),
     tilesX: Math.max(...tiles.map((t) => +t[2])) + 1,
     tilesY: Math.max(...tiles.map((t) => +t[1])) + 1,
     canStand: (x, y) => walkable.has(toCell(x, y).join()),

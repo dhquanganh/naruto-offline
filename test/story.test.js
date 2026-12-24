@@ -57,10 +57,12 @@ const drama = async (c, id) => {
   c.send(C2S.DRAMA_COMPLETE, { dId: id });
 };
 /** Đứng cạnh quái rồi đánh thắng. */
-const beat = (c, foe, cmd) => {
+const beat = (c, foe) => {
   c.send(C2S.MOVE_END, { x: foe.x + 50, y: foe.y, at: '0', pet: false });
-  return win(c, foe.uid, cmd);
+  return win(c, foe.uid);
 };
+/** Phân cảnh tự gọi trận đấu, nhân vật đứng xa cũng được. */
+const beatInDrama = (c, foe) => win(c, foe.uid, C2S.DRAMA_BATTLE);
 
 /** Cho mọi quái của ải máu nhiều tới mức không thể hạ trong lúc chạy fn. */
 async function withToughFoes(id, fn) {
@@ -209,7 +211,7 @@ describe('các chương', () => {
     const foe = await enter(c, 132);
     assert.deepEqual([foe.type, foe.id], [3, 340], 'client tìm quái bằng mã này');
     assert.equal((await c.json(S2C.PLAY_DRAMA)).dId, 4);
-    await beat(c, foe, C2S.DRAMA_BATTLE);
+    await beatInDrama(c, foe);
     assert.ok(!c.inbox.some((m) => m.cmd === S2C.STAGE_CLEARED), 'phân cảnh chưa diễn xong');
     c.send(C2S.DRAMA_COMPLETE, { dId: 4 });
     const { eva } = await c.json(S2C.STAGE_STARS);
@@ -247,7 +249,6 @@ describe('các chương', () => {
       const c = await at(4, { level: 1 });
       const foe = await enter(c, 132);
       await c.expect(S2C.PLAY_DRAMA);
-      c.send(C2S.MOVE_END, { x: foe.x + 50, y: foe.y, at: '0', pet: false });
       c.send(C2S.DRAMA_BATTLE, { id: foe.uid, drama: 4 });
       await c.expect(S2C.BATTLE_DATA);
       c.send(C2S.BATTLE_SKIP);
@@ -289,7 +290,7 @@ describe('các chương', () => {
     for (const id of [1106, 1107, 1110, 1111]) {
       teams.push(foe.id);
       assert.equal((await c.json(S2C.PLAY_DRAMA)).dId, id);
-      await beat(c, foe, C2S.DRAMA_BATTLE);
+      await beatInDrama(c, foe);
       c.send(C2S.DRAMA_COMPLETE, { dId: id });
       if (id !== 1111) foe = readObject(await c.expect(S2C.OBJECT_APPEAR));
     }
@@ -306,7 +307,7 @@ describe('các chương', () => {
     await c.expect(S2C.OBJECT_APPEAR); // Hokage
     const foe = readObject(await c.expect(S2C.OBJECT_APPEAR));
     assert.equal((await c.json(S2C.PLAY_DRAMA)).dId, 1104);
-    await beat(c, foe, C2S.DRAMA_BATTLE);
+    await beatInDrama(c, foe);
     c.send(C2S.DRAMA_COMPLETE, { dId: 1104 });
     await done(c, 1104);
     c.send(C2S.CLAIM_QUEST, { id: 1104 });
@@ -326,14 +327,36 @@ describe('các chương', () => {
     assert.deepEqual(await c.json(S2C.STARS_CLAIMED), { pid: 10, score: 32 });
     const { gold } = saved('naruto');
     c.send(C2S.CLAIM_STARS, { id: 10 });
-    c.send(C2S.CHAPTER_RANK, { bigmappt: 10 });
-    const rank = readChapterRank(await c.expect(S2C.CHAPTER_RANK));
-    assert.deepEqual([rank.seq, rank.players.map((p) => p.name), rank.mine], [10, ['naruto'], 1]);
-    assert.equal(saved('naruto').gold, gold, 'chưa đủ mốc cuối');
     c.send(C2S.CHAPTER_RANK, { bigmappt: 11 });
-    assert.deepEqual(readChapterRank(await c.expect(S2C.CHAPTER_RANK)).players, []);
+    const rank = readChapterRank(await c.expect(S2C.CHAPTER_RANK));
+    assert.deepEqual([rank.seq, rank.players, rank.state], [11, [], 0]);
+    assert.equal(saved('naruto').gold, gold, 'chưa đủ mốc cuối');
     await c.close();
     assert.deepEqual({ ...sql('SELECT seq, claimed FROM character_chapters').get() }, { seq: 10, claimed: 32 });
+  });
+
+  it('qua trọn một chương thì lên bảng xếp hạng và nhận thưởng một lần', async () => {
+    const c = await at(5301);
+    const foe = await enter(c, 301);
+    await drama(c, 1002);
+    await drama(c, 1093);
+    c.send(C2S.CLAIM_RANK, { bigmappt: 10 });
+    await beat(c, foe);
+    await c.expect(S2C.STAGE_CLEARED);
+    const ask = async (cmd) => {
+      c.send(cmd, { bigmappt: 10 });
+      return readChapterRank(await c.expect(S2C.CHAPTER_RANK));
+    };
+    const ready = await ask(C2S.CHAPTER_RANK);
+    assert.deepEqual([ready.players.map((p) => p.name), ready.mine, ready.state], [['naruto'], 1, 1]);
+    assert.ok(Math.abs(ready.time - Date.now() / 1000) < 60);
+    assert.ok(ready.items.length > 0);
+    assert.equal((await ask(C2S.CLAIM_RANK)).state, 2);
+    const count = () => sql('SELECT sum(count) AS n FROM items').get().n;
+    const before = count();
+    c.send(C2S.CLAIM_RANK, { bigmappt: 10 });
+    assert.equal((await ask(C2S.CHAPTER_RANK)).state, 2);
+    assert.equal(count(), before);
   });
 
   it('càn quét ải đã qua, không quét được ải chưa qua', async () => {
@@ -353,6 +376,7 @@ describe('các chương', () => {
     for (const { stage, map, spawn, foes } of server.game.places.values()) {
       if (!stage) continue;
       const area = map.connected(spawn);
+      assert.equal(map.background, '7', 'thiếu hình nền thì dùng hình có sẵn, nếu không trận đấu treo ở màn hình đen');
       for (const foe of foes) assert.ok(area.has(foe.at.join()), stage.name);
     }
   });

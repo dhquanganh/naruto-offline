@@ -110,6 +110,12 @@ export function starItems(level, step, { items }) {
   return [...one(items.get(scroll), step + 1), ...one(items.get([CHESTS.BRONZE, CHESTS.SILVER, CHESTS.GOLD][step]))];
 }
 
+/** Vật phẩm thưởng khi qua trọn một chương. card: thẻ của Thủ Lĩnh, nếu chiêu mộ được. */
+export function rankItems(level, card, { items }) {
+  const scroll = SCROLLS.find((s) => level >= s.from).id;
+  return [...one(items.get(CHESTS.GOLD)), ...one(items.get(scroll), 2), ...one(card, 5)];
+}
+
 // ---- Vật phẩm dùng được ----
 
 const GEM_BOX = { 250_101: 1, 250_106: 2, 250_107: 3 };
