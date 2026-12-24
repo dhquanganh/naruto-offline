@@ -48,12 +48,13 @@ export class Team {
       id,
       ninja,
       name: this.#name(id, ninja),
-      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}, this.session.transform?.bonusOf(id) ?? {}, this.session.foster?.bonusOf(id) ?? {}, this.session.pets?.bonusOf(id) ?? {}), traits.self),
+      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}, this.session.transform?.bonusOf(id) ?? {}, this.session.foster?.bonusOf(id) ?? {}, this.session.pets?.bonusOf(id) ?? {}, this.session.bonds?.bonusOf(id) ?? {}), traits.self),
       skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),
       traits,
       worn,
       gates: this.session.gates?.describe(id),
       pet: this.session.pets?.guidOf(id),
+      bonds: this.session.bonds?.describe(id),
     };
   }
 
@@ -171,19 +172,22 @@ export class Team {
     this.session.notify('Đồng đội mới', `${this.#record(id).name.replace(/<[^>]*>/g, '')} đã có thể chiêu mộ, trong bảng Đội hình.`);
   }
 
+  /** Một nhẫn giả trong bảng chiêu mộ. owned: đang ở trong đội. */
+  recruitEntry = (id, owned) => {
+    const ninja = this.#record(id);
+    const skills = ninja.slots.map((s, i) => ({ id: Math.abs(s), level: this.book.levels[i] })).filter((s) => s.id);
+    return { id, school: ninja.school, owned, next: owned && id !== MAIN ? this.#nextOf(id) : 0, unlocked: this.#hasUnlocked(id), skills };
+  };
+
   sendRecruits() {
     const families = new Set([...this.owned].map(this.game.recruitable.familyOf));
     const listed = this.game.recruitable.list.filter((id) => !families.has(id));
-    const entry = (id, owned) => {
-      const ninja = this.#record(id);
-      const skills = ninja.slots.map((s, i) => ({ id: Math.abs(s), level: this.book.levels[i] })).filter((s) => s.id);
-      return { id, school: ninja.school, owned, next: owned && id !== MAIN ? this.#nextOf(id) : 0, unlocked: this.#hasUnlocked(id), skills };
-    };
+    const entry = this.recruitEntry;
     const mates = [...this.owned].map((id) => entry(id, true));
     const available = listed.map((id) => entry(id, false));
     const upgraded = mates.filter((n) => n.next).map((n) => entry(n.next, false));
     this.session.send(teamMsg.ninjaCatalog([...mates, ...upgraded, ...available]));
-    this.session.send(teamMsg.recruitList(this.#countByRank(), [entry(MAIN, true), ...mates, ...available]));
+    this.session.send(teamMsg.recruitList(this.#countByRank(), [entry(MAIN, true), ...mates, ...available], this.session.club?.waits()));
   }
 
   /** Trừ mọi thứ mà bảng dữ liệu yêu cầu. Trả về false nếu chưa đủ điều kiện. */
@@ -318,6 +322,7 @@ export class Team {
   #rosterChanged() {
     this.refresh();
     this.sendRecruits();
+    this.session.bonds?.send();
   }
 
   #joined(id) {

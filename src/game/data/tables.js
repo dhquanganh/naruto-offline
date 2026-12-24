@@ -305,6 +305,13 @@ function parsePets(xml, skillXml) {
   return { kinds, skills };
 }
 
+/** Ràng buộc giữa các nhẫn giả. */
+const parseBond = (r) => ({
+  id: num(r.ID), name: r.羁绊名称,
+  ninjas: [1, 2, 3, 4, 5].map((i) => num(r[`id${i}`])).filter(Boolean),
+  props: [1, 2, 3].map((i) => ({ type: num(r[`att${i}`]), value: num(r[`num${i}`]) })).filter((p) => p.type),
+});
+
 /** Tháp Lãng Quên, mỗi dòng một tầng. Trong prizes, mã âm là loại tiền và rate tính bằng phần trăm. */
 const parseFloor = (r) => ({
   scene: num(r.scene),
@@ -349,6 +356,7 @@ export function parseGameData(tables) {
     activities: [...records(table('huoyuedu'), 'huoyuedu')].map(parseActivity),
     tower: [...records(table('losttower'), 'Sheet1')].map(parseFloor),
     pets: parsePets(table('netpet'), table('petskill')),
+    bonds: byId(table('jiban'), 'Sheet1', parseBond),
     transforms: parseTransforms(table('apprnew')),
     items: new Map([
       ...byId(item, '材料', parseItem(ITEM.MATERIAL)),

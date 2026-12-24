@@ -130,8 +130,8 @@ const readNinja = (r) => {
   r.ints(4);
   f.gates = readGates(r);
   Object.assign(f, { talents: r.list(() => r.int()), skills: r.list(() => r.int()), pet: r.str() });
-  r.ints(3);
-  if (r.int()) throw new Error('chưa hỗ trợ ràng buộc');
+  r.ints(3); // mã và cấp linh thú, số ô ràng buộc
+  f.bonds = r.list(() => ({ use: r.int(), id: r.int() }));
   return f;
 };
 /** Giống PlayerFighter: chỉ số rồi tới các ô trang bị (null là ô trống). */

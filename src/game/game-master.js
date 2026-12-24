@@ -12,6 +12,7 @@ import { MAX_LEVEL, expToNext } from './formulas.js';
 import { BAG_SIZE, STORE_SIZE } from './item-messages.js';
 import { QuestLog } from './quest-log.js';
 import { Features } from './features.js';
+import { Bonds } from './bonds.js';
 import { Foster } from './foster.js';
 import { Gates } from './gates.js';
 import { Pets } from './pets.js';
@@ -55,6 +56,7 @@ export class GameMaster {
     session.transform = new Transform(session);
     session.foster = new Foster(session);
     session.pets = new Pets(session);
+    session.bonds = new Bonds(session);
     return session;
   }
 

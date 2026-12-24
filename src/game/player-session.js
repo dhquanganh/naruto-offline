@@ -11,7 +11,9 @@ import { UI } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { PROLOGUE, TOWN } from './data/world.js';
 import { Activity, DID } from './activity.js';
+import { Bonds } from './bonds.js';
 import { WorldBoss } from './boss.js';
+import { Club } from './club.js';
 import { EliteTrials } from './elite.js';
 import { Expeditions } from './expedition.js';
 import { Features } from './features.js';
@@ -39,7 +41,7 @@ import { Workshop } from './workshop.js';
 // Bảng Nhiệm vụ là nơi nhận thưởng nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước.
 const OPENED_UIS = [
   UI.FORMATION, UI.PACKET, UI.ROLE, UI.SKILL, UI.TASK, UI.RECRUIT, UI.STRENGTHEN, UI.STORE, UI.SHOP, UI.GEM,
-  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
+  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.CLUB, UI.CLUB_B, UI.CLUB_A, UI.CLUB_S, UI.BONDS, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
 ];
 const RESPAWN_MS = 15_000;
 const HIRE_MS = 24 * 3_600_000; // thẻ chiêu mộ tạm thời thuê được một ngày
@@ -139,6 +141,17 @@ export class PlayerSession {
     [C2S.FARM_HURRY]: (data) => this.farm?.hurry(data),
     [C2S.FARM_TREE]: () => this.farm?.pickTree(),
     [C2S.FARM_TREE_HURRY]: (data) => this.farm?.hurryTree(data),
+    [C2S.BOND_ACTIVATE]: (data) => this.bonds?.activate(data),
+    [C2S.BOND_USE]: (data) => this.bonds?.use(data),
+    [C2S.BOND_REMOVE]: (data) => this.bonds?.remove(data),
+    [C2S.BOND_SLOT]: (data) => this.bonds?.openSlot(data),
+    [C2S.CLUB]: (data) => this.club?.send(data),
+    [C2S.CLUB_START]: (data) => this.club?.deal(data),
+    [C2S.CLUB_REFRESH]: (data) => this.club?.deal(data),
+    [C2S.CLUB_DISCARD]: (data) => this.club?.discard(data),
+    [C2S.CLUB_SHUFFLE]: (data) => this.club?.shuffle(data),
+    [C2S.CLUB_PICK]: (data) => this.club?.pick(data),
+    [C2S.CLUB_CLAIM]: () => this.club?.claim(),
     [C2S.TRANSFORMS]: () => this.transform?.send(),
     [C2S.TRANSFORM_BUY]: () => this.transform?.buyPoints(),
     [C2S.TRANSFORM_TRAIN]: () => this.transform?.train(),
@@ -213,6 +226,8 @@ export class PlayerSession {
     this.transform = null;
     this.foster = null;
     this.pets = null;
+    this.club = null;
+    this.bonds = null;
     this.gestures = null;
     this.activity = null;
     this.loginGifts = null;
@@ -331,6 +346,8 @@ export class PlayerSession {
     this.transform = new Transform(this);
     this.foster = new Foster(this);
     this.pets = new Pets(this);
+    this.club = new Club(this);
+    this.bonds = new Bonds(this);
     this.gestures = new Gestures(this);
     this.team = new Team(this);
     this.wallet.start();
@@ -363,6 +380,7 @@ export class PlayerSession {
     team.boosts.send();
     this.transform?.sendBonus();
     this.pets?.send();
+    this.bonds?.send();
     this.shownLook = JSON.stringify(this.#appearance);
   }
 
