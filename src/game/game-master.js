@@ -14,6 +14,7 @@ import { QuestLog } from './quest-log.js';
 import { Features } from './features.js';
 import { Foster } from './foster.js';
 import { Gates } from './gates.js';
+import { Pets } from './pets.js';
 import { Transform } from './transform.js';
 import { Team } from './team.js';
 import { Wallet } from './wallet.js';
@@ -46,13 +47,14 @@ export class GameMaster {
     const status = this.status(userId);
     if (status === 'playing') return this.game.sessionOf(userId);
     if (status === 'entering') refuse(409, 'ENTERING_GAME', 'Tài khoản đang vào game, hãy thử lại sau vài giây');
-    const session = { character: this.#characterOf(userId), game: this.game, send() {}, notify() {}, sendProgress() {}, story: null, elites: null };
+    const session = { character: this.#characterOf(userId), game: this.game, send() {}, notify() {}, sendProgress() {}, appearanceMayChange() {}, story: null, elites: null };
     session.features = new Features(session.character.id);
     session.wallet = new Wallet(session);
     session.gates = new Gates(session);
     session.team = new Team(session);
     session.transform = new Transform(session);
     session.foster = new Foster(session);
+    session.pets = new Pets(session);
     return session;
   }
 

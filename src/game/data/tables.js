@@ -1,3 +1,4 @@
+import { CURRENCY } from '../currency.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { inflateSync } from 'node:zlib';
@@ -286,6 +287,24 @@ const parseActivity = (r) => ({
   type: num(r.type), event: num(r.evt), param: num(r.param), from: num(r.levelmin), to: num(r.levelmax), score: num(r.tscore), max: num(r.maxscore),
 });
 
+/** Linh thú. kinds: Map: loài * 1000 + số sao -> từng cấp; skills: kỹ năng bị động cộng thẳng cho người mang. */
+function parsePets(xml, skillXml) {
+  const kinds = new Map();
+  for (const r of records(xml, 'pet')) {
+    const id = num(r.index);
+    if (!kinds.has(id)) kinds.set(id, []);
+    kinds.get(id).push({
+      name: r.name, appr: num(r.appr), quality: num(r.quality), level: num(r.level), exp: num(r.exp), needLevel: num(r.needlevel),
+      props: [1, 2, 3, 4, 5].map((i) => ({ type: num(r[`att${i}`]), value: num(r[`num${i}`]) })).filter((p) => p.type),
+      skills: [1, 2, 3, 4, 5].map((i) => num(r[`petskill${i}`])).filter(Boolean),
+      currency: CURRENCY[-num(r.selltype)] ?? 'silver', price: num(r.sellnum),
+    });
+  }
+  for (const levels of kinds.values()) levels.sort((a, b) => a.level - b.level);
+  const skills = new Map([...records(skillXml, 'Sheet1')].map((r) => ({ id: num(r.skillID), name: r.skillname, prop: { type: num(r.att), value: num(r.num) } })).map((s) => [s.id, s]));
+  return { kinds, skills };
+}
+
 /** Tháp Lãng Quên, mỗi dòng một tầng. Trong prizes, mã âm là loại tiền và rate tính bằng phần trăm. */
 const parseFloor = (r) => ({
   scene: num(r.scene),
@@ -329,6 +348,7 @@ export function parseGameData(tables) {
     vip: parseVip(table('vip')),
     activities: [...records(table('huoyuedu'), 'huoyuedu')].map(parseActivity),
     tower: [...records(table('losttower'), 'Sheet1')].map(parseFloor),
+    pets: parsePets(table('netpet'), table('petskill')),
     transforms: parseTransforms(table('apprnew')),
     items: new Map([
       ...byId(item, '材料', parseItem(ITEM.MATERIAL)),

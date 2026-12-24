@@ -13,6 +13,7 @@ import { combine, traitsOf } from './battle/traits.js';
 
 const MAIN = msg.MAIN_FIGHTER_ID;
 const RANK_S = 6;
+const HIRED = 'hired';
 
 const plainName = (name) => name.replace(/<[^>]*>/g, '').trim();
 
@@ -47,11 +48,12 @@ export class Team {
       id,
       ninja,
       name: this.#name(id, ninja),
-      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}, this.session.transform?.bonusOf(id) ?? {}, this.session.foster?.bonusOf(id) ?? {}), traits.self),
+      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}, this.session.transform?.bonusOf(id) ?? {}, this.session.foster?.bonusOf(id) ?? {}, this.session.pets?.bonusOf(id) ?? {}), traits.self),
       skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),
       traits,
       worn,
       gates: this.session.gates?.describe(id),
+      pet: this.session.pets?.guidOf(id),
     };
   }
 
@@ -215,6 +217,27 @@ export class Team {
     if (!recruitable.canUse(id) || [...this.owned].some((o) => recruitable.familyOf(o) === recruitable.familyOf(id))) return false;
     this.#join(id);
     return true;
+  }
+
+  /** Thuê một nhẫn giả trong một thời gian. Trả về false nếu đã có người này. */
+  hire(id, ms, now = Date.now()) {
+    if (!this.recruitNow(id)) return false;
+    this.session.features.set(HIRED, { ...this.session.features.get(HIRED), [id]: now + ms });
+    return true;
+  }
+
+  /** Cho những người hết hạn thuê rời đội. Túi không đủ chỗ cho đồ của họ thì họ ở lại tới lần kiểm tra sau. */
+  endHires(now = Date.now()) {
+    const hired = this.session.features.get(HIRED);
+    const { familyOf } = this.game.recruitable; // có thể người chơi đã thăng cấp cho họ
+    const ended = Object.keys(hired).map(Number).filter((id) => {
+      if (hired[id] > now) return false;
+      const member = [...this.owned].find((o) => familyOf(o) === familyOf(id));
+      return !member || this.dismiss(member);
+    });
+    if (!ended.length) return;
+    this.session.features.set(HIRED, Object.fromEntries(Object.entries(hired).filter(([id]) => !ended.includes(Number(id)))));
+    this.session.notify('Hết hạn thuê', `${ended.map((id) => plainName(this.game.data.ninjas.get(id).name)).join(', ')} đã rời đội.`);
   }
 
   #join(fightid) {

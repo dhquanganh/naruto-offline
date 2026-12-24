@@ -4,7 +4,7 @@ import { ordinaryGem } from './equipment.js';
 
 /*
  * Những vật phẩm bấm vào là có tác dụng mà bảng dữ liệu chỉ kể bằng lời: mỗi mã một hàm.
- * Hàm nhận { level, data, random } và trả về
+ * Hàm nhận { item, level, data, random } và trả về
  *   { reward, items }  thưởng, xem PlayerSession.gain;
  *   cost               giá mở bằng phiếu hoặc nguyên bảo;
  *   boost              mã bùa được gắn ngay;
@@ -14,7 +14,7 @@ import { ordinaryGem } from './equipment.js';
  */
 const ITEMS = {
   SCROLL_B: 250_501, SCROLL_A: 250_502, SCROLL_S: 250_503, GEM_BOX: 250_101, FEATHER: 250_013, PARTNER_TOKEN: 269_900,
-  FAME_BOX: 250_095, SILVER_CHEST: 250_041, GOLD_CHEST: 250_040,
+  SEAL: 250_017, FRUIT: 250_018, PET_EGG: 295_099, FAME_BOX: 250_095, SILVER_CHEST: 250_041, GOLD_CHEST: 250_040,
 };
 const SUMMON_KIND = 10_000;
 const RANK = { B: 4, A: 5, S: 6 };
@@ -66,6 +66,24 @@ function feather({ level, random }) {
   return prize({ [kind]: Math.round(kinds[kind] * (0.7 + random() * 0.6)) });
 }
 
+/** Hộp May Mắn: một thẻ chiêu mộ trong những cái tên ghi ở mô tả. */
+function luckyCard({ item, data, random }) {
+  const names = [...item.tips.replace(/<[^>]*>/g, '').matchAll(/\[([^\]]+)\]\s*\*/g)].map((m) => m[1].toLowerCase());
+  const cards = [...data.items.values()].filter((i) => data.ninjas.has(i.ninja) && names.some((n) => i.name.toLowerCase().includes(n)));
+  return prize({}, thing(pick(cards, random)));
+}
+
+/** Quà lễ hội: mô tả chỉ nói là ngẫu nhiên. */
+function festival({ level, data, random }) {
+  const gifts = [
+    () => prize({ silver: 800 * level }), () => prize({ arcana: 5 * level }), () => prize({ exp: 60 * level }), () => prize({ gift: between(5, 20, random) }), () => prize({ transform: 100 }),
+    () => prize({}, thing(data.items.get(ITEMS.GEM_BOX))), () => prize({}, thing(data.items.get(ITEMS.SEAL), 5)), () => prize({}, thing(data.items.get(ITEMS.FRUIT), 5)), () => prize({}, thing(data.items.get(ITEMS.SCROLL_A))),
+  ];
+  return pick(gifts, random)();
+}
+/** Mỗi loại ngọc thường một viên của cấp này. */
+const everyGem = (gemLevel) => ({ data }) => prize({}, [...data.items.values()].filter((i) => i.type === ITEM.GEM && i.level === gemLevel && ordinaryGem(i.prop.type)).map((item) => ({ item, count: 1 })));
+
 const dailyVip = (vip, base) => ({ level, data }) =>
   prize({ silver: base * 1000 * level, gift: base * 2, vigour: 50 }, [...thing(data.items.get(ITEMS.SCROLL_S), base / 10), ...thing(data.items.get(ITEMS.GOLD_CHEST), 2)], { vip, daily: 1 });
 
@@ -100,7 +118,15 @@ export const USABLES = {
   295_109: silver(2000, [[ITEMS.FEATHER, 5], [250_120, 1]]),
   295_108: silver(1000, [[ITEMS.PARTNER_TOKEN, 1]]), 295_107: silver(1500, [[ITEMS.PARTNER_TOKEN, 2]]),
   295_106: silver(12_000), 295_105: silver(3000, [[250_122, 1], [250_121, 1], [ITEMS.PARTNER_TOKEN, 2]]),
+  295_099: contents(295_100, 295_100, 295_100, 295_101, 295_101, 295_102, 295_103, 295_104), 295_098: contents(295_100, 295_101, 295_101, 295_102, 295_102, 295_103, 295_104), 295_097: contents(295_103, 295_103, 295_104),
+  295_091: ({ data }) => prize({}, [...thing(data.items.get(ITEMS.PET_EGG), 3), ...thing(data.items.get(ITEMS.FRUIT), 200)]),
+  // Hộp ngẫu nhiên
+  ...Object.fromEntries([301_085, 301_086, 301_087, 301_088, 301_089].map((id) => [id, luckyCard])),
+  ...Object.fromEntries([250_051, 259_113, 259_999, 260_047, 260_048, 260_050, 295_136, 295_137, 295_138, 295_139, 295_140, 295_141, 295_142, 295_209, 301_231].map((id) => [id, festival])),
+  301_112: everyGem(3), 301_191: everyGem(6), 1999: ninjaCard(RANK.B, RANK.A),
+  250_090: ({ random }) => prize({ cards: between(3, 10, random) }),
   // Còn lại
+  250_014: ({ data }) => prize({}, thing(data.items.get(250_018), 1000)),
   250_013: feather, 250_505: soulBond,
   250_105: silver(400, [[ITEMS.GEM_BOX, 1], [250_000, 1]]),
   269_000: ({ level }) => prize({}, [], { opens: 269_001 + Math.min(6, Math.floor(level / 20)) }),
@@ -108,3 +134,6 @@ export const USABLES = {
   260_010: ({ data, random }) => ({ ...formCard((f) => f.level < 55 && f.cost > 0)({ data, random }), reward: { gift: between(5, 10, random), silver: between(10_000, 100_000, random), arcana: between(88, 188, random) } }),
   295_157: () => prize({ vipExp: 500 }, [], { cost: 50 }), 1997: () => prize({ vipExp: 10 }), 1998: () => prize({ vipExp: 100 }),
 };
+
+export const HIRE_CARD = 270_000; // thẻ chiêu mộ tạm thời có mã 270000 + mã nhẫn giả
+export const isHireCard = (id, ninjas) => id > HIRE_CARD && id < HIRE_CARD + 1000 && ninjas.has(id - HIRE_CARD);

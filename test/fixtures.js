@@ -77,6 +77,7 @@ export const BOOST_RATE = 227017;
 export const BOOST_OTHER = 227018; // tác dụng thuộc phần chưa có
 export const FORM_CARD = 180033; // thẻ biến hình chỉ dùng được bằng thẻ
 export const PET_CARD = 200000;
+export const PET_SHARD = 21009;
 export const GIFT = 259506;
 export const TSU = 250200;
 export const VETERAN = 5040; // phải có MATE_NEXT trước, và không có trong bảng hàng nào
@@ -138,7 +139,7 @@ const TABLES = {
     ...[[BOOST_FLAT, 5065], [BOOST_RATE, 5066], [BOOST_OTHER, 5067]].map(([编号, buff编号]) => xml('buff道具', { 编号, 道具名: `Bùa ${编号}`, Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号, 可叠加上限: 999 })),
     xml('buff道具', { 编号: FORM_CARD, 道具名: 'Thẻ biến hình', Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号: 5072, 可叠加上限: 999 }),
     xml('buff道具', { 编号: PET_CARD, 道具名: 'Thẻ triệu hồi', Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号: 5074, 可叠加上限: 999 }),
-    ...[119003, 250013, 250016, 250017, 260031, 260034, 269951, 250120, 1998, 259504, 250117].map((id) => script(id)),
+    ...[119003, 250018, 295034, 295040, 250013, 250016, 250017, 260031, 260034, 269951, 250120, 1998, 259504, 250117].map((id) => script(id)),
     xml('藏宝图', { 编号: 230001, 道具名: 'Sách', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1 }),
     xml('晶石', { 编号: 120001, 道具名: 'Tinh thể', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1, 查克拉: 30, 碎片: 0 }),
     xml('图鉴卡', { 编号: 300000, 道具名: 'Thẻ hình', Icon编号: 1, 出售类型: -9, 道具价格: 5, 可叠加上限: 3, 怪物Appr: 1028, 属性1: 37, 数值1: 2 }),
@@ -150,6 +151,7 @@ const TABLES = {
     ...SET.map((id, slot) => equip(id, slot, { 颜色: 3, 装备品质: 3, 套装编号: 100103 })),
     ...[2, 4, 5].map((tier) => equip(100100 + tier, 0, { 颜色: tier, 装备品质: tier })),
     gem(GEM_ATTACK, 1, 1, 45), gem(GEM_ATTACK + 1, 1, 2, 45), gem(GEM_HP, 5, 1, 3), gem(161700, 15, 1, 1111),
+    xml('碎片', { 编号: PET_SHARD, 名字颜色: 1, 道具名: 'Tinh linh', Icon编号: 30002, 出售类型: -2, 道具价格: 10, 合成装备ID: 295034, 可叠加上限: 5 }),
     xml('碎片', { 编号: SHARD, 名字颜色: 1, 道具名: 'Mảnh', Icon编号: 30002, 出售类型: -2, 道具价格: 10, 合成装备ID: SHARD_PRODUCT, 可叠加上限: 4 }),
   ],
   vip: [vipPerk(0, [10, 500, 1000, 2000]), vipPerk(2, [0, 500]), vipPerk(4, [1, 1]), vipPerk(5, [1, 2, 4]), vipPerk(6, [2, 4]), vipPerk(31, [0, 0, 0, 0, 1]), vipPerk(18, [1, 3]), vipPerk(7, [5]), vipPerk(40, [1]), vipPerk(41, [1]), vipPerk(42, [0, 0, 0, 1]), vipPerk(20, [1]), vipPerk(19, [0, 1]), vipPerk(36, [0, 1]), vipPerk(32, [3])],
@@ -162,6 +164,11 @@ const TABLES = {
   huoyuedu: [[1, 1, 1, 10, 10], [2, 3, 200, 20, 20], [3, 2, 1, 1, 10], [4, 5, 1, 1, 100], [5, 12, 1, 5, 10], [6, 13, 2, 10, 30], [7, 7, 1, 5, 20]]
     .map(([type, evt, param, tscore, maxscore]) => xml('huoyuedu', { index: type, type, evt, param, name: 'Việc', levelmin: 0, levelmax: 999, tscore, maxscore })),
   losttower: [1, 2, 3].map((layer) => xml('Sheet1', { layer, scene: 1001, monsterid1: 200_000 + layer, monsterid2: layer === 1 ? 200_004 : 0, prize1: GEM_ATTACK, number1: 2, rate1: 100, prize2: -4, number2: 50, rate2: 100, prize3: -1, number3: 10000, rate3: 100 })),
+  netpet: [1001, 1002, 1003, 1004, 1005, 20001, 20002, 20003, 20004, 20005].flatMap((index) => [1, 2, 3].map((level) => xml('pet', {
+    index, appr: index > 20000 ? 50000 : 10002, name: 'Thú', tex: 1, level, quality: index > 20000 ? 5 : 2, exp: level === 3 ? 0 : 15 * level, skill: 0, trainnum: 1, giftskill: 0,
+    att1: 3, num1: 1000 * level, att2: 1101, num2: 5, selltype: -2, sellnum: 700, needlevel: 50, Tips: '', petskill1: 1001,
+  }))),
+  petskill: [xml('Sheet1', { skillID: 1001, pet: 'x', icon: 1, skillname: 'Phản kích', tips: '', att: 3, num: 18 })],
   npcsell: [sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6), sale('SSScard', MATE_NEXT, 1, -6), sale('EquipVIP50', RECIPE, 30, TSU)],
 };
 export const COMPRESS_XML = Object.entries(TABLES).map(([name, rows]) => `<config>${rows.join('')}</config>${name}\r\n`).join('@');

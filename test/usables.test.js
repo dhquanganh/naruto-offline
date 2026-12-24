@@ -4,7 +4,8 @@ import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { wornEffects } from '../src/game/equipment.js';
 import { openItem } from '../src/game/loot.js';
-import { MATE, MATE_CARD, PET_CARD } from './fixtures.js';
+import { isHireCard } from '../src/game/usables.js';
+import { ELITE_MATE, MATE, MATE_CARD, PET_CARD } from './fixtures.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
 
 const player = async (items, columns = {}) =>
@@ -68,6 +69,24 @@ describe('vật phẩm có tác dụng riêng', () => {
     await c.expect(S2C.OBJECT_CHANGE);
     const again = await reloadWith(c, 'naruto', () => {});
     assert.deepEqual([again.self.pet, again.self.petname, again.self.petappr], [true, 'Akamaru', 10002]);
+  });
+
+  it('thẻ chiêu mộ tạm thời thuê một nhẫn giả trong một ngày', async () => {
+    const c = await player([]);
+    const { id } = sql('SELECT id FROM characters').get();
+    const { Team } = await import('../src/game/team.js');
+    const { Features } = await import('../src/game/features.js');
+    const { findByOwner } = await import('../src/models/character.model.js');
+    const said = [];
+    const session = { character: findByOwner(sql('SELECT owner_id FROM characters').get().owner_id), game: server.game, send() {}, notify: (_, text) => said.push(text), features: new Features(id) };
+    const team = new Team(session);
+    assert.deepEqual([270_001, 270_999, 269_999, 271_001].map((i) => isHireCard(i, server.game.data.ninjas)), [true, false, false, false]);
+    assert.equal(team.hire(ELITE_MATE, 1000, 0), true);
+    assert.equal(team.hire(ELITE_MATE, 1000, 0), false, 'đã có người này');
+    team.endHires(999);
+    assert.ok(team.has(ELITE_MATE));
+    team.endHires(1000);
+    assert.deepEqual([team.has(ELITE_MATE), said.length, c.closed !== undefined], [false, 1, true]);
   });
 
   it('thẻ chiêu mộ hạng B ra một thẻ nhẫn giả; ngọc đặc biệt cộng tỉ lệ', () => {

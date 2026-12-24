@@ -15,11 +15,13 @@ import { WorldBoss } from './boss.js';
 import { EliteTrials } from './elite.js';
 import { Expeditions } from './expedition.js';
 import { Features } from './features.js';
+import { Farm } from './farm.js';
 import { Foster } from './foster.js';
 import { Gates } from './gates.js';
 import { Gestures } from './gestures.js';
 import { LoginGifts } from './login-gifts.js';
-import { USABLES } from './usables.js';
+import { HIRE_CARD, USABLES, isHireCard } from './usables.js';
+import { Pets, isContract } from './pets.js';
 import { Tower } from './tower.js';
 import { Transform } from './transform.js';
 import { monsterReward, sparringStats, stageStats } from './formulas.js';
@@ -37,9 +39,10 @@ import { Workshop } from './workshop.js';
 // Bảng Nhiệm vụ là nơi nhận thưởng nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước.
 const OPENED_UIS = [
   UI.FORMATION, UI.PACKET, UI.ROLE, UI.SKILL, UI.TASK, UI.RECRUIT, UI.STRENGTHEN, UI.STORE, UI.SHOP, UI.GEM,
-  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
+  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
 ];
 const RESPAWN_MS = 15_000;
+const HIRE_MS = 24 * 3_600_000; // thẻ chiêu mộ tạm thời thuê được một ngày
 const SKIP_PRICE = 2; // xem nhanh kết quả trận đấu
 const RATE = 10_000; // các tỉ lệ trong bảng VIP tính trên 10.000
 const PLAYER_UID = 1;
@@ -118,6 +121,24 @@ export class PlayerSession {
     [C2S.TOWER_RESET]: () => this.battle || this.tower?.reset(),
     [C2S.TOWER_HEAL]: () => this.battle || this.tower?.heal(),
     [C2S.TOWER_AUTO]: () => this.tower?.auto(),
+    [C2S.PETS]: () => this.pets?.send(),
+    [C2S.PET_BIND]: (data) => this.pets?.bind(data),
+    [C2S.PET_UNBIND]: (data) => this.pets?.unbind(data),
+    [C2S.PET_SELL]: (data) => this.pets?.sell(data),
+    [C2S.PET_TRAIN]: (data) => this.pets?.train(data),
+    [C2S.PET_DOWNGRADE]: (data) => this.pets?.downgrade(data),
+    [C2S.PET_FAST]: (data) => this.pets?.startFast(data),
+    [C2S.PET_FAST_STOP]: () => this.pets?.stopFast(),
+    [C2S.PET_STAR_COST]: (data) => this.pets?.sendStarCost(data),
+    [C2S.PET_STAR_ROLL]: (data) => this.pets?.rerollStar(data),
+    [C2S.PET_STAR_KEEP]: (data) => this.pets?.keepStar(data),
+    [C2S.FARM]: () => this.farm?.send(),
+    [C2S.FARM_LOGS]: () => this.farm?.sendLogs(),
+    [C2S.FARM_ACT]: (data) => this.farm?.act(data),
+    [C2S.FARM_CHEST]: (data) => this.farm?.openChest(data),
+    [C2S.FARM_HURRY]: (data) => this.farm?.hurry(data),
+    [C2S.FARM_TREE]: () => this.farm?.pickTree(),
+    [C2S.FARM_TREE_HURRY]: (data) => this.farm?.hurryTree(data),
     [C2S.TRANSFORMS]: () => this.transform?.send(),
     [C2S.TRANSFORM_BUY]: () => this.transform?.buyPoints(),
     [C2S.TRANSFORM_TRAIN]: () => this.transform?.train(),
@@ -185,11 +206,13 @@ export class PlayerSession {
     this.expeditions = null;
     this.boss = null;
     this.tower = null;
+    this.farm = null;
     this.features = null;
     this.wallet = null;
     this.gates = null;
     this.transform = null;
     this.foster = null;
+    this.pets = null;
     this.gestures = null;
     this.activity = null;
     this.loginGifts = null;
@@ -222,6 +245,7 @@ export class PlayerSession {
     this.disposed = true;
     this.wallet?.stop();
     this.gestures?.stopFast();
+    clearInterval(this.pets?.timer);
     this.loginGifts?.stop();
     this.#clearTimers();
     this.#savePosition();
@@ -306,14 +330,17 @@ export class PlayerSession {
     this.gates = new Gates(this);
     this.transform = new Transform(this);
     this.foster = new Foster(this);
+    this.pets = new Pets(this);
     this.gestures = new Gestures(this);
     this.team = new Team(this);
     this.wallet.start();
+    this.team.endHires();
     this.story = new Story(this);
     this.elites = new EliteTrials(this);
     this.expeditions = new Expeditions(this);
     this.boss = new WorldBoss(this);
     this.tower = new Tower(this);
+    this.farm = new Farm(this);
     const { inventory, pay } = this.team;
     this.shop = new Shop({ session: this, inventory, pay });
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
@@ -335,6 +362,7 @@ export class PlayerSession {
     team.inventory.send();
     team.boosts.send();
     this.transform?.sendBonus();
+    this.pets?.send();
     this.shownLook = JSON.stringify(this.#appearance);
   }
 
@@ -555,8 +583,8 @@ export class PlayerSession {
   }
 
   #boostsChanged() {
-    if (JSON.stringify(this.#appearance) !== this.shownLook) this.lookChanged();
-    else this.team.boosts.send();
+    this.team.boosts.send();
+    this.appearanceMayChange();
     this.team.refresh();
   }
 
@@ -567,7 +595,12 @@ export class PlayerSession {
 
   /** Những gì người khác thấy trên bản đồ. */
   get #appearance() {
-    return { appr: this.look, pet: this.team?.boosts.pet };
+    return { appr: this.look, pet: this.pets?.follower ?? this.team?.boosts.pet };
+  }
+
+  /** Báo hình mới nếu hình biến thân hoặc thú đi theo vừa đổi. */
+  appearanceMayChange() {
+    if (JSON.stringify(this.#appearance) !== this.shownLook) this.lookChanged();
   }
 
   lookChanged() {
@@ -601,6 +634,17 @@ export class PlayerSession {
     }
     if (item.id > INSTANT_CARD && this.team.recruitNow(item.id - INSTANT_CARD)) {
       this.team.inventory.consume(entry);
+      return;
+    }
+    if (isHireCard(item.id, this.game.data.ninjas)) {
+      if (this.team.hire(item.id - HIRE_CARD, HIRE_MS)) this.team.inventory.consume(entry);
+      else this.notify('Chưa dùng được', 'Bạn đã có nhẫn giả này, hoặc nhẫn giả này không có hình trong file game.');
+      return;
+    }
+    if (isContract(item.id)) {
+      const refused = this.pets.summon(item.id);
+      if (refused) this.notify('Chưa dùng được', refused);
+      else this.team.inventory.consume(entry);
       return;
     }
     const { inventory } = this.team;

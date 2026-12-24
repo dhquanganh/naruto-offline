@@ -213,7 +213,7 @@ function readTreasure(id, level, items, random) {
 export function openItem(item, level, data, { random = Math.random, has = () => false } = {}) {
   const { items, ninjas } = data;
   const { id, useLevel } = item;
-  const usable = USABLES[id]?.({ level, data, random });
+  const usable = USABLES[id]?.({ item, level, data, random });
   if (usable?.opens) return openItem(items.get(usable.opens), level, data, { random, has });
   if (usable) return usable;
   const equip = (tier) => one(pickEquip(items, tier, level, random));

@@ -28,7 +28,7 @@ function writeRole(w, c, hero, withGuid, status = NO_STATUS) {
 
 const NO_GATES = { left: 0, gates: [] };
 /** member: { id, name, ninja, stats, skills, worn, gates }, xem Team.members. */
-function writeStats(w, { id, name, ninja, stats: s, skills, gates = NO_GATES }) {
+function writeStats(w, { id, name, ninja, stats: s, skills, gates = NO_GATES, pet = '' }) {
   w.int(id).str(name).ints(ninja.appr, s.hp, s.chakra, ninja.school, s.speed);
   const { body, ninjutsu, genjutsu, special } = ninja.rates;
   w.ints(body, ninjutsu, genjutsu, special);
@@ -40,7 +40,7 @@ function writeStats(w, { id, name, ninja, stats: s, skills, gates = NO_GATES }) 
   w.ints(0, 0, 0, 0); // điểm tu luyện
   writeGates(w, gates);
   w.list(ninja.talents, (_, t) => w.int(t)).list(skills, (_, k) => w.int(k));
-  w.str('').ints(0, 0); // linh thú
+  w.str(pet).ints(0, 0); // linh thú
   return w.ints(0, 0); // ràng buộc
 }
 
@@ -164,7 +164,7 @@ export function chapterRank(seq, player, { state, items }, { writeItem }) {
 
 export const selfObject = (uid, { appr, pet }, { x, y }) => [
   S2C.SELF_OBJECT,
-  { id: uid, dir: 4, x, y, appr, pet: Boolean(pet), petname: pet?.name ?? '', petappr: pet?.appr ?? 0, petid: 0, petlevel: 0 },
+  { id: uid, dir: 4, x, y, appr, pet: Boolean(pet), petname: pet?.name ?? '', petappr: pet?.appr ?? 0, petid: pet?.id ?? 0, petlevel: pet?.level ?? 0 },
 ];
 
 const TYPE_PLAYER = 1;
@@ -194,7 +194,7 @@ export const npcDialog = (npc, tell, options) => [
 /** Nhân vật chính đổi hình. Gói này xóa danh sách bùa trên màn hình, nên phải gửi lại ngay sau đó. */
 export function selfChanged(uid, c, { appr, pet }, at) {
   const w = sceneObject(uid, c.name, TYPE_PLAYER, at, appr).bool(false).ints(0, c.level).bool(Boolean(pet));
-  if (pet) w.str(pet.name).ints(pet.appr, 0, 0);
+  if (pet) w.str(pet.name).ints(pet.appr, pet.id ?? 0, pet.level ?? 0);
   return [S2C.OBJECT_CHANGE, w.str('').int(0).end()];
 }
 

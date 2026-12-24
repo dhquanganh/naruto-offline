@@ -63,7 +63,10 @@ export class Wallet {
       this.#save();
     }
     this.recover();
-    this.ticker = setInterval(() => { if (this.recover()) this.session.team.sendWallet(); }, TICK_MS);
+    this.ticker = setInterval(() => {
+      if (this.recover()) this.session.team.sendWallet();
+      if (!this.session.battle) this.session.team.endHires();
+    }, TICK_MS);
     this.ticker.unref();
   }
 
