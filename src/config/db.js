@@ -8,9 +8,10 @@ import { User } from '../models/user.model.js';
 mongoose.set('sanitizeFilter', true);
 
 export async function connectDb(uri) {
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
-  // Chờ index tạo xong, vì tính duy nhất của username dựa vào index.
-  await Promise.all([User.init(), Session.init(), Character.init()]);
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000, autoIndex: false });
+  // Chờ index xong, vì tính duy nhất của username và tên nhân vật dựa vào index.
+  // syncIndexes còn sửa index do bản cũ để lại, init() thì sẽ báo lỗi.
+  for (const model of [User, Session, Character]) await model.syncIndexes();
 }
 
 export const disconnectDb = () => mongoose.disconnect();

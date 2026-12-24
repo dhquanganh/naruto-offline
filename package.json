@@ -10,7 +10,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test \"test/*.test.js\"",
-    "user": "node scripts/user.js"
+    "user": "node scripts/user.js",
+    "import-cache": "node scripts/import-cache.js"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

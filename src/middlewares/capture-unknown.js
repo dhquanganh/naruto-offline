@@ -6,7 +6,7 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const SECRET_KEY = /pass|pwd|token|secret|session|sid|sign|cookie|auth/i;
 const KEPT_HEADERS = ['content-type', 'user-agent', 'x-requested-with', 'x-flash-version'];
 
-function redact(value, key = '') {
+export function redact(value, key = '') {
   if (SECRET_KEY.test(key)) return '[đã ẩn]';
   if (Array.isArray(value)) return value.map((v) => redact(v));
   if (value && typeof value === 'object') {
@@ -37,7 +37,8 @@ export function describeBody(buffer, contentType = '') {
   }
 }
 
-async function save(dir, record) {
+export async function saveCapture(dir, entry) {
+  const record = { time: new Date().toISOString(), ...entry };
   await mkdir(dir, { recursive: true });
   const file = path.join(dir, `${record.time.slice(0, 10)}.jsonl`);
   const size = await stat(file).then((s) => s.size, () => 0);
@@ -50,8 +51,7 @@ async function save(dir, record) {
 export const captureUnknown = (dir) => [
   express.raw({ type: () => true, limit: '1mb' }),
   async (req, res, next) => {
-    await save(dir, {
-      time: new Date().toISOString(),
+    await saveCapture(dir, {
       method: req.method,
       path: req.path,
       query: redact({ ...req.query }),

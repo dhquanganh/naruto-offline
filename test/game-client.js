@@ -1,0 +1,150 @@
+import net from 'node:net';
+import { inflateSync } from 'node:zlib';
+
+/** Client giả: đọc gói tin theo đúng cách client Flash đọc. */
+export class GameClient {
+  #buffer = Buffer.alloc(0);
+  #waiting = [];
+  inbox = [];
+
+  static async connect(port) {
+    const client = new GameClient();
+    client.socket = net.connect(port, '127.0.0.1');
+    client.closed = new Promise((resolve) => client.socket.on('close', resolve));
+    client.socket.on('error', () => {});
+    client.socket.on('data', (d) => client.#onData(d));
+    await new Promise((resolve) => client.socket.on('connect', resolve));
+    return client;
+  }
+
+  #onData(chunk) {
+    this.#buffer = Buffer.concat([this.#buffer, chunk]);
+    while (this.#buffer.length >= 5 && this.#buffer.length >= this.#buffer.readInt16LE(2)) {
+      const length = this.#buffer.readInt16LE(2);
+      const body = this.#buffer.subarray(5, length);
+      this.inbox.push({ cmd: this.#buffer.readInt16LE(0), body: this.#buffer[4] ? inflateSync(body) : body });
+      this.#buffer = this.#buffer.subarray(length);
+    }
+    this.#waiting = this.#waiting.filter((w) => !w());
+  }
+
+  send(cmd, data) {
+    const body = data === undefined ? Buffer.alloc(0) : Buffer.from(JSON.stringify(data));
+    const head = Buffer.alloc(4);
+    head.writeInt16LE(cmd, 0);
+    head.writeInt16LE(body.length + 4, 2);
+    this.socket.write(Buffer.concat([head, body]));
+  }
+
+  /** Lấy gói đầu tiên có mã này, bỏ qua các gói đến trước nó. */
+  expect(cmd) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Không nhận được gói ${cmd}; đã nhận ${this.inbox.map((m) => m.cmd)}`)), 3000);
+      const check = () => {
+        const i = this.inbox.findIndex((m) => m.cmd === cmd);
+        if (i < 0) return false;
+        const [found] = this.inbox.splice(0, i + 1).slice(-1);
+        clearTimeout(timer);
+        resolve(found.body);
+        return true;
+      };
+      if (!check()) this.#waiting.push(check);
+    });
+  }
+
+  json = async (cmd) => JSON.parse((await this.expect(cmd)).toString());
+  close = () => { this.socket.destroy(); return this.closed; };
+}
+
+/** Đọc nhị phân, và báo lỗi nếu thiếu hoặc thừa byte. */
+export class Reader {
+  constructor(buffer) { this.b = buffer; this.o = 0; }
+  int() { this.o += 4; return this.b.readInt32LE(this.o - 4); }
+  ushort() { this.o += 2; return this.b.readUInt16LE(this.o - 2); }
+  byte() { this.o += 1; return this.b.readInt8(this.o - 1); }
+  bool() { return this.byte() !== 0; }
+  float() { this.o += 4; return this.b.readFloatLE(this.o - 4); }
+  str() { const n = this.int(); this.o += n; return this.b.toString('utf8', this.o - n, this.o); }
+  list(read) { return Array.from({ length: this.int() }, () => read(this)); }
+  ints(n) { return Array.from({ length: n }, () => this.int()); }
+  end() { if (this.o !== this.b.length) throw new Error(`Còn thừa ${this.b.length - this.o} byte`); }
+}
+
+/** Giống RoleInfoSrvPtl và PlayerFighter trong client. */
+export function readRole(buffer) {
+  const r = new Reader(buffer);
+  const role = { name: r.str(), guid: r.str(), title: r.str(), school: r.int(), sex: r.int(), vip: r.int(), gold: r.int(), silver: r.str() };
+  r.ints(17);
+  r.bool();
+  Object.assign(role, { appr: r.int(), level: r.int(), exp: r.str(), maxExp: r.str() });
+  r.ints(2);
+  r.bool();
+  r.ints(7);
+  role.fighters = r.list(() => {
+    const f = { id: r.int(), name: r.str(), appr: r.int(), hp: r.int(), chakra: r.int(), school: r.int(), speed: r.int() };
+    r.ints(4 + 8 + 7 + 2);
+    if (r.bool()) throw new Error('chưa hỗ trợ hồn');
+    r.ints(4 + 1);
+    if (r.int()) throw new Error('chưa hỗ trợ bát môn');
+    Object.assign(f, { talents: r.list(() => r.int()), skills: r.list(() => r.int()), pet: r.str() });
+    r.ints(3);
+    if (r.int()) throw new Error('chưa hỗ trợ ràng buộc');
+    f.emptySlots = r.list(() => r.bool());
+    return f;
+  });
+  role.formation = r.list(() => ({ pos: r.int(), id: r.int() }));
+  r.end();
+  return role;
+}
+
+const readFighter = (r) => {
+  const f = { id: r.int(), school: r.int(), slot: r.int(), name: r.str(), appr: r.int(), hp: r.int(), maxHp: r.int(), level: r.int(), speed: r.int(), energy: r.int() };
+  r.ints(15);
+  f.guid = r.str();
+  r.int();
+  f.skills = r.list(() => ({ id: r.int(), name: r.str(), action: r.int(), icon: r.int(), cost: r.int(), tips: r.str(), cd: r.int(), index: r.int(), active: r.bool(), qte: r.bool() }));
+  if (r.bool()) throw new Error('chưa hỗ trợ linh thú');
+  return f;
+};
+const readFeedback = (r) => {
+  const f = { type: r.int() };
+  if (f.type === 0) Object.assign(f, { damage: r.int(), action: r.int(), effect: r.int(), crit: r.bool(), blocked: r.bool() });
+  else if (f.type === 3) Object.assign(f, { effect: r.int(), energy: r.int() });
+  else if (f.type === 4) Object.assign(f, { buff: r.int(), icon: r.int(), at: r.int(), rounds: r.int(), chance: r.int(), value: r.float(), effect: r.int() });
+  else if (f.type !== 1) throw new Error(`phản hồi lạ ${f.type}`);
+  return f;
+};
+const readRound = (r) => {
+  if (r.int() || r.int()) throw new Error('không mong đợi vật phẩm');
+  return r.list(() => {
+    const t = { isRed: r.bool() };
+    if (r.int() || r.int() || r.bool()) throw new Error('không mong đợi');
+    if (r.bool()) {
+      t.action = { skill: r.int(), name: r.str(), id: r.int(), before: r.int(), after: r.int(), qte: r.bool(), combo: r.int() };
+      t.hits = r.list(() => r.list(() => ({ isRed: r.bool(), ...readFeedback(r) }))).flat();
+      if (r.bool()) throw new Error('không mong đợi phản đòn');
+    }
+    t.after = r.list(() => ({ isRed: r.bool(), ...readFeedback(r) }));
+    t.check = Object.fromEntries(r.list(() => [r.bool() ? 'red' : 'blue', { hp: r.int(), energy: r.int(), silent: r.bool() }]));
+    return t;
+  });
+};
+
+/** Giống BattleDataSrvPtl trong client. */
+export function readBattle(buffer) {
+  const r = new Reader(buffer);
+  const out = {};
+  for (let n = r.int(); n > 0; n -= 1) {
+    const type = r.int();
+    if (type === 0) {
+      out.start = { red: r.list(readFighter), blue: r.list(readFighter), players: r.list(() => ({ guid: r.str(), name: r.str(), rest: r.ints(4) })), effects: r.list(() => r.int()) };
+      Object.assign(out.start, { bg: r.int(), pve: r.bool(), first: r.bool(), pvp: r.bool(), wait: r.ushort(), escape: r.bool(), boss: r.bool(), cross: r.bool(), mode: r.int(), battleId: r.str(), mode2: r.bool() });
+    } else if (type === 1) out.change = { red: r.int(), redEnergy: r.int(), redDead: r.bool(), blue: r.int(), blueEnergy: r.int(), blueDead: r.bool() };
+    else if (type === 2) out.round = readRound(r);
+    else if (type === 3) out.result = { result: r.int(), url: r.str(), type: r.int() };
+    else if (type === 4) out.launch = { isRed: r.bool(), skill: r.int(), qte: r.bool() };
+    else throw new Error(`sự kiện lạ ${type}`);
+  }
+  r.end();
+  return out;
+}

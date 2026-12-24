@@ -1,0 +1,106 @@
+import { BinaryWriter } from './codec.js';
+import { S2C } from './commands.js';
+import { battleScore, expToNext, heroStats } from './formulas.js';
+
+/** Client luôn coi nhân vật chính có mã 1, bất kể giới tính và hệ phái. */
+export const MAIN_FIGHTER_ID = 1;
+const EQUIP_SLOTS = 8;
+const PACKET_SIZE = 40;
+const VIGOUR = 200;
+
+/** Phần chỉ số chung của ROLE_INFO và PLAYER_PART. */
+function writeRole(w, c, hero, withGuid) {
+  w.str(c.name);
+  if (withGuid) w.str(c.id);
+  w.str('').ints(hero.school, c.sex);
+  w.int(0).int(c.gold).str(c.silver);
+  w.ints(0, 0, 0, 0, 0, 0); // lễ kim, danh vọng, tinh thạch, pcc, sở thích, cs
+  w.ints(0, 0); // tu luyện, cống hiến bang
+  w.ints(VIGOUR, VIGOUR, 0, 0, 0, 0); // thể lực, tối đa, luyện tập, tối đa, hồi phục, đã mua
+  w.ints(0, 0, 0).bool(false); // gmt, ugc, gcycle, ẩn người chơi khác
+  w.ints(hero.appr, c.level).str(c.exp).str(expToNext(c.level));
+  w.ints(0, 0).bool(false); // đấu trường
+  w.ints(0, 0, 0, 0, 0, 0, 0); // hộ tống, luyện tướng, luyện thú, tinh huyết, bhet, chiêu mộ, điểm thưởng
+}
+
+function writeHeroFighter(w, c, hero) {
+  const s = heroStats(hero, c.level);
+  const { body, ninjutsu, genjutsu, special } = hero.rates;
+  w.int(MAIN_FIGHTER_ID).str(c.name).ints(hero.appr, s.hp, hero.chakra, hero.school, hero.speed);
+  w.ints(body, ninjutsu, genjutsu, special);
+  // Client đọc thủ trước, công sau.
+  for (let i = 0; i < 3; i += 1) w.ints(s.defense[i], s.attack[i]);
+  w.ints(s.specialDefense, s.specialAttack);
+  w.ints(hero.crit, hero.toughness, hero.hit, hero.dodge, hero.block, hero.pierce, hero.lethal);
+  w.ints(battleScore(s), 0).bool(false); // lực chiến, ds, hồn
+  w.ints(0, 0, 0, 0); // điểm tu luyện
+  w.ints(0, 0); // bát môn
+  w.list(hero.talents, (_, id) => w.int(id)).list(hero.skills, (_, id) => w.int(id));
+  w.str('').ints(0, 0); // linh thú
+  w.ints(0, 0); // ràng buộc
+  w.list(Array(EQUIP_SLOTS).fill(null), () => w.bool(true)); // ô trang bị trống
+}
+
+export function roleInfo(c, hero) {
+  const w = new BinaryWriter();
+  writeRole(w, c, hero, true);
+  w.int(1);
+  writeHeroFighter(w, c, hero);
+  w.int(1).ints(1, MAIN_FIGHTER_ID); // đội hình: vị trí 1 là nhân vật chính
+  return [S2C.ROLE_INFO, w.end()];
+}
+
+/** Cập nhật tiền, cấp và các chỉ số trên thanh trạng thái. */
+export function playerPart(c, hero) {
+  const w = new BinaryWriter();
+  writeRole(w, c, hero, false);
+  return [S2C.PLAYER_PART, w.end()];
+}
+
+export const levelExp = (c) => [
+  S2C.LEVEL_EXP,
+  { id: MAIN_FIGHTER_ID, level: c.level, exp: String(c.exp), maxExp: String(expToNext(c.level)), ft: false },
+];
+
+export const emptyPacket = () => [S2C.PACKET_INFO, new BinaryWriter().ints(PACKET_SIZE, 0).bool(false).int(0).end()];
+export const emptyStorage = () => [S2C.STORAGE_INFO, new BinaryWriter().ints(PACKET_SIZE, 0, 0).end()];
+export const emptyTasks = () => [S2C.TASK_LIST, new BinaryWriter().int(0).end()];
+export const openedUis = (ids) => [S2C.OPENED_UIS, new BinaryWriter().list(ids, (w, id) => w.ints(id, 0)).end()];
+
+export function baseTime(startedAt) {
+  const now = Date.now();
+  return [S2C.BASE_TIME, { base: String(now - startedAt), abs: String(Math.floor(now / 1000)), tz: -new Date(now).getTimezoneOffset() / 60 }];
+}
+
+export const sceneInfo = (mapId, world, map, { x, y }) => [
+  S2C.SCENE_INFO,
+  { name: world.name, no: mapId, res: map.res, resRow: map.tilesX, resCol: map.tilesY, dup: false, dupId: 0, x, y, ui: world.ui },
+];
+
+export const selfObject = (uid, c, hero, { x, y }) => [
+  S2C.SELF_OBJECT,
+  { id: uid, dir: 4, x, y, appr: hero.appr, pet: false, petname: '', petappr: 0, petid: 0, petlevel: 0 },
+];
+
+const TYPE_PLAYER = 1;
+const TYPE_MONSTER = 3;
+
+export function monsterAppear(m) {
+  const w = new BinaryWriter().int(m.uid).str(m.data.name).byte(TYPE_MONSTER).byte(4).ints(m.x, m.y, m.data.appr, 0);
+  return [S2C.OBJECT_APPEAR, w.bool(false).ints(0, 0, 0, m.data.id).end()];
+}
+
+export const monsterDisappear = (uid) => [S2C.OBJECT_DISAPPEAR, new BinaryWriter().byte(TYPE_MONSTER).ints(uid, 0).end()];
+
+export const adjustSelf = (uid, { x, y }) => [S2C.OBJECT_ADJUST, new BinaryWriter().int(uid).byte(TYPE_PLAYER).byte(4).ints(x, y).end()];
+
+export const award = ({ exp, silver }) => [
+  S2C.AWARD,
+  {
+    mode: 0,
+    award: {
+      exp, gold: 0, silver: String(silver), gift: 0, rp: 0, es: 0, pcc: 0, vg: 0, tl: 0, ctb: 0,
+      apt: 0, zhaomupt: 0, anpt: 0, bamenexp: 0, bamenspar: 0, awards: [],
+    },
+  },
+];

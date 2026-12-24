@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { loadConfig } from '../src/config/env.js';
+import { TicketStore } from '../src/game/tickets.js';
 import { describeBody } from '../src/middlewares/capture-unknown.js';
 import { User } from '../src/models/user.model.js';
 import { PASSWORD, startTestServer } from './helpers.js';
@@ -52,16 +53,19 @@ describe('launcher', () => {
     assert.equal((await get('/play', { cookie })).status, 302);
   });
 
-  it('nhúng SWF khi đã có file, và phục vụ đúng kiểu nội dung', async () => {
+  it('nhúng game bằng vé riêng, và phục vụ file đúng kiểu nội dung', async () => {
+    const game = { port: 9010, tickets: new TicketStore() };
     await writeFile(path.join(app.dir, 'Main.swf'), 'FWS');
-    const { dir } = app;
-    app = await env.start({ gameSwf: 'Main.swf' });
+    await writeFile(path.join(app.dir, '.env'), 'SECRET=1');
+    app = await env.start({}, game);
     const cookie = cookieOf(await app.form('/register', { username: 'naruto', password: PASSWORD }));
     const page = await get('/play', { cookie });
-    assert.match(await page.text(), /<object[^>]+data="\/Main\.swf"/);
-    assert.match(page.headers.get('content-security-policy'), /object-src 'self'/);
+    const html = await page.text();
+    assert.match(html, /<embed[^>]+src="\/cdn_rus\/Game\/Client\.swf"/);
+    assert.ok(!html.includes(cookie.split('=')[1]), 'không đưa phiên đăng nhập cho Flash');
+    assert.match(page.headers.get('content-security-policy'), /object-src 'self'.*script-src 'self' 'unsafe-inline'/);
+    assert.doesNotMatch((await get('/register')).headers.get('content-security-policy'), /unsafe-inline/);
     assert.match((await get('/Main.swf?v=1')).headers.get('content-type'), /application\/(x-shockwave-flash|vnd\.adobe\.flash\.movie)/);
-    await writeFile(path.join(dir, '.env'), 'SECRET=1');
     assert.equal((await get('/.env')).status, 404);
     assert.notEqual((await get('/..%2f..%2fpackage.json')).status, 200);
   });
@@ -122,7 +126,7 @@ describe('ghi lại yêu cầu lạ', () => {
 
 describe('cấu hình', () => {
   it('báo lỗi rõ ràng khi .env sai', () => {
-    assert.throws(() => loadConfig({ PORT: 'abc', GAME_SWF: '../x.swf' }), /PORT[\s\S]*GAME_SWF/);
+    assert.throws(() => loadConfig({ PORT: 'abc', GAME_ROOT: '../x' }), /PORT[\s\S]*GAME_ROOT/);
     assert.equal(loadConfig({ COOKIE_SECURE: 'false' }).cookieSecure, false);
   });
 });

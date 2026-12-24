@@ -16,10 +16,8 @@ const schema = z.object({
     .transform((s) => s.split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)),
   SESSION_TTL_HOURS: z.coerce.number().positive().max(24 * 365).default(168),
   COOKIE_SECURE: z.stringbool().default(false),
-  GAME_SWF: z
-    .string()
-    .refine((s) => s === '' || (/^[^/\\].*\.swf$/i.test(s) && !s.includes('..')), 'phải là đường dẫn .swf nằm trong game-files/')
-    .default(''),
+  GAME_ROOT: z.string().regex(/^[\w-]+$/, 'chỉ là tên một thư mục nằm trong game-files/').default('cdn_rus'),
+  GAME_PORT: z.coerce.number().int().min(0).max(65535).default(9010),
   CAPTURE_UNKNOWN: z.stringbool().default(false),
 });
 
@@ -37,7 +35,8 @@ export function loadConfig(env = process.env) {
     allowedHosts: e.ALLOWED_HOSTS,
     sessionTtlMs: e.SESSION_TTL_HOURS * 3600 * 1000,
     cookieSecure: e.COOKIE_SECURE,
-    gameSwf: e.GAME_SWF,
+    gameRoot: e.GAME_ROOT,
+    gamePort: e.GAME_PORT,
     captureUnknown: e.CAPTURE_UNKNOWN,
     gameFilesDir: path.join(ROOT, 'game-files'),
     captureDir: path.join(ROOT, 'captures'),

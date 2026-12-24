@@ -1,5 +1,3 @@
-import { access } from 'node:fs/promises';
-import path from 'node:path';
 import { SESSION_COOKIE } from '../middlewares/auth.js';
 import * as authService from '../services/auth.service.js';
 import * as sessionService from '../services/session.service.js';
@@ -53,8 +51,31 @@ export async function logout(req, res) {
   res.redirect(303, '/launcher/login.php');
 }
 
-export async function play(req, res) {
-  const { gameSwf, gameFilesDir } = req.app.get('config');
-  const ready = gameSwf !== '' && (await access(path.join(gameFilesDir, gameSwf)).then(() => true, () => false));
-  res.render('play', { title: 'Vào game', username: req.user.username, gameSwf, swfUrl: ready ? encodeURI(`/${gameSwf}`) : null });
+export function play(req, res) {
+  const { gameRoot } = req.app.get('config');
+  const game = req.app.get('game');
+  const { username } = req.user;
+  if (!game) return res.render('play', { title: 'Vào game', username, gameRoot, swfUrl: null, flashvars: '' });
+
+  // Đúng bộ tham số mà Client.swf đọc lúc khởi động.
+  const flashvars = new URLSearchParams({
+    serverip: req.hostname,
+    serverport: game.port,
+    gamepath: `/${gameRoot}/`,
+    respath: `/${gameRoot}/Resource/`,
+    username,
+    token: game.tickets.issue(req.user.id),
+    source: 'default',
+    servername: 'Offline',
+    time: 0,
+    fcm: 0,
+    regdate: 0,
+    phoneprize: 2,
+    isdebug: '',
+    policyfileport: 0,
+  });
+  res.set('Cache-Control', 'no-store'); // mỗi lần mở trang cần một vé mới
+  // Khi mất kết nối, game tự tải lại trang bằng địa chỉ "javascript:", nên riêng trang này phải cho phép.
+  res.set('Content-Security-Policy', `${res.get('Content-Security-Policy')};script-src 'self' 'unsafe-inline'`);
+  return res.render('play', { title: 'Vào game', username, gameRoot, swfUrl: `/${gameRoot}/Game/Client.swf`, flashvars: String(flashvars) });
 }

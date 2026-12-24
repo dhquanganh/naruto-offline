@@ -22,8 +22,8 @@ export function apiRoutes(limiters) {
   router.get('/auth/sessions', auth.listSessions);
   router.delete('/auth/sessions/:id', auth.revokeSession);
 
-  router.route('/characters').get(character.list).post(character.create);
-  router.route('/characters/:id').get(character.get).delete(character.remove);
+  router.get('/characters', character.list);
+  router.delete('/characters/:id', character.remove);
 
   router.use('/admin', requireRole('admin'));
   router.get('/admin/users', admin.listUsers);

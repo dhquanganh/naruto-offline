@@ -17,10 +17,10 @@ export async function startTestServer() {
   const servers = [];
 
   // Mỗi lần gọi tạo một app mới, tức là bộ đếm giới hạn tốc độ cũng mới.
-  async function start(overrides = {}) {
+  async function start(overrides = {}, game = null) {
     const config = { ...loadConfig({}), captureUnknown: true, gameFilesDir: dir, captureDir: path.join(dir, 'captures'), ...overrides };
     const server = await new Promise((resolve, reject) => {
-      const s = createApp(config).listen(0, '127.0.0.1', (err) => (err ? reject(err) : resolve(s)));
+      const s = createApp(config, game).listen(0, '127.0.0.1', (err) => (err ? reject(err) : resolve(s)));
     });
     servers.push(server);
     const url = `http://127.0.0.1:${server.address().port}`;

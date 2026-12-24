@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
+import { Character } from '../src/models/character.model.js';
 import { Session } from '../src/models/session.model.js';
 import { User } from '../src/models/user.model.js';
 import { PASSWORD, startTestServer } from './helpers.js';
@@ -90,14 +91,12 @@ describe('phân quyền', () => {
   it('nhân vật: chỉ chủ mới xem và xóa được', async () => {
     const a = await app.signUp('naruto');
     const b = await app.signUp('sasuke');
-    const made = await app.api('POST', '/characters', { token: a.token, body: { name: 'Uzumaki Đệ', level: 99, gold: 1e9, owner: b.user.id } });
-    assert.equal(made.status, 201);
-    const { id, level, gold } = made.body.character;
-    assert.deepEqual([level, gold], [1, 0], 'client không tự đặt được chỉ số');
-    assert.equal((await app.api('GET', `/characters/${id}`, { token: b.token })).status, 404);
-    assert.equal((await app.api('DELETE', `/characters/${id}`, { token: b.token })).status, 404);
+    const { id } = await Character.create({ owner: a.user.id, name: 'Uzumaki', heroId: 1, sex: 0 });
+    assert.equal((await app.api('GET', '/characters', { token: a.token })).body.characters[0].name, 'Uzumaki');
     assert.deepEqual((await app.api('GET', '/characters', { token: b.token })).body.characters, []);
+    assert.equal((await app.api('DELETE', `/characters/${id}`, { token: b.token })).status, 404);
     assert.equal((await app.api('DELETE', `/characters/${id}`, { token: a.token })).status, 204);
+    assert.equal((await app.api('DELETE', `/characters/${id}`, { token: a.token })).status, 404);
   });
 
   it('không tự đăng ký làm admin, người thường không vào được /admin', async () => {
@@ -138,7 +137,7 @@ describe('dữ liệu độc hại', () => {
     const { token } = await app.signUp('naruto');
     assert.equal((await app.api('POST', '/auth/login', { body: '{hỏng' })).status, 400);
     assert.equal((await app.api('POST', '/auth/login', { body: { username: 'x'.repeat(200_000) } })).status, 413);
-    assert.equal((await app.api('GET', '/characters/abc', { token })).status, 400);
+    assert.equal((await app.api('DELETE', '/characters/abc', { token })).status, 400);
     assert.equal((await app.api('GET', '/khong-co', { token })).status, 404);
   });
 

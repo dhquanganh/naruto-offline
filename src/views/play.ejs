@@ -1,19 +1,13 @@
 <%- include('partials/head') %>
 <% if (swfUrl) { %>
-<object class="game" type="application/x-shockwave-flash" data="<%= swfUrl %>">
-  <param name="movie" value="<%= swfUrl %>">
-  <param name="allowScriptAccess" value="sameDomain">
-  <param name="allowFullScreen" value="true">
-</object>
+<embed class="game" type="application/x-shockwave-flash" src="<%= swfUrl %>" flashvars="<%= flashvars %>"
+  allowscriptaccess="always" allownetworking="all" allowfullscreen="true" wmode="direct"
+  bgcolor="#000000" quality="high" scale="noscale" salign="tl">
 <% } else { %>
 <main class="card">
   <h1>Chào <%= username %></h1>
   <p>Đăng nhập xong, nhưng server chưa có file game.</p>
-  <% if (gameSwf) { %>
-  <p>Không tìm thấy <code>game-files/<%= gameSwf %></code>.</p>
-  <% } else { %>
-  <p>Chép file game vào thư mục <code>game-files</code>, rồi ghi tên file SWF chính vào <code>GAME_SWF</code> trong <code>.env</code> và khởi động lại server.</p>
-  <% } %>
+  <p>Chép file game vào <code>game-files/<%= gameRoot %></code> theo README rồi khởi động lại server.</p>
   <form method="post" action="/logout"><button type="submit" class="secondary">Đăng xuất</button></form>
 </main>
 <% } %>

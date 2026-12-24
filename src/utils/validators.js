@@ -17,7 +17,8 @@ export const loginSchema = z.object({ username, password: z.string().min(1, 'Ch�
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword });
 export const idParamSchema = z.object({ id: objectId });
 export const createCharacterSchema = z.object({
-  name: z.string().trim().regex(/^[\p{L}\p{N}_ -]{2,16}$/u, 'Tên nhân vật gồm 2-16 chữ cái, số, dấu cách, _ hoặc -'),
+  name: z.string().trim().normalize('NFC').regex(/^[\p{L}\p{N}_ -]{2,16}$/u, 'Tên nhân vật gồm 2-16 chữ cái, số, dấu cách, _ hoặc -'),
+  school: z.number().int().min(0).max(2),
 });
 export const setDisabledSchema = z.object({ disabled: z.boolean() });
 export const pageQuerySchema = z.object({

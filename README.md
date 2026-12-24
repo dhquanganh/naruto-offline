@@ -1,9 +1,9 @@
 # naruto-offline-server
 
-Khung backend chạy trên máy cá nhân cho launcher Naruto Infinity: Node.js, Express 5, MongoDB, kiến trúc MVC.
+Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, MongoDB, kiến trúc MVC.
 
-**Đã có:** bước khởi động của launcher, tài khoản, phân quyền, bảo mật, phục vụ file game, ghi lại những gì game gọi mà server chưa biết.
-**Chưa có:** logic game (map, trận đấu, nhiệm vụ, túi đồ). Phần này cần file SWF mới viết được. Model `Character` chỉ là bản tạm.
+**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi lại, đánh quái bằng đòn thường, kỹ năng hoặc auto, nhận kinh nghiệm và bạc, lên cấp, thoát ra vào lại vẫn còn.
+**Chưa có:** nhiệm vụ, NPC, vật phẩm, trang bị, đồng đội, linh thú, phó bản, các bản đồ khác. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Cài đặt trên Windows
 
@@ -22,17 +22,31 @@ Khung backend chạy trên máy cá nhân cho launcher Naruto Infinity: Node.js,
    127.0.0.1 www.narutoinfinity.online
    ```
 
-4. Mở launcher. Trang đăng nhập của server này sẽ hiện ra.
+4. Thêm file game (mục dưới), rồi mở launcher.
 
 Muốn chơi lại server thật thì xóa dòng trong file hosts, rồi xóa cache trong launcher (chuột phải → Очистить кэш).
 Mật khẩu ở đây nên khác mật khẩu ở server thật.
 
 ## Thêm file game
 
-Chép file vào `game-files/`, giữ nguyên cấu trúc thư mục như trên server gốc, ghi tên file SWF chính vào `GAME_SWF` trong `.env` rồi khởi động lại.
+Repo không chứa file game. Bạn lấy từ launcher trên máy mình:
 
-Mọi yêu cầu HTTP mà server chưa xử lý được ghi vào `captures/<ngày>.jsonl`. Đó là danh sách việc cần viết tiếp.
-Mật khẩu và token trong form, JSON và địa chỉ được ẩn, nhưng dữ liệu nhị phân và chữ thường thì **không ẩn được**: xem lại trước khi gửi cho người khác.
+1. Chép thư mục `cdn_rus` (bên trong có `Game`, `Resource`, `version`) vào `game-files/`.
+2. Tắt launcher, rồi bổ sung những file còn thiếu từ cache của nó:
+
+   ```bash
+   npm run import-cache -- "C:\đường\dẫn\launcher\cache\global_cache\Cache"
+   ```
+
+3. Chạy lại `npm start`. Cửa sổ lệnh phải hiện `Game chạy ở cổng 9010`.
+
+Cache chỉ có những gì bạn từng mở trong game. Nhân vật, bản đồ hay kỹ năng chưa từng xem sẽ thiếu hình.
+Không đưa các file này lên GitHub: chúng có bản quyền, và cache có thể chứa thông tin đăng nhập.
+
+## Gói tin chưa hỗ trợ
+
+Khi bạn bấm vào tính năng chưa có, server ghi mã gói tin (hoặc yêu cầu web) vào `captures/<ngày>.jsonl`. Đó là danh sách việc cần viết tiếp.
+Mật khẩu và token được ẩn, nhưng dữ liệu nhị phân và chữ thường trong yêu cầu web thì **không ẩn được**: xem lại trước khi gửi cho người khác.
 
 ## Cấu trúc
 
@@ -45,6 +59,14 @@ src/
   services/     nghiệp vụ và truy vấn database
   routes/       địa chỉ → middleware → controller
   middlewares/  auth, bảo mật, giới hạn tốc độ, ghi yêu cầu lạ, xử lý lỗi
+  game/         server game qua socket TCP
+    codec.js            đóng gói và tách gói tin
+    commands.js         mã gói tin
+    messages.js         nội dung các gói gửi cho client
+    player-session.js   xử lý từng gói của người chơi
+    formulas.js         chỉ số, sát thương, kinh nghiệm (ước lượng, sửa ở đây)
+    battle/             luật trận đấu và cách mã hóa trận đấu
+    data/               đọc bảng dữ liệu, bản đồ; world.js đặt vị trí quái
   utils/        mật khẩu, kiểm tra dữ liệu, lớp lỗi
 ```
 
@@ -59,8 +81,8 @@ Gốc là `/api/v1`. Gửi token qua header `Authorization: Bearer <token>`, ho�
 | POST | `/auth/logout`, `/auth/logout-all`, `/auth/change-password` | đăng nhập |
 | GET | `/auth/sessions` | đăng nhập |
 | DELETE | `/auth/sessions/:id` | đăng nhập, phiên của mình |
-| GET, POST | `/characters` | đăng nhập |
-| GET, DELETE | `/characters/:id` | đăng nhập, nhân vật của mình |
+| GET | `/characters` | đăng nhập |
+| DELETE | `/characters/:id` | đăng nhập, nhân vật của mình (xóa để tạo lại) |
 | GET | `/admin/users?page=&limit=` | admin |
 | PATCH | `/admin/users/:id` với `{"disabled": true}` | admin |
 
@@ -77,7 +99,10 @@ npm run user -- reset-password <tên>
 
 - Launcher đọc chữ trên mọi trang nó tải: thấy `OK200` thì mở trang đăng nhập, thấy `FAIL` thì mở `/startpage.php`. Không trang HTML nào được chứa hai chuỗi này.
 - Launcher dùng Chromium 79, nên JavaScript và CSS của trang phải chạy được trên bản đó (ví dụ chưa có `?.`).
-- Nếu game dùng socket TCP riêng, `captures/` sẽ không thấy. Khi đó cần viết thêm một server socket.
+- Trận đấu do server tính, client chỉ phát lại. Công thức gốc không có trong client, nên `formulas.js` là ước lượng.
+- Vị trí quái và NPC cũng không có trong client, phải tự đặt trong `data/world.js`.
+- Bảng dữ liệu (nhân vật, quái, kỹ năng, vật phẩm...) nằm trong `Resource/ui/newshare/CompressXML.swf`, thực chất là XML nén zlib.
+- Client chỉ đọc được gói tối đa 32.767 byte.
 
 ## Kiểm thử
 

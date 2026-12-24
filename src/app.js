@@ -12,10 +12,12 @@ import { checkHost, securityHeaders } from './middlewares/security.js';
 import { apiRoutes } from './routes/api.routes.js';
 import { webRoutes } from './routes/web.routes.js';
 
-export function createApp(config) {
+/** game: GameServer đang chạy, hoặc null nếu chưa có file game. */
+export function createApp(config, game = null) {
   const app = express();
   const limiters = createLimiters();
   app.set('config', config);
+  app.set('game', game);
   app.set('view engine', 'ejs');
   app.set('views', path.join(ROOT, 'src/views'));
   app.disable('x-powered-by');
