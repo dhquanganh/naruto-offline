@@ -2,10 +2,13 @@ import { h, number, numberInput } from '../dom.js';
 
 const COINS = [
   { key: 'silver', name: 'Bạc', max: 999_999_999_999, steps: [100_000, 10_000_000] },
-  { key: 'gold', name: 'Vàng', max: 2_000_000_000, steps: [1000, 100_000] },
+  { key: 'gold', name: 'Nguyên bảo', max: 2_000_000_000, steps: [1000, 100_000] },
+  { key: 'gift', name: 'Phiếu', max: 2_000_000_000, steps: [1000, 100_000] },
   { key: 'arcana', name: 'Bí kỹ', max: 2_000_000_000, steps: [1000, 100_000] },
   { key: 'fame', name: 'Uy danh', max: 2_000_000_000, steps: [10_000, 1_000_000] },
   { key: 'cards', name: 'Số thẻ', max: 2_000_000_000, steps: [100, 10_000] },
+  { key: 'vipExp', name: 'Kinh nghiệm VIP', max: 2_000_000_000, steps: [1000, 100_000] },
+  { key: 'vigour', name: 'Tinh lực', max: 9999, steps: [40, 200] },
 ];
 const SHORT = (n) => (n >= 1_000_000 ? `${n / 1_000_000} triệu` : `${n / 1000 >= 1 ? `${n / 1000}k` : n}`);
 

@@ -6,7 +6,8 @@ const plain = (text) => text.replace(/<br ?\/?>/gi, '\n').replace(/<[^>]*>/g, ''
 const normal = (text) => text.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 const MONEY = {
-  bạc: 'silver', vàng: 'gold', 'tiền quà': 'gold', 'tiền quà tặng': 'gold', 'uy danh': 'fame', 'uy tín': 'fame', 'danh vọng': 'fame',
+  bạc: 'silver', vàng: 'gold', nb: 'gold', 'nguyên bảo': 'gold', 'tiền quà': 'gift', 'tiền quà tặng': 'gift', phiếu: 'gift', 'phiếu giảm giá': 'gift', 'lễ kim': 'gift',
+  'uy danh': 'fame', 'uy tín': 'fame', 'danh vọng': 'fame',
   'bí kỹ': 'arcana', 'điểm bí kỹ': 'arcana', 'điểm kĩ năng': 'arcana', 'điểm kỹ năng': 'arcana', 'kinh nghiệm': 'exp', 'điểm chiêu mộ': 'cards',
 };
 const SCROLL = { b: 250_501, a: 250_502, s: 250_503, ss: 250_504, sss: 250_506 };

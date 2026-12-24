@@ -4,28 +4,31 @@ import { stageKey } from './data/chapters.js';
 import { TOWN } from './data/world.js';
 import { battleScore, expToNext } from './formulas.js';
 import { EQUIP_SLOTS } from './equipment.js';
+import { writeGates } from './gate-messages.js';
+import { PERK } from './vip.js';
 
 /** Client luôn coi nhân vật chính có mã 1, bất kể giới tính và hệ phái. */
 export const MAIN_FIGHTER_ID = 1;
-const VIGOUR = 200;
+const NO_STATUS = { vip: 0, vigourMax: 200, vigourBought: 0, cats: 0, gestures: 0, gestureRounds: 0 };
 
-/** Phần chỉ số chung của ROLE_INFO và PLAYER_PART. */
-function writeRole(w, c, hero, withGuid) {
+/** Phần chỉ số chung của ROLE_INFO và PLAYER_PART. status: xem Wallet.status. */
+function writeRole(w, c, hero, withGuid, status = NO_STATUS) {
   w.str(c.name);
   if (withGuid) w.str(c.id);
   w.str('').ints(hero.school, c.sex);
-  w.int(0).int(c.gold).str(c.silver);
-  w.ints(0, c.fame, c.arcana, 0, 0, 0); // lễ kim, uy danh, bí kỹ, pcc, sở thích, cs
+  w.int(status.vip).int(c.gold).str(c.silver);
+  w.ints(c.gift, c.fame, c.arcana, 0, 0, 0); // phiếu, uy danh, bí kỹ, pcc, sở thích, cs
   w.ints(0, 0); // tu luyện, cống hiến bang
-  w.ints(VIGOUR, VIGOUR, 0, 0, 0, 0); // thể lực, tối đa, luyện tập, tối đa, hồi phục, đã mua
-  w.ints(0, 0, 0).bool(false); // gmt, ugc, gcycle, ẩn người chơi khác
+  w.ints(c.vigour, status.vigourMax, 0, 0, 0, status.vigourBought); // tinh lực, tối đa, luyện tập, tối đa, hồi phục, đã mua
+  w.ints(status.cats, status.gestures, status.gestureRounds).bool(false); // mèo chiêu tài, kết ấn, vòng kết ấn, ẩn người chơi khác
   w.ints(hero.appr, c.level).str(c.exp).str(expToNext(c.level));
   w.ints(0, 0).bool(false); // đấu trường
   w.ints(0, 0, 0, 0, 0, c.cards, 0); // hộ tống, luyện tướng, luyện thú, tinh huyết, bhet, số thẻ, điểm thưởng
 }
 
-/** member: { id, name, ninja, stats, skills, worn }, xem Team.members. */
-function writeStats(w, { id, name, ninja, stats: s, skills }) {
+const NO_GATES = { left: 0, gates: [] };
+/** member: { id, name, ninja, stats, skills, worn, gates }, xem Team.members. */
+function writeStats(w, { id, name, ninja, stats: s, skills, gates = NO_GATES }) {
   w.int(id).str(name).ints(ninja.appr, s.hp, s.chakra, ninja.school, s.speed);
   const { body, ninjutsu, genjutsu, special } = ninja.rates;
   w.ints(body, ninjutsu, genjutsu, special);
@@ -35,7 +38,7 @@ function writeStats(w, { id, name, ninja, stats: s, skills }) {
   w.ints(s.crit, s.toughness, s.hit, s.dodge, s.block, s.pierce, s.lethal);
   w.ints(battleScore(s), 0).bool(false); // lực chiến, ds, hồn
   w.ints(0, 0, 0, 0); // điểm tu luyện
-  w.ints(0, 0); // bát môn
+  writeGates(w, gates);
   w.list(ninja.talents, (_, t) => w.int(t)).list(skills, (_, k) => w.int(k));
   w.str('').ints(0, 0); // linh thú
   return w.ints(0, 0); // ràng buộc
@@ -54,9 +57,9 @@ const writeFighter = (writeItem) => (w, member) => {
 /** Vị trí trống có mã 0, client cần đủ các vị trí để cho xếp người vào. */
 const writeFormation = (w, formation) => w.list([...formation.entries()], (_, [pos, id]) => w.ints(pos, id));
 
-export function roleInfo(c, hero, members, formation, { writeItem }) {
+export function roleInfo(c, hero, members, formation, { writeItem }, status) {
   const w = new BinaryWriter();
-  writeRole(w, c, hero, true);
+  writeRole(w, c, hero, true, status);
   w.list(members, writeFighter(writeItem));
   writeFormation(w, formation);
   return [S2C.ROLE_INFO, w.end()];
@@ -68,9 +71,9 @@ export const fighterChanged = (member) => [S2C.FIGHTER, writeStats(new BinaryWri
 export const formationInfo = (formation) => [S2C.FORMATION, writeFormation(new BinaryWriter(), formation).end()];
 
 /** Cập nhật tiền, cấp và các chỉ số trên thanh trạng thái. */
-export function playerPart(c, hero) {
+export function playerPart(c, hero, status) {
   const w = new BinaryWriter();
-  writeRole(w, c, hero, false);
+  writeRole(w, c, hero, false, status);
   return [S2C.PLAYER_PART, w.end()];
 }
 
@@ -104,9 +107,9 @@ export const sceneInfo = (place, { x, y }) => [
 export const TOWN_POINT = 1; // số điểm của làng trên bản đồ thế giới
 
 /** Đọc bởi CommonAward.parserBinary của client. */
-export function writeAward(w, { exp = 0, gold = 0, silver = 0, arcana = 0, fame = 0, cards = 0 }, items, writeItem) {
+export function writeAward(w, { exp = 0, gold = 0, gift = 0, silver = 0, arcana = 0, fame = 0, cards = 0 }, items, writeItem) {
   // Bạc là chuỗi; gửi "0" thì client vẫn vẽ ra một ô bạc.
-  w.ints(exp, gold).str(silver || '').ints(0, fame, arcana);
+  w.ints(exp, gold).str(silver || '').ints(gift, fame, arcana);
   for (let i = 0; i < 14; i += 1) w.int(0);
   w.list(items, (_, i) => writeItem(w, i).int(i.count));
   return w.ints(cards, 0);
@@ -195,8 +198,8 @@ export const npcDisappear = disappear(TYPE_NPC);
 export const adjustSelf = (uid, { x, y }) => [S2C.OBJECT_ADJUST, new BinaryWriter().int(uid).byte(TYPE_PLAYER).byte(4).ints(x, y).end()];
 
 /** items: mảng { item, count }. */
-const awardObject = ({ exp = 0, gold = 0, silver = 0, arcana = 0, fame = 0, cards = 0 }, items, itemObject) => ({
-  exp, gold, silver: String(silver), gift: 0, rp: fame, es: arcana, pcc: 0, vg: 0, tl: 0, ctb: 0,
+const awardObject = ({ exp = 0, gold = 0, gift = 0, silver = 0, arcana = 0, fame = 0, cards = 0 }, items, itemObject) => ({
+  exp, gold, silver: String(silver), gift, rp: fame, es: arcana, pcc: 0, vg: 0, tl: 0, ctb: 0,
   apt: 0, zhaomupt: cards, anpt: 0, bamenexp: 0, bamenspar: 0,
   awards: items.map((i) => ({ count: i.count, item: itemObject(i) })),
 });
@@ -235,11 +238,11 @@ function trace(quest, places) {
 }
 
 function writeTask(w, { quest, progress, goal, reward, items }, { places, itemMsg }) {
-  const { exp = 0, gold = 0, silver = 0, arcana = 0 } = reward;
+  const { exp = 0, gold = 0, gift = 0, silver = 0, arcana = 0 } = reward;
   w.ints(quest.id, quest.repeat || quest.side ? TASK_SIDE : TASK_MAIN).str(quest.name).ints(1, 0, 0).bool(false);
   w.str(quest.desc).str(trace(quest, places)).str('0').bool(false).ints(0, 0);
   writeStates(w, quest, progress, goal);
-  w.ints(exp, gold, silver, 0, 0, arcana, 0, 0, 0, 0, 0);
+  w.ints(exp, gold, silver, gift, 0, arcana, 0, 0, 0, 0, 0);
   w.list(items, (_, i) => itemMsg.writeItem(w, i).int(i.count));
   return w.bool(false).ints(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
@@ -254,3 +257,34 @@ export const updateTask = ({ quest, progress, goal }) => [
 
 export const playDrama = (id) => [S2C.PLAY_DRAMA, { dId: id, fa: false }];
 export const messageBox = (title, tell) => [S2C.MESSAGE_BOX, { title, tell }];
+
+/** Cấp và quyền lợi VIP, theo VipPropertySrvPtl. next: kinh nghiệm cần để lên cấp kế tiếp; perk(mã) trả về giá trị ở cấp hiện tại. */
+export function vipProperties({ level, exp, next, perk }) {
+  const w = new BinaryWriter().ints(level, level, exp, next, 0);
+  const flags = (...types) => { for (const type of types) w.bool(type !== null && perk(type) > 0); };
+  const numbers = (...types) => { for (const type of types) w.int(perk(type)); };
+  flags(PERK.SKIP_BATTLE);
+  numbers(PERK.BUY_VIGOUR, PERK.FORTUNE_CAT, PERK.CAMPAIGN_HP, PERK.GESTURE_FREE);
+  flags(PERK.STRENGTHEN_RATE, PERK.STRENGTHEN_CRIT, PERK.WANTED, null, null, null, null); // null: những thứ bản gốc cũng đã bỏ
+  w.int(0);
+  flags(PERK.CAMPAIGN_CARD);
+  numbers(PERK.GESTURE_ROUNDS);
+  flags(null, null);
+  numbers(PERK.ESCORTS);
+  flags(PERK.FAST_SWEEP, PERK.FAST_GESTURE, PERK.PET_TRAIN);
+  numbers(PERK.PET_TRAIN);
+  flags(PERK.FAST_FORGE);
+  numbers(PERK.ELITE_RESETS, PERK.CAMPAIGN_RESETS);
+  flags(PERK.AUTO_GUILD, PERK.CHEER);
+  numbers(PERK.ARENA_FAME);
+  flags(PERK.SLOT);
+  numbers(PERK.ARENA_HP, PERK.TOWER_HP, PERK.TOWER_RESETS);
+  flags(PERK.TOWER_AUTO, PERK.PERFECT_INHERIT, PERK.FAST_GEM);
+  return [S2C.VIP, w.end()];
+}
+
+/** Quà theo cấp VIP. state: 0 chưa đủ cấp, 1 nhận được, 2 đã nhận. */
+export const vipPrizes = (prizes, { writeItem }) => [
+  S2C.VIP_PRIZES,
+  new BinaryWriter().list(prizes, (w, p) => writeAward(w.int(p.rank), p.reward, p.items, writeItem).int(p.state)).end(),
+];

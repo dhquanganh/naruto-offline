@@ -322,15 +322,15 @@ describe('các chương', () => {
     c.send(C2S.CLAIM_STARS, { id: 10 });
     assert.deepEqual(await c.json(S2C.STARS_CLAIMED), { pid: 10, score: 18 });
     const { awards } = await c.json(S2C.AWARD_HINT);
-    assert.ok(awards.gold > 0);
+    assert.ok(awards.gift > 0);
     c.send(C2S.CLAIM_STARS, { id: 10 });
     assert.deepEqual(await c.json(S2C.STARS_CLAIMED), { pid: 10, score: 32 });
-    const { gold } = saved('naruto');
+    const { gift } = saved('naruto');
     c.send(C2S.CLAIM_STARS, { id: 10 });
     c.send(C2S.CHAPTER_RANK, { bigmappt: 11 });
     const rank = readChapterRank(await c.expect(S2C.CHAPTER_RANK));
     assert.deepEqual([rank.seq, rank.players, rank.state], [11, [], 0]);
-    assert.equal(saved('naruto').gold, gold, 'chưa đủ mốc cuối');
+    assert.equal(saved('naruto').gift, gift, 'chưa đủ mốc cuối');
     await c.close();
     assert.deepEqual({ ...sql('SELECT seq, claimed FROM character_chapters').get() }, { seq: 10, claimed: 32 });
   });
@@ -368,8 +368,11 @@ describe('các chương', () => {
     assert.deepEqual([count(S2C.AWARD), count(S2C.CHEST), count(S2C.SWEEP_STARTED)], [3, 3, 1]);
     assert.ok(saved('naruto').silver > 0);
     c.send(C2S.SWEEP, { id: 131, count: 1e9, sell: false });
-    assert.equal((await c.json(S2C.SWEEP_STARTED)).count, 40);
+    assert.equal((await c.json(S2C.SWEEP_STARTED)).count, 37, 'còn bao nhiêu tinh lực thì quét bấy nhiêu lượt');
     await c.expect(S2C.SWEEP_STOPPED);
+    assert.equal(saved('naruto').vigour, 0);
+    c.send(C2S.SWEEP, { id: 131, count: 1, sell: false });
+    await c.expect(S2C.MESSAGE_BOX);
   });
 
   it('quái trong ải: mọi ải đều có chỗ đứng đi tới được', () => {

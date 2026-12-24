@@ -113,14 +113,22 @@ export const readObject = whole((r) => {
 });
 
 /** Giống FighterProperty và PlayerFighter trong client. */
+/** Giống FighterBamen.parseBinary: số cổng còn mở được, rồi tám cổng. */
+const readGates = (r) => ({
+  left: r.int(),
+  gates: r.list(() => {
+    const [pos, rank, exp, need, shards, type, value, state, , next, flame] = r.ints(11);
+    return { pos, rank, exp, need, shards, type, value, state, next, flame };
+  }),
+});
 const readNinja = (r) => {
   const f = { id: r.int(), name: r.str(), appr: r.int(), hp: r.int(), chakra: r.int(), school: r.int(), speed: r.int() };
   r.ints(4);
   [f.defense, f.attack, , , , , f.specialDefense, f.specialAttack] = r.ints(8);
   r.ints(7 + 2);
   if (r.bool()) throw new Error('chưa hỗ trợ hồn');
-  r.ints(4 + 1);
-  if (r.int()) throw new Error('chưa hỗ trợ bát môn');
+  r.ints(4);
+  f.gates = readGates(r);
   Object.assign(f, { talents: r.list(() => r.int()), skills: r.list(() => r.int()), pet: r.str() });
   r.ints(3);
   if (r.int()) throw new Error('chưa hỗ trợ ràng buộc');
@@ -130,6 +138,7 @@ const readNinja = (r) => {
 const readMember = (r) => ({ ...readNinja(r), equips: r.list(() => (r.bool() ? null : readItem(r))) });
 const readFormation = (r) => r.list(() => ({ pos: r.int(), id: r.int() }));
 export const readAllFighters = whole((r) => r.list(() => readMember(r)));
+export const readGatesChange = whole((r) => ({ id: r.int(), ...readGates(r) }));
 export const readFighterChange = whole(readNinja);
 export const readFormationInfo = whole(readFormation);
 

@@ -37,15 +37,3 @@ export const sweepPrize = (round, isPass, { reward, items }, { writeItem }) => [
   writeAward(new BinaryWriter().ints(isPass ? PASS_PRIZE : STAGE_PRIZE, round), reward, items, writeItem).end(),
 ];
 export const sweepStopped = () => [S2C.ELITE_SWEEP_STOPPED, Buffer.alloc(0)];
-
-/**
- * Quyền lợi VIP theo VipPropertySrvPtl. Bản offline không có VIP, chỉ dùng gói này để cho đặt lại phó bản tinh anh.
- */
-export function vipProperties({ resetElite }) {
-  const w = new BinaryWriter().ints(0, 0, 0, 0, 0).bool(false).ints(0, 0, 0, 0);
-  for (let i = 0; i < 7; i += 1) w.bool(false);
-  w.int(0).bool(false).int(0).bool(false).bool(false).int(0);
-  w.bool(false).bool(false).bool(false).int(0).bool(false).ints(resetElite, 0);
-  w.bool(false).bool(false).int(0).bool(false).ints(0, 0, 0);
-  return [S2C.VIP, w.bool(false).bool(false).bool(false).end()];
-}

@@ -1,3 +1,5 @@
+import { deflateSync, inflateSync } from 'node:zlib';
+
 /*
  * Người chơi chỉ có những hình mà launcher từng tải về. Các hàm ở đây trả về tên những hình dùng thay được, gần giống nhất đứng trước.
  */
@@ -37,3 +39,13 @@ export function itemIcons(id) {
 
 /** Ba hình nhân vật chính cùng giới tính (1-3-5 nam, 2-4-6 nữ) là một người. */
 export const sameHero = (hero) => (hero >= 1 && hero <= 6 ? [2, 4].map((step) => ((hero - 1 + step) % 6) + 1) : []);
+
+const HEADER = 8;
+/** Đổi tên một lớp trong file SWF. Hai tên phải dài bằng nhau, nhờ vậy không phải ghi lại độ dài ở đâu cả. */
+export function renameClass(file, from, to) {
+  if (from.length !== to.length) throw new Error('hai tên lớp phải dài bằng nhau');
+  const packed = file.toString('latin1', 0, 3) === 'CWS';
+  const body = Buffer.from(packed ? inflateSync(file.subarray(HEADER)) : file.subarray(HEADER));
+  for (let at = body.indexOf(from); at >= 0; at = body.indexOf(from, at + 1)) body.write(to, at, 'latin1');
+  return Buffer.concat([file.subarray(0, HEADER), packed ? deflateSync(body) : body]);
+}

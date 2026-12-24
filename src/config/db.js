@@ -165,6 +165,19 @@ const MIGRATIONS = [
      day          TEXT NOT NULL,
      resets       INTEGER NOT NULL
    ) STRICT;`,
+
+  // gift: phiếu (lễ kim), tiêu trước nguyên bảo. vip_exp: kinh nghiệm VIP tích lũy. vigour: tinh lực, vigour_at: lúc tính hồi phục lần cuối.
+  // character_features: trạng thái dạng JSON của các hệ thống nhỏ, mỗi hệ thống một dòng.
+  `ALTER TABLE characters ADD COLUMN gift INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE characters ADD COLUMN vip_exp INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE characters ADD COLUMN vigour INTEGER NOT NULL DEFAULT 200;
+   ALTER TABLE characters ADD COLUMN vigour_at INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE character_features (
+     character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+     feature      TEXT NOT NULL,
+     data         TEXT NOT NULL,
+     PRIMARY KEY (character_id, feature)
+   ) STRICT;`,
 ];
 
 const UNIQUE_VIOLATION = 2067; // SQLITE_CONSTRAINT_UNIQUE
@@ -172,21 +185,22 @@ export const isUniqueViolation = (err) => err.errcode === UNIQUE_VIOLATION;
 
 let db = null;
 
-function migrate() {
+function migrate(target) {
   const { user_version: version } = db.prepare('PRAGMA user_version').get();
   if (version > MIGRATIONS.length) throw new Error('file này do bản server mới hơn tạo ra, hãy cập nhật server');
-  for (let i = version; i < MIGRATIONS.length; i += 1) {
+  for (let i = version; i < target; i += 1) {
     db.exec(`BEGIN; ${MIGRATIONS[i]} PRAGMA user_version = ${i + 1}; COMMIT;`);
   }
 }
 
-export function openDb(file) {
+/** target: phiên bản cần nâng tới, chỉ dùng để dựng database cũ khi kiểm thử. */
+export function openDb(file, target = MIGRATIONS.length) {
   mkdirSync(path.dirname(file), { recursive: true });
   db = new DatabaseSync(file);
   try {
     // WAL cho phép chạy "npm run user" trong lúc server đang mở.
     db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;');
-    migrate();
+    migrate(target);
   } catch (err) {
     closeDb();
     throw err;

@@ -165,7 +165,6 @@ describe('phó bản tinh anh', () => {
     const { elites, resets } = await info(c);
     assert.deepEqual([elites[0].seq, elites[0].done, elites[0].passed, elites[1].seq, resets], [1, false, true, 1, 0]);
     assert.deepEqual(row(), [[1, 0, 0, 1], [2, 0, 0, 0]]);
-    assert.equal(EliteTrials.VIP[0], S2C.VIP);
   });
 
   it('mã gửi dạng chuỗi không tạo ra tiến độ riêng', async () => {
@@ -182,7 +181,7 @@ describe('phó bản tinh anh', () => {
     const store = { listByCharacter: () => new Map(saved), save: (_, id, state) => saved.set(id, state), findDay: () => ({ day, resets: 0 }), saveDay() {} };
     let battle;
     const session = {
-      game: server.game, character: { id: 'x', level: 30 }, team: { strength: 1 }, story: { happened() {} }, send() {},
+      game: server.game, character: { id: 'x', level: 30 }, team: { strength: 1 }, story: { happened() {} }, wallet: { hasVigour: () => true, spendVigour() {} }, send() {},
       battleSpoils: () => ({}), fight: (options) => { battle = options; },
     };
     const trials = new EliteTrials(session, { store, day: () => day });

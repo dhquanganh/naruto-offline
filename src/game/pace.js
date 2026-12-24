@@ -25,7 +25,7 @@ export const clearReward = (level, { boss = false, first = false } = {}) => {
 
 /** Thưởng khi gom đủ sao của một chương. step: mốc thứ mấy (0, 1, 2). */
 export const starReward = (level, step) => ({
-  gold: 30 * (step + 1),
+  gift: 30 * (step + 1),
   silver: (4000 + level * 1200) * (step + 1),
   arcana: (30 + level * 3) * (step + 1),
   fame: (100 + level * 40) * (step + 1),
@@ -99,10 +99,10 @@ export function questReward(quest, plan) {
   if (!quest.main) return quest.reward;
   const { level, exp } = plan.get(quest.id);
   const isFight = quest.objective.type !== 'talk';
-  const { items, gold = 0 } = quest.reward;
+  const { items, gift = 0 } = quest.reward;
   return {
     exp,
-    gold: gold + (isFight ? 6 + Math.floor(level / 5) : 0),
+    gift: gift + (isFight ? 6 + Math.floor(level / 5) : 0),
     silver: (1000 + level * 400) * (isFight ? 2 : 1),
     arcana: (20 + level * 2) * (isFight ? 2 : 1),
     items,

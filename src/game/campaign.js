@@ -111,8 +111,9 @@ export class Campaign {
 
   enter(id) {
     const stage = STAGES.get(id);
-    if (stage && this.isOpen(stage)) this.session.enterPlace(stageKey(id));
-    else this.session.notify('Chưa mở', 'Hãy qua các ải trước và làm tiếp nhiệm vụ chính.');
+    if (stage && this.isOpen(stage)) {
+      if (this.session.wallet.hasVigour()) this.session.enterPlace(stageKey(id));
+    } else this.session.notify('Chưa mở', 'Hãy qua các ải trước và làm tiếp nhiệm vụ chính.');
   }
 
   #loot = (place, first) => stageLoot({ foes: place.foes, drops: place.drops, boss: place.stage.boss, first }, this.game.data);
@@ -130,6 +131,7 @@ export class Campaign {
       const chapter = chapterBySeq(stage.seq);
       if (!this.#stateOf(stage.seq).finishedAt && chapter.stages.every((s) => this.starsOf(s.id))) this.#saveState(stage.seq, { finishedAt: Date.now() });
     }
+    this.session.wallet.spendVigour();
     this.session.reward(reward, items);
     this.chest = { reward, items };
     this.refresh();
@@ -186,7 +188,8 @@ export class Campaign {
     const { session } = this;
     const place = this.game.places.get(stageKey(id));
     if (!place || !this.starsOf(id)) return;
-    const rounds = Math.min(SWEEP_MAX, Math.max(1, Math.trunc(count) || 1));
+    if (!session.wallet.hasVigour()) return;
+    const rounds = Math.min(SWEEP_MAX, session.wallet.roundsLeft, Math.max(1, Math.trunc(count) || 1));
     session.send(msg.sweepStarted(id, rounds));
     for (let i = 0; i < rounds; i += 1) {
       const fight = place.foes.map(monsterReward).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
@@ -194,6 +197,7 @@ export class Campaign {
       const loot = this.#loot(place, false);
       const items = sell ? loot.filter(({ item }) => !(item.type === ITEM.EQUIP && item.tier === CHEAP_TIER)) : loot;
       pass.silver += loot.filter((l) => !items.includes(l)).reduce((sum, { item, count: n }) => sum + resalePrice(item) * n, 0);
+      session.wallet.spendVigour();
       session.gain(fight);
       const fits = session.gain(pass, items);
       session.send(msg.award(fight, [], this.game.itemMsg));

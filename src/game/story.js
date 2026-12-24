@@ -6,11 +6,13 @@ import { TOWN } from './data/world.js';
 import * as msg from './messages.js';
 import { questReward } from './pace.js';
 import { QuestLog } from './quest-log.js';
+import { PERK } from './vip.js';
 
 const MAIN = '@main'; // client gửi khi mở hội thoại
 const TALK = '@quest_';
 const GO = '@go_';
 const CLOSE = '@close';
+const RATE = 10_000; // các tỉ lệ trong bảng VIP tính trên 10.000
 
 /** Những phân cảnh tự gọi trận đấu, và mã đội mà client tìm trên bản đồ (AttackMonster trong drama.xml). */
 const DRAMA_TEAMS = { 3: 339, 4: 340, 6: 341, 7: 342, 1104: 341, 1106: 342, 1107: 343, 1110: 345, 1111: 376 };
@@ -93,7 +95,7 @@ export class Story {
     const claimed = this.log.claim(id);
     if (!claimed) return;
     const { reward, items } = this.#task(claimed.quest);
-    session.reward({ ...reward, exp: Math.round((reward.exp ?? 0) * session.team.boosts.questExp) }, items);
+    session.reward({ ...reward, exp: Math.round((reward.exp ?? 0) * (session.team.boosts.questExp + session.wallet.perk(PERK.QUEST_EXP) / RATE)) }, items);
     if (claimed.quest.objective.type === 'scene' && session.place.key !== TOWN) session.enterPlace(TOWN);
     session.send(msg.deleteTask(id));
     this.campaign.refresh(); // mở ải trước, để dòng theo dõi của nhiệm vụ mới dẫn đường được

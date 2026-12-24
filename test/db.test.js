@@ -44,13 +44,10 @@ describe('database', () => {
   it('chuyển tiến độ nhiệm vụ của bản cũ sang mã mới, các ải tương ứng tính là đã qua', () => {
     const migrate = (name, quests) => {
       const file = path.join(dir, `${name}.db`);
-      openDb(file);
+      openDb(file, 5); // trước khi có các chương
       const { id: ownerId } = User.create({ username: 'naruto', passwordHash: 'x' });
       const { id } = Character.create({ ownerId, name: 'A', heroId: 1, sex: 0 });
-      // Đưa file về như trước khi có các chương.
-      for (const table of ['stages', 'chapters', 'elites', 'elite_days']) sql(`DROP TABLE character_${table}`).run();
       for (const [quest, progress, done] of quests) sql('INSERT INTO character_quests VALUES (?, ?, ?, ?)').run(id, quest, progress, done);
-      sql('PRAGMA user_version = 5').run();
       closeDb();
       openDb(file);
       const states = questModel.listByCharacter(id);

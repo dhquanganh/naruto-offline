@@ -11,7 +11,10 @@ import { ITEM } from './data/tables.js';
 import { MAX_LEVEL, expToNext } from './formulas.js';
 import { BAG_SIZE, STORE_SIZE } from './item-messages.js';
 import { QuestLog } from './quest-log.js';
+import { Features } from './features.js';
+import { Gates } from './gates.js';
 import { Team } from './team.js';
+import { Wallet } from './wallet.js';
 
 const MAIN_QUESTS = QUESTS.filter((q) => q.main);
 const STAGE_ORDER = [...STAGES.keys()];
@@ -42,6 +45,9 @@ export class GameMaster {
     if (status === 'playing') return this.game.sessionOf(userId);
     if (status === 'entering') refuse(409, 'ENTERING_GAME', 'Tài khoản đang vào game, hãy thử lại sau vài giây');
     const session = { character: this.#characterOf(userId), game: this.game, send() {}, notify() {}, sendProgress() {}, story: null, elites: null };
+    session.features = new Features(session.character.id);
+    session.wallet = new Wallet(session);
+    session.gates = new Gates(session);
     session.team = new Team(session);
     return session;
   }
@@ -51,7 +57,8 @@ export class GameMaster {
   describe(userId) {
     const status = this.status(userId);
     if (status === 'entering' || !Character.findByOwner(userId)) return null;
-    const { character: c, team } = this.#open(userId);
+    const session = this.#open(userId);
+    const { character: c, team } = session;
     const { ninjas } = this.game.data;
     const hero = ninjas.get(c.heroId);
     const { inventory } = team;
@@ -62,7 +69,7 @@ export class GameMaster {
     const log = new QuestLog(c.id, questModel);
     return {
       name: c.name, sex: c.sex, school: hero.school, appr: hero.appr, level: c.level, exp: c.exp, expToNext: expToNext(c.level),
-      gold: c.gold, silver: c.silver, arcana: c.arcana, fame: c.fame, cards: c.cards, createdAt: c.createdAt,
+      gold: c.gold, silver: c.silver, arcana: c.arcana, fame: c.fame, cards: c.cards, gift: c.gift, vigour: c.vigour, vip: session.wallet.vip.level, vipExp: c.vipExp, createdAt: c.createdAt,
       items,
       room: { bag: [inventory.in('bag').length, BAG_SIZE], store: [inventory.in('store').length, STORE_SIZE] },
       ninjas: [...team.owned],
@@ -94,6 +101,18 @@ export class GameMaster {
     character.exp = Math.min(character.exp, expToNext(character.level) - 1);
     Character.saveProgress(character);
     session.sendProgress();
+  }
+
+  /** Nạp nguyên bảo, kèm kinh nghiệm VIP. Trả về cấp VIP và số dư mới. */
+  topUp(userId, amount) {
+    const { wallet, character } = this.#open(userId);
+    wallet.topUp(amount);
+    return { vip: wallet.vip, gold: character.gold, gift: character.gift };
+  }
+
+  balance(userId) {
+    const { wallet, character } = this.#open(userId);
+    return { name: character.name, vip: wallet.vip, gold: character.gold, gift: character.gift };
   }
 
   /** Đổi tên, giới tính, hệ phái. Client chỉ đọc những thứ này lúc vào game, nên người đang chơi phải vào lại. */

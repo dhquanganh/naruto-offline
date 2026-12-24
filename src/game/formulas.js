@@ -108,7 +108,7 @@ export const lateBonus = (level, from, power, scale) => Math.round(scale * Math.
  */
 export const monsterReward = ({ level }) => ({
   exp: Math.round(expToNext(level) / 7 + 20),
-  gold: 2 + Math.floor(level / 10) + lateBonus(level, 50, 1.2, 0.5),
+  gift: 2 + Math.floor(level / 10) + lateBonus(level, 50, 1.2, 0.5),
   silver: 500 + level * 400 + lateBonus(level, 40, 2.2, 60),
   arcana: 6 + level,
   cards: 2 + Math.floor(level / 10) + lateBonus(level, 35, 1.1, 1),

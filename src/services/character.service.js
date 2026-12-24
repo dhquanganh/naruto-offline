@@ -12,7 +12,7 @@ export const heroIdFor = (school, sex) => school * 2 + sex + 1;
 export const { findByOwner } = Character;
 
 /** Nhân vật tạm, không lưu, dùng khi người chơi chưa đặt tên. */
-export const draft = (heroId, sex) => ({ id: '', name: '', heroId, sex, level: 1, exp: 0, gold: 0, silver: 0, arcana: 0, fame: 0, cards: 0 });
+export const draft = (heroId, sex) => ({ id: '', name: '', heroId, sex, level: 1, exp: 0, gold: 0, silver: 0, arcana: 0, fame: 0, cards: 0, gift: 0, vipExp: 0, vigour: 0, vigourAt: 0 });
 
 function withUniqueName(write) {
   try {
@@ -49,7 +49,7 @@ export function giveAllNinjas(character, { list, familyOf }) {
 
 export const savePosition = (character, position) => Character.savePosition(character.id, position);
 
-const CURRENCIES = ['gold', 'silver', 'arcana', 'fame', 'cards'];
+const CURRENCIES = ['gold', 'gift', 'silver', 'arcana', 'fame', 'cards'];
 
 /** Cộng thưởng và lên cấp (có thể nhiều cấp một lúc). */
 export function addReward(character, { exp = 0, ...reward }) {
@@ -62,10 +62,15 @@ export function addReward(character, { exp = 0, ...reward }) {
   Character.saveProgress(character);
 }
 
-/** Trừ tiền. costs: { silver: 100, ... }. Trả về false và không trừ gì nếu thiếu. */
-export function pay(character, costs) {
-  if (Object.entries(costs).some(([key, amount]) => character[key] < amount)) return false;
-  for (const [key, amount] of Object.entries(costs)) character[key] -= amount;
+/**
+ * Trừ tiền. costs: { silver: 100, ... }. Trả về false và không trừ gì nếu thiếu.
+ * Luật của game: phiếu (gift) và nguyên bảo (gold) có giá trị ngang nhau, giá bằng nguyên bảo thì trừ phiếu trước.
+ */
+export function pay(character, { gold = 0, ...costs }) {
+  const coupons = Math.min(character.gift, gold);
+  const total = { ...costs, gift: (costs.gift ?? 0) + coupons, gold: gold - coupons };
+  if (Object.entries(total).some(([key, amount]) => character[key] < amount)) return false;
+  for (const [key, amount] of Object.entries(total)) character[key] -= amount;
   Character.saveProgress(character);
   return true;
 }

@@ -29,7 +29,7 @@ const one = (item, count = 1) => (item ? [{ item, count }] : []);
 // ---- Bãi luyện tập ----
 
 // Cuộn thăng cấp nhẫn giả theo hạng: SSS, SS, S, A, B.
-const SCROLLS = [
+export const SCROLLS = [
   { from: 95, id: 250_506 },
   { from: 70, id: 250_504 },
   { from: 55, id: 250_503 },

@@ -54,6 +54,9 @@ const gem = (编号, 类型, 级别, prop) =>
 const script = (编号, extra) => xml('脚本道具', { 编号, 道具名: `Hộp ${编号}`, Icon编号: 9, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 999, ...extra });
 const sale = (tab, 道具id, 价格, 购买货币类型) => xml(tab, { 道具id, 道具数量: 0, 价格, 道具折扣: 100, 购买货币类型 });
 
+/** Đặc quyền VIP; cấp không ghi thì lấy giá trị cuối. Mã 4 là xem nhanh kết quả trận đấu, để miễn phí cho tiện kiểm thử. */
+const vipPerk = (类型, values) => xml('vipfunction', { 类型, ...Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`Vip${i}`, values[i] ?? values.at(-1)])) });
+
 export const ELITE_MATE = 1012; // chỉ chiêu mộ được sau phó bản tinh anh đầu tiên
 export const MATE = 5029; // đồng đội chiêu mộ được trong dữ liệu giả
 export const MATE_NEXT = 25029;
@@ -118,6 +121,7 @@ const TABLES = {
     card(90099, VETERAN),
     ...ELITES.map((e) => script(e.bonusItem)),
     card(TSU, 0),
+    ...[[0, 0, 0], [1, 30, 0], [2, 60, 0], [3, 120, 0], [4, 960, 0], [5, 0, 1]].map(([i, 查克拉, 碎片]) => xml('晶石', { 编号: 120000 + i, 道具名: `Tinh thể ${i}`, Icon编号: i + 1, 出售类型: -2, 道具价格: 4250, 查克拉, 碎片, 可叠加上限: 1 })),
     script(GIFT, { 脚本名: 'libao', Tips: 'Gói gồm:&lt;br&gt;Bạc*28 888&lt;br&gt;Cuộn thăng cấp nhẫn giả hạng B x3&lt;br&gt;Vé đua thú*9&lt;br&gt;Thẻ 90099*2' }),
     script(290000 + MATE),
     xml('合成配方', { 编号: RECIPE, 道具名: 'Công thức', Icon编号: 1, 名字颜色: 6, 使用等级: 1, 出售类型: -2, 道具价格: 100, 可叠加上限: 999, 合成前道具: SWORD, 合成道具ID: FORGED, 材料1: TSU, 数量1: 20, 材料2: 0, 数量2: 0, 保留强化: 200, 保留品质: 300, 元宝合成: 5000 }),
@@ -136,6 +140,7 @@ const TABLES = {
     gem(GEM_ATTACK, 1, 1, 45), gem(GEM_ATTACK + 1, 1, 2, 45), gem(GEM_HP, 5, 1, 3), gem(161700, 15, 1, 1111),
     xml('碎片', { 编号: SHARD, 名字颜色: 1, 道具名: 'Mảnh', Icon编号: 30002, 出售类型: -2, 道具价格: 10, 合成装备ID: SHARD_PRODUCT, 可叠加上限: 4 }),
   ],
+  vip: [vipPerk(0, [10, 500, 1000, 2000]), vipPerk(2, [0, 500]), vipPerk(4, [1, 1]), vipPerk(5, [1, 2, 4]), vipPerk(6, [2, 4]), vipPerk(31, [0, 0, 0, 0, 1]), vipPerk(32, [3])],
   npcsell: [sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6), sale('SSScard', MATE_NEXT, 1, -6), sale('EquipVIP50', RECIPE, 30, TSU)],
 };
 export const COMPRESS_XML = Object.entries(TABLES).map(([name, rows]) => `<config>${rows.join('')}</config>${name}\r\n`).join('@');

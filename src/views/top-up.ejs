@@ -1,0 +1,22 @@
+<%- include('partials/head') %>
+<main class="card">
+  <h1>Nạp nguyên bảo</h1>
+  <% if (done) { %><p class="done" role="status">Đã cộng <%= done.toLocaleString('vi') %> nguyên bảo. Đang chơi thì số dư trong game đổi ngay.</p><% } %>
+  <% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
+  <% if (balance) { %>
+  <p><b><%= balance.name %></b>, VIP <%= balance.vip.level %><br>
+    Nguyên bảo: <%= balance.gold.toLocaleString('vi') %>. Phiếu: <%= balance.gift.toLocaleString('vi') %>.<br>
+    <% if (balance.vip.next) { %>Còn <%= (balance.vip.next - balance.vip.exp).toLocaleString('vi') %> kinh nghiệm nữa là lên VIP <%= balance.vip.level + 1 %>.<% } else { %>Đã đạt cấp VIP cao nhất.<% } %></p>
+  <form method="post" action="/nap" class="packs">
+    <% for (const pack of packs) { %><button type="submit" name="amount" value="<%= pack %>" class="secondary"><%= pack.toLocaleString('vi') %></button><% } %>
+  </form>
+  <form method="post" action="/nap">
+    <label for="amount">Hoặc nhập số khác</label>
+    <input id="amount" name="amount" type="number" min="10" max="1000000" required>
+    <button type="submit">Nạp</button>
+  </form>
+  <p class="hint">Bản offline không thu tiền. Nạp 1 nguyên bảo được 1 kinh nghiệm VIP, giống bản gốc.</p>
+  <% } %>
+  <p class="hint"><a href="/play">Vào game</a></p>
+</main>
+<%- include('partials/foot') %>

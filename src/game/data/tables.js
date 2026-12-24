@@ -264,6 +264,9 @@ function parseUpgrades(xml) {
   return next;
 }
 
+/** Đặc quyền VIP. Trả về Map: mã đặc quyền -> giá trị theo cấp VIP 0 tới 12, xem vip.js. */
+const parseVip = (xml) => new Map([...records(xml, 'vipfunction')].map((r) => [num(r.类型), Array.from({ length: 13 }, (_, i) => num(r[`Vip${i}`]))]));
+
 export function parseGameData(tables) {
   const table = (name) => {
     const xml = tables.get(name);
@@ -282,6 +285,7 @@ export function parseGameData(tables) {
     talents: byId(skill, 'talent', parseTalent),
     recruits: byId(recruit, 'zhaomu', parseRecruit),
     upgrades: parseUpgrades(recruit),
+    vip: parseVip(table('vip')),
     items: new Map([
       ...byId(item, '材料', parseItem(ITEM.MATERIAL)),
       ...byId(item, '脚本道具', parseItem(ITEM.SCRIPT)),

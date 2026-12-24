@@ -2,7 +2,7 @@ import { SESSION_COOKIE } from '../middlewares/auth.js';
 import * as authService from '../services/auth.service.js';
 import * as sessionService from '../services/session.service.js';
 import { HttpError } from '../utils/http-error.js';
-import { loginSchema, parse, registerSchema } from '../utils/validators.js';
+import { loginSchema, parse, registerSchema, topUpSchema } from '../utils/validators.js';
 
 /*
  * Launcher đọc chữ trên MỌI trang nó tải xong:
@@ -52,6 +52,38 @@ export function logout(req, res) {
   res.redirect(303, '/launcher/login.php');
 }
 
+/** Các mốc nạp có sẵn trên trang nạp. */
+const PACKS = [100, 500, 1000, 5000, 10_000, 50_000, 100_000, 500_000];
+
+function renderTopUp(req, res, { error = null, done = null, status = 200 } = {}) {
+  const game = req.app.get('game');
+  let balance = null;
+  let reason = error;
+  try {
+    balance = game?.master.balance(req.user.id) ?? null;
+  } catch (err) {
+    if (!(err instanceof HttpError)) throw err;
+    reason ??= err.message;
+  }
+  res.status(status).render('top-up', { title: 'Nạp nguyên bảo', username: req.user.username, balance, packs: PACKS, error: reason, done });
+}
+
+export const showTopUp = (req, res) => renderTopUp(req, res);
+
+/** Bản offline không thu tiền: nạp bao nhiêu cũng được, nguyên bảo và kinh nghiệm VIP vào ngay. */
+export function topUp(req, res) {
+  try {
+    const { amount } = parse(topUpSchema, req.body);
+    const game = req.app.get('game');
+    if (!game) throw new HttpError(503, 'NO_GAME_FILES', 'Server chưa có đủ file game.');
+    game.master.topUp(req.user.id, amount);
+    renderTopUp(req, res, { done: amount });
+  } catch (err) {
+    if (!(err instanceof HttpError)) throw err;
+    renderTopUp(req, res, { error: err.message, status: err.status });
+  }
+}
+
 export function play(req, res) {
   const { gameRoot } = req.app.get('config');
   const game = req.app.get('game');
@@ -74,6 +106,7 @@ export function play(req, res) {
     phoneprize: 2,
     isdebug: '',
     policyfileport: 0,
+    rechargeurl: `http://${req.get('host')}/nap`, // nút Nạp trong game
   });
   res.set('Cache-Control', 'no-store'); // mỗi lần mở trang cần một vé mới
   // Khi mất kết nối, game tự tải lại trang bằng địa chỉ "javascript:", nên riêng trang này phải cho phép.

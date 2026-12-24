@@ -47,10 +47,11 @@ export class Team {
       id,
       ninja,
       name: this.#name(id, ninja),
-      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus), traits.self),
+      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}), traits.self),
       skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),
       traits,
       worn,
+      gates: this.session.gates?.describe(id),
     };
   }
 
@@ -304,7 +305,7 @@ export class Team {
   // ---- Cập nhật cho client ----
 
   sendWallet() {
-    this.session.send(msg.playerPart(this.character, this.#record(MAIN)));
+    this.session.send(msg.playerPart(this.character, this.#record(MAIN), this.session.wallet?.status()));
   }
 
   /** Trừ tiền và báo số dư mới. Trả về false nếu thiếu. */

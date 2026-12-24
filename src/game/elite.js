@@ -5,8 +5,8 @@ import { eliteStats } from './formulas.js';
 import { eliteLoot } from './loot.js';
 import * as msg from './messages.js';
 import { eliteReward } from './pace.js';
+import { PERK } from './vip.js';
 
-const RESETS_PER_DAY = 10;
 const RESET_COST = 100; // vàng, mỗi lần thêm từng này
 const RESET_COST_MAX = 400;
 const HELPERS_AT_BOSS = 2;
@@ -79,7 +79,7 @@ export class EliteTrials {
     this.#refresh();
     const { resets } = this.calendar;
     const unclaimed = ELITES.some((e) => this.#state(e.id).claimed < this.#state(e.id).cleared || (this.#isCleared(e) && !this.#isDone(e)));
-    if (resets >= RESETS_PER_DAY || unclaimed) return;
+    if (resets >= this.session.wallet.perk(PERK.ELITE_RESETS) || unclaimed) return;
     if (!this.session.team.pay({ gold: Math.min(RESET_COST_MAX, RESET_COST * (resets + 1)) })) {
       this.session.notify('Không đủ vàng', 'Cần thêm vàng để đặt lại phó bản tinh anh.');
       return;
@@ -115,7 +115,7 @@ export class EliteTrials {
     this.#refresh();
     const { session, game } = this;
     const elite = eliteOf(id);
-    if (!elite || !this.#isNext(elite) || this.#isCleared(elite)) return;
+    if (!elite || !this.#isNext(elite) || this.#isCleared(elite) || !session.wallet.hasVigour()) return;
     const { cleared, claimed } = this.#state(id);
     if (claimed < cleared) return; // phải nhận thưởng cửa trước đã
     const lineup = this.#lineup(elite);
@@ -130,6 +130,7 @@ export class EliteTrials {
       background: elite.background,
       spoils: () => ({ reward: session.battleSpoils({ level }), items: [] }),
       won: () => {
+        session.wallet.spendVigour();
         if (this.#state(id).lineup !== lineup) return; // trận kéo qua nửa đêm, phó bản đã làm lại từ đầu
         this.#save(id, { cleared: cleared + 1, beaten: [...this.#state(id).beaten, ...lineup], lineup: [] });
         session.story.happened('elite');
@@ -192,7 +193,8 @@ export class EliteTrials {
     this.#refresh();
     const { session, game } = this;
     const elite = eliteOf(id);
-    if (!elite || !this.#canSweep(elite)) return;
+    if (!elite || !this.#canSweep(elite) || !session.wallet.hasVigour(this.#left(elite))) return;
+    session.wallet.spendVigour(this.#left(elite));
     const total = this.#total(elite);
     const { cleared } = this.#state(id);
     const next = eliteOf(id + 1); // phó bản kế tiếp, cho nút "tiếp tục" của client
@@ -241,6 +243,4 @@ export class EliteTrials {
     });
     this.session.send(eliteMsg.eliteInfo(elites, this.calendar.resets, this.game.itemMsg));
   }
-
-  static VIP = eliteMsg.vipProperties({ resetElite: RESETS_PER_DAY });
 }

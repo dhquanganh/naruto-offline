@@ -14,6 +14,10 @@ const toCharacter = (row) =>
     arcana: row.arcana,
     fame: row.fame,
     cards: row.cards,
+    gift: row.gift,
+    vipExp: row.vip_exp,
+    vigour: row.vigour,
+    vigourAt: row.vigour_at,
     mapId: row.map_id,
     position: row.x === null ? null : { x: row.x, y: row.y },
     createdAt: new Date(row.created_at),
@@ -34,6 +38,7 @@ export const remove = (ownerId, id) =>
 
 export const saveIdentity = ({ id, name, heroId, sex }) => sql('UPDATE characters SET name = ?, hero_id = ?, sex = ? WHERE id = ?').run(name, heroId, sex, id);
 export const savePosition = (id, { x, y }) => sql('UPDATE characters SET x = ?, y = ? WHERE id = ?').run(x, y, id);
-export const saveProgress = ({ id, level, exp, gold, silver, arcana, fame, cards }) =>
-  sql('UPDATE characters SET level = ?, exp = ?, gold = ?, silver = ?, arcana = ?, fame = ?, cards = ? WHERE id = ?')
-    .run(level, exp, gold, silver, arcana, fame, cards, id);
+export const saveProgress = (c) =>
+  sql(`UPDATE characters SET level = ?, exp = ?, gold = ?, silver = ?, arcana = ?, fame = ?, cards = ?, gift = ?, vip_exp = ?, vigour = ?, vigour_at = ?
+       WHERE id = ?`)
+    .run(c.level, c.exp, c.gold, c.silver, c.arcana, c.fame, c.cards, c.gift, c.vipExp, c.vigour, c.vigourAt, c.id);

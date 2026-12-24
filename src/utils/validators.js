@@ -45,6 +45,9 @@ export const heroProgressSchema = z.object({
   arcana: amount(COIN_MAX),
   fame: amount(COIN_MAX),
   cards: amount(COIN_MAX),
+  gift: amount(COIN_MAX),
+  vipExp: amount(COIN_MAX),
+  vigour: amount(9999),
 }).partial();
 const itemLevel = z.number().int().min(0).max(MAX_LEVEL, `Cường hóa tối đa ${MAX_LEVEL}`);
 const quality = z.number().int().min(0).max(100);
@@ -63,6 +66,7 @@ export const elitesSchema = z.object({ last: z.number().int().min(0).max(11) });
 /** Mã vật phẩm hoặc nhẫn giả nằm trong địa chỉ. */
 export const entryParamSchema = z.object({ id, entry: z.coerce.number().int().min(1).max(Number.MAX_SAFE_INTEGER) });
 export const portraitParamSchema = z.object({ size: z.enum(['head', 'bust']), file: z.string().regex(/^\d{1,6}\.svg$/) });
+export const topUpSchema = z.object({ amount: z.coerce.number().int('Phải là số nguyên').min(10, 'Nạp ít nhất 10').max(1_000_000, 'Mỗi lần tối đa 1.000.000') });
 export const enterKeySchema = z.object({ key: z.string().regex(/^[\w-]{20,100}$/) });
 
 /** Kiểm tra dữ liệu vào. Trường không khai báo trong schema bị bỏ, nên client không tự đặt được role, level... */

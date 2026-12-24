@@ -11,6 +11,8 @@ import { UI } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { PROLOGUE, TOWN } from './data/world.js';
 import { EliteTrials } from './elite.js';
+import { Features } from './features.js';
+import { Gates } from './gates.js';
 import { monsterReward, sparringStats, stageStats } from './formulas.js';
 import { loadoutOf } from './loadout.js';
 import * as msg from './messages.js';
@@ -18,15 +20,19 @@ import { INSTANT_CARD, openItem, sparringLoot } from './loot.js';
 import { Shop } from './shop.js';
 import { Story } from './story.js';
 import { Team } from './team.js';
+import { PERK } from './vip.js';
+import { Wallet } from './wallet.js';
 import { Workshop } from './workshop.js';
 
 // Chỉ mở những bảng server đã phục vụ. Danh sách rỗng làm client báo lỗi.
 // Bảng Nhiệm vụ là nơi nhận thưởng nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước.
 const OPENED_UIS = [
   UI.FORMATION, UI.PACKET, UI.ROLE, UI.SKILL, UI.TASK, UI.RECRUIT, UI.STRENGTHEN, UI.STORE, UI.SHOP, UI.GEM,
-  UI.ELITE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
+  UI.ELITE, UI.GATES, UI.FURNACE, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
 ];
 const RESPAWN_MS = 15_000;
+const SKIP_PRICE = 2; // xem nhanh kết quả trận đấu
+const RATE = 10_000; // các tỉ lệ trong bảng VIP tính trên 10.000
 const PLAYER_UID = 1;
 const FIRST_MONSTER_UID = 1000;
 const FIRST_NPC_UID = 500;
@@ -59,6 +65,22 @@ export class PlayerSession {
     [C2S.ELITE_SWEEP]: (data) => this.battle || this.elites?.sweep(data),
     [C2S.ELITE_SWEEP_STOP]: () => {},
     [C2S.ELITE_SWEEP_FASTER]: () => {},
+    [C2S.BUY_VIGOUR]: () => this.wallet?.buyVigour(),
+    [C2S.FORTUNE_CAT]: () => this.wallet?.fortuneCat(),
+    [C2S.VIP_PRIZE]: (data) => this.wallet?.claimPrize(data),
+    [C2S.GATES]: (data) => this.gates?.sendGates(data),
+    [C2S.GATE_OPEN]: (data) => this.gates?.open(data),
+    [C2S.GATE_TRAIN]: (data) => this.gates?.train(data),
+    [C2S.GATE_TRAIN_ALL]: (data) => this.gates?.train(data, true),
+    [C2S.GATE_RANK_UP]: (data) => this.gates?.rankUp(data),
+    [C2S.FURNACE]: () => this.gates?.sendFurnace(),
+    [C2S.REFINE_CRYSTAL]: (data) => this.gates?.refine(data),
+    [C2S.REFINE_AUTO]: () => this.gates?.refineAll(),
+    [C2S.REFINE_AUTO_STOP]: () => {}, // luyện xong ngay trong một lượt gửi
+    [C2S.REFINE_FAST]: (data) => this.gates?.refineFast(data),
+    [C2S.CRYSTAL_SELL]: (data) => this.gates?.sell(data),
+    [C2S.CRYSTAL_PICK]: (data) => this.gates?.pick(data),
+    [C2S.CRYSTAL_PICK_ALL]: () => this.gates?.pickAll(),
     [C2S.CLICK_NPC]: this.#clickNpc,
     [C2S.CLAIM_QUEST]: this.#claimQuest,
     [C2S.CALL_FUNCTION]: this.#callFunction,
@@ -115,6 +137,9 @@ export class PlayerSession {
     this.pendingSex = null;
     this.story = null;
     this.elites = null;
+    this.features = null;
+    this.wallet = null;
+    this.gates = null;
     this.team = null;
     this.shop = null;
     this.workshop = null;
@@ -142,6 +167,7 @@ export class PlayerSession {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.wallet?.stop();
     this.#clearTimers();
     this.#savePosition();
   }
@@ -218,7 +244,11 @@ export class PlayerSession {
   }
 
   #startPlaying() {
+    this.features = new Features(this.character.id);
+    this.wallet = new Wallet(this);
+    this.gates = new Gates(this);
     this.team = new Team(this);
+    this.wallet.start();
     this.story = new Story(this);
     this.elites = new EliteTrials(this);
     const { inventory, pay } = this.team;
@@ -235,8 +265,8 @@ export class PlayerSession {
 
   #sendRole(team) {
     this.send(msg.openedUis(OPENED_UIS));
-    this.send(EliteTrials.VIP);
-    this.send(msg.roleInfo(this.character, this.hero, team.members, team.formation, this.game.itemMsg));
+    this.send(msg.roleInfo(this.character, this.hero, team.members, team.formation, this.game.itemMsg, this.wallet?.status()));
+    this.wallet?.send();
     team.inventory.send();
     team.boosts.send();
   }
@@ -490,7 +520,7 @@ export class PlayerSession {
   /** Kinh nghiệm và tiền khi hạ một đối thủ, đã tính vật phẩm tăng kinh nghiệm đang dùng. */
   battleSpoils(foe) {
     const reward = monsterReward(foe);
-    return { ...reward, exp: Math.round(reward.exp * this.team.boosts.battleExp) };
+    return { ...reward, exp: Math.round(reward.exp * (this.team.boosts.battleExp + this.wallet.perk(PERK.BATTLE_EXP) / RATE)) };
   }
 
   /** Đánh một quái trên bản đồ. */
@@ -561,6 +591,10 @@ export class PlayerSession {
 
   #skipBattle() {
     if (!this.battle || this.battle.result !== null) return;
+    if (!this.wallet.perk(PERK.SKIP_BATTLE) && !this.team.pay({ gold: SKIP_PRICE })) {
+      this.notify('Không đủ nguyên bảo', `Xem nhanh kết quả tốn ${SKIP_PRICE} nguyên bảo hoặc phiếu. Từ VIP 6 thì miễn phí.`);
+      return;
+    }
     this.battle.finish();
     this.#battleReward();
     this.send([S2C.BATTLE_DATA, encodeResult(this.battle.result)]);

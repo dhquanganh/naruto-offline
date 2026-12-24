@@ -41,3 +41,6 @@ code { padding: 1px 5px; border-radius: 3px; background: #1f2628; font-size: 14p
 .error { margin: 0 0 16px; padding: 10px 12px; border-radius: 4px; background: #5b2323; color: #ffdede; }
 .hint { margin: 20px 0 0; font-size: 14px; color: #b9c4c4; }
 .game { display: block; width: 100%; height: 100%; }
+.done { margin: 0 0 16px; padding: 10px 12px; border-radius: 4px; background: #1e4a2d; color: #dcfbe5; }
+.packs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0 20px; }
+.packs button { padding: 10px 4px; font-size: 15px; }

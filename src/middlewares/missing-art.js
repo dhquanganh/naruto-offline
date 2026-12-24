@@ -1,11 +1,13 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { itemIcons, sameHero, skillIcons } from '../game/art/substitutes.js';
+import { itemIcons, renameClass, sameHero, skillIcons } from '../game/art/substitutes.js';
 
 const SKILL_ICON = /^(\/[\w-]+\/Resource\/icon\/skill)\/(\d{1,7})\.png$/;
 const ITEM_ICON = /^(\/[\w-]+\/Resource\/icon)\/(\d{1,7})\.png$/;
 const BATTLE_ART = /^\/[\w-]+\/Resource\/creature\/(\d{1,6})\/(fight|d04)\.swf$/;
 const HERO_PORTRAIT = /^(\/[\w-]+\/Resource\/creature)\/([1-6])\/(99\d{3}\.swf)$/;
+
+const CRYSTAL_ART = /^(\/[\w-]+\/Resource\/ui\/dialog\/baoshi)\/([1-9])\/\2\.swf$/;
 
 /** Những file dùng thay cho một hình không có. */
 function substitutes(url) {
@@ -28,6 +30,13 @@ export function missingArt(gameFilesDir, art) {
     if (battle) {
       const built = art?.battleFile(Number(battle[1]), `${battle[2]}.swf`);
       return built ? res.type('swf').send(built) : next();
+    }
+    const [, crystalDir, crystal] = CRYSTAL_ART.exec(req.path) ?? [];
+    if (crystal) {
+      // Hình tinh thể chỉ khác nhau ở màu và tên lớp "skill<số>": mượn của loại kém hơn một bậc rồi đổi tên lớp.
+      const file = (n) => path.join(gameFilesDir, `${crystalDir}/${n}/${n}.swf`);
+      const near = [1, 2, 3, 4].map((step) => Number(crystal) - step).find((n) => n > 0 && existsSync(file(n)));
+      return near ? res.type('swf').send(renameClass(readFileSync(file(near)), `skill${near}`, `skill${crystal}`)) : next();
     }
     const found = substitutes(req.path).find((file) => existsSync(path.join(gameFilesDir, file)));
     return found ? res.sendFile(found, { root: gameFilesDir }) : next();

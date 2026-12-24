@@ -2,8 +2,8 @@ import { NPC } from './npcs.js';
 
 /** Mã các bảng trong client. */
 export const UI = {
-  STRENGTHEN: 1, ELITE: 3, FORMATION: 4, PACKET: 8, ROLE: 9, STORE: 11, SKILL: 14, CHEST: 17, TASK: 18, SWEEP: 19, WORLD_MAP: 21,
-  SHOP: 32, CREATE_ROLE: 41, CHAPTER: 50, RECRUIT: 90, GEM: 91, CHAPTER_RANK: 106,
+  STRENGTHEN: 1, ELITE: 3, FORMATION: 4, PACKET: 8, ROLE: 9, STORE: 11, SKILL: 14, CHEST: 17, TASK: 18, SWEEP: 19, WORLD_MAP: 21, FORTUNE_CAT: 24, FURNACE: 59, GATES: 60,
+  SHOP: 32, CREATE_ROLE: 41, CHAPTER: 50, RECRUIT: 90, GEM: 91, CHAPTER_RANK: 106, VIP: 300, VIP_PRIZE: 302,
 };
 
 /*
@@ -41,7 +41,7 @@ const stage = fight('stage', 'stage');
 const scene = fight('scene', 'place');
 /** Ải không có phân cảnh mở đầu. */
 const plain = (stageId, name, desc, options = {}) => stage(STAGE_QUEST + stageId, stageId, name, desc, { acts: [{ dramas: [] }], ...options });
-const boss = (stageId, name, desc, options = {}) => plain(stageId, `Thử thách Thủ Lĩnh: ${name}`, desc, { gold: 60, items: { [ITEMS.SILVER_CHEST]: 1 }, ...options });
+const boss = (stageId, name, desc, options = {}) => plain(stageId, `Thử thách Thủ Lĩnh: ${name}`, desc, { gift: 60, items: { [ITEMS.SILVER_CHEST]: 1 }, ...options });
 
 const { HOKAGE, IRUKA, KAKASHI, ICHIRAKU, IBIKI, KURENAI, TSUNADE } = NPC;
 
@@ -69,7 +69,7 @@ const MAIN = [
   talk(10, KAKASHI, 'Đội 7', 'Bạn được xếp vào đội của Kakashi. Hãy đến gặp thầy hướng dẫn mới.',
     'Con là người mới à? Ấn tượng đầu tiên của ta là... cũng được.', 'Con đến trình diện!'),
   stage(11, 136, 'Bài kiểm tra chuông', 'Cướp chuông từ tay Kakashi ở bãi thí luyện. Hãy ra tay với quyết tâm hạ gục thầy ấy!',
-    { outro: [12], gold: 100, items: { [ITEMS.INSTANT_NARUTO]: 1, [ITEMS.GOLD_CHEST]: 1 } }),
+    { outro: [12], gift: 100, items: { [ITEMS.INSTANT_NARUTO]: 1, [ITEMS.GOLD_CHEST]: 1 } }),
   talk(13, KAKASHI, 'Con mèo Tora', 'Nhiệm vụ đầu tiên của Đội 7. Hãy nhận lệnh từ Kakashi.', 'Đội 7 có nhiệm vụ đầu tiên rồi đây. Đừng mong đợi quá nhiều.', 'Nhiệm vụ gì vậy thầy?'),
   stage(14, 137, 'Bóng đen trong rừng', 'Tìm con mèo Tora ở bãi thí luyện. Hình như ở đó không chỉ có mình nó.', { outro: [1004] }),
   talk(1005, KAKASHI, 'Báo cáo nhiệm vụ', 'Ninja Làng Âm Thanh xuất hiện gần làng. Hãy báo cho Kakashi ngay.', 'Sao mặt con căng thẳng thế? Không tìm thấy mèo à?', 'Có ninja Âm Thanh trong rừng!'),
@@ -268,9 +268,9 @@ const MAIN = [
   plain(369, 'Kabuto trong rừng rậm', 'Kabuto cũng đang tìm đường vào Vũ Quốc.'),
   plain(370, 'Bài học của Jiraiya', 'Jiraiya chỉ cho đi cùng nếu bạn thắng được ông.', { items: { [CARD.JIRAIYA]: 10 } }),
   plain(371, 'Thiên thần giấy', 'Konan gieo mình xuống giữa cơn mưa giấy.'),
-  boss(372, 'Pain', 'Thủ lĩnh Akatsuki, người mang Rinnegan. Hãy kết thúc chuyện này.', { gold: 200, items: { [ITEMS.GOLD_CHEST]: 3, [ITEMS.SCROLL_SS]: 5 } }),
+  boss(372, 'Pain', 'Thủ lĩnh Akatsuki, người mang Rinnegan. Hãy kết thúc chuyện này.', { gift: 200, items: { [ITEMS.GOLD_CHEST]: 3, [ITEMS.SCROLL_SS]: 5 } }),
   talk(18_999, TSUNADE, 'Bình yên trở lại', 'Trận chiến đã kết thúc. Hãy trở về báo tin cho Tsunade.',
-    'Ta đã thấy ngọn lửa ý chí trong mắt con từ lần đầu gặp mặt. Làng Lá nợ con một lời cảm ơn. Giờ thì đi nghỉ đi, đó là lệnh!', 'Con đã về!', { drama: null, gold: 300 }),
+    'Ta đã thấy ngọn lửa ý chí trong mắt con từ lần đầu gặp mặt. Làng Lá nợ con một lời cảm ơn. Giờ thì đi nghỉ đi, đó là lệnh!', 'Con đã về!', { drama: null, gift: 300 }),
 ];
 
 const SIDE = [
@@ -312,7 +312,7 @@ const SIDE = [
     name: 'Đi chợ',
     desc: 'Mở Cửa hàng và mua một món bất kỳ. Trang bị thường giá rẻ, hàng hiếm thì đổi bằng uy danh.',
     objective: { type: 'do', event: 'buy', panel: UI.SHOP, panelName: 'Cửa hàng' },
-    reward: { exp: 200, gold: 30, silver: 3000 },
+    reward: { exp: 200, gift: 30, silver: 3000 },
   },
   {
     id: 9106,

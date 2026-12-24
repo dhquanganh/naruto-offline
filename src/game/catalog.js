@@ -191,7 +191,7 @@ export function buildCatalog({ data, recruitable, icons }) {
     groups: GROUPS,
     items,
     ninjas,
-    currencies: Object.fromEntries(Object.values(CURRENCY).map((name) => [name, icons.currency(name)])),
+    currencies: { ...Object.fromEntries(Object.values(CURRENCY).map((name) => [name, icons.currency(name)])), vipExp: '/_app/admin/glyphs/medal.svg', vigour: '/_app/admin/glyphs/food.svg' },
     quests: storyOf(),
     elites: ELITES.map(({ id, name, level }) => ({ id, name, level })),
     maxLevel: MAX_LEVEL,
