@@ -6,18 +6,21 @@ import { Battle, RED_WIN } from './battle/battle.js';
 import { encodeResult, encodeSkillAck, encodeStart, encodeTurn } from './battle/encode.js';
 import { C2S, S2C } from './commands.js';
 import { cellCenter } from './data/maps.js';
-import { START_MAP } from './data/world.js';
+import { TOWN } from './data/world.js';
 import { heroStats, monsterReward } from './formulas.js';
 import * as msg from './messages.js';
+import { Story } from './story.js';
 
 const UI_CREATE_ROLE = 41;
 // Nút chức năng được mở. Chỉ mở những bảng server đã phục vụ; danh sách rỗng làm client báo lỗi.
 const UI_PACKET = 8;
 const UI_ROLE = 9;
-const OPENED_UIS = [UI_PACKET, UI_ROLE];
+const UI_TASK = 18; // nơi nhận thưởng nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước
+const OPENED_UIS = [UI_PACKET, UI_ROLE, UI_TASK];
 const RESPAWN_MS = 15_000;
 const PLAYER_UID = 1;
 const FIRST_MONSTER_UID = 1000;
+const FIRST_NPC_UID = 500;
 const FIGHT_RANGE = 250; // px; client tự gửi yêu cầu đánh khi đứng sát quái
 
 /** Một người chơi đang kết nối. Mỗi người có bản đồ và quái riêng, vì đây là bản chơi một mình. */
@@ -29,6 +32,12 @@ export class PlayerSession {
     [C2S.CREATE_ROLE]: this.#createRole,
     [C2S.MOVE]: this.#move,
     [C2S.MOVE_END]: this.#move,
+    [C2S.LEAVE_SCENE]: this.#leaveScene,
+    [C2S.CLICK_NPC]: this.#clickNpc,
+    [C2S.CLAIM_QUEST]: this.#claimQuest,
+    [C2S.CALL_FUNCTION]: this.#callFunction,
+    [C2S.DRAMA_COMPLETE]: this.#dramaComplete,
+    [C2S.DRAMA_BATTLE]: this.#startBattle,
     [C2S.BATTLE_REQUEST]: this.#startBattle,
     [C2S.BATTLE_NEXT_ROUND]: this.#nextTurn,
     [C2S.BATTLE_USE_SKILL]: this.#useSkill,
@@ -47,8 +56,12 @@ export class PlayerSession {
     this.userId = null;
     this.character = null;
     this.pendingSex = null;
-    this.monsters = new Map();
+    this.story = null;
+    this.place = null;
     this.position = null;
+    this.townPosition = null; // chỉ vị trí trong làng được lưu lại
+    this.monsters = new Map();
+    this.npcs = new Map();
     this.battle = null;
     this.timers = new Set();
     this.disposed = false;
@@ -68,9 +81,13 @@ export class PlayerSession {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.#clearTimers();
+    this.#savePosition();
+  }
+
+  #clearTimers() {
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
-    this.#savePosition();
   }
 
   get #hero() {
@@ -109,15 +126,16 @@ export class PlayerSession {
     if (this.position) return;
     this.send(msg.baseTime(this.game.startedAt));
     this.send([S2C.CONFIRM_CHECK, { checks: [] }]);
+    for (const m of msg.worldMap(this.game.places.get(TOWN))) this.send(m);
     if (this.character) {
-      this.#sendRole();
-      this.#enterMap(this.character.mapId, this.character.position);
+      this.townPosition = this.character.position;
+      this.#startPlaying();
     } else if (this.pendingSex !== null) {
       // Chưa đặt tên: cho đứng tạm trong làng với hình mặc định, mở bảng tạo nhân vật đè lên.
       const heroId = characterService.heroIdFor(0, this.pendingSex);
       this.character = characterService.draft(heroId, this.pendingSex);
       this.#sendRole();
-      this.#enterMap(START_MAP);
+      this.enterPlace(TOWN);
       this.character = null;
       this.send([S2C.OPEN_UI, { ui: UI_CREATE_ROLE, param: 0 }]);
     }
@@ -135,8 +153,14 @@ export class PlayerSession {
     }
     this.pendingSex = null;
     this.send([S2C.CREATE_ROLE_OK, {}]);
+    this.#startPlaying();
+  }
+
+  #startPlaying() {
+    this.story = new Story(this);
     this.#sendRole();
-    this.send(msg.selfObject(PLAYER_UID, this.character, this.#hero, this.position));
+    this.enterPlace(TOWN);
+    this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
   }
 
   #sendRole() {
@@ -149,50 +173,122 @@ export class PlayerSession {
 
   // ---- Bản đồ ----
 
-  #enterMap(mapId, saved) {
-    const world = this.game.maps.get(mapId) ?? this.game.maps.get(START_MAP);
-    const { map } = world;
-    this.position = saved && map.canStand(saved.x, saved.y) ? { x: saved.x, y: saved.y } : cellCenter(...world.spawn);
-    this.map = map;
-    this.monsters.clear();
-    world.monsters.forEach(({ monsterId, at }, i) => {
-      const data = this.game.data.monsters.get(monsterId);
-      if (data) this.monsters.set(FIRST_MONSTER_UID + i, { uid: FIRST_MONSTER_UID + i, data, ...cellCenter(...at), alive: true });
-    });
-    this.send(msg.sceneInfo(world.id, world, map, this.position));
-    this.send([S2C.SCENE_NPCS, { npces: [] }]);
-    this.send([S2C.SCENE_MONSTERS, { monsters: [...this.monsters.values()].map((m) => ({ id: m.uid, ...this.#cellOf(m) })) }]);
+  enterPlace(key) {
+    const place = this.game.places.get(key);
+    const { map } = place;
+    const saved = key === TOWN ? this.townPosition : null;
+    this.position = saved && map.canStand(saved.x, saved.y) ? saved : cellCenter(...place.spawn);
+    this.place = place;
+    this.#clearTimers();
+    this.#clearScene();
+
+    const monsters = [...(place.monsters ?? []), ...(place.boss ? [place.boss] : [])];
+    this.monsters = new Map(monsters.map((m, i) => [FIRST_MONSTER_UID + i, { uid: FIRST_MONSTER_UID + i, data: m.data, team: m.team, ...cellCenter(...m.at), alive: true }]));
+    this.npcs = new Map((place.npcs ?? []).map((n, i) => [FIRST_NPC_UID + i, { ...n, uid: FIRST_NPC_UID + i, ...cellCenter(...n.at) }]));
+
+    this.send(msg.sceneInfo(place, this.position));
+    this.send([S2C.SCENE_NPCS, { npces: [...this.npcs.values()].map((n) => ({ npcId: n.id, x: n.at[0], y: n.at[1] })) }]);
+    this.send([S2C.SCENE_MONSTERS, { monsters: monsters.map((m, i) => ({ id: FIRST_MONSTER_UID + i, x: m.at[0], y: m.at[1] })) }]);
     this.send(msg.selfObject(PLAYER_UID, this.character, this.#hero, this.position));
+    for (const n of this.npcs.values()) this.#showNpc(n);
     for (const m of this.monsters.values()) this.send(msg.monsterAppear(m));
-    this.send(msg.emptyTasks()); // client cần có bản đồ rồi mới nhận nhiệm vụ
+    this.story?.placeEntered(place);
   }
 
-  #cellOf = ({ x, y }) => ({ x: Math.floor(x / 50), y: Math.floor((y - 1) / 50) });
+  /** Đổi bản đồ mà không báo thì client để nguyên NPC và quái của bản đồ cũ. */
+  #clearScene() {
+    for (const uid of this.npcs.keys()) this.send(msg.npcDisappear(uid));
+    for (const m of this.monsters.values()) if (m.alive) this.send(msg.monsterDisappear(m.uid));
+  }
+
+  #showNpc(npc) {
+    npc.marked = this.story?.hasQuestFor(npc.id) ?? false;
+    this.send(msg.npcAppear(npc, npc.marked));
+  }
+
+  /** Cập nhật mũi tên nhiệm vụ. Client không gỡ được mũi tên, nên phải cho NPC hiện lại. */
+  refreshNpcs() {
+    for (const n of this.npcs.values()) {
+      if (n.marked === this.story.hasQuestFor(n.id)) continue;
+      this.send(msg.npcDisappear(n.uid));
+      this.#showNpc(n);
+    }
+  }
+
+  #leaveScene() {
+    if (this.battle || !this.story || this.place.key === TOWN) return;
+    this.enterPlace(TOWN);
+  }
 
   #move({ x, y, pet }) {
     if (pet || this.battle || !this.position) return;
-    if (Number.isFinite(x) && Number.isFinite(y) && this.map.canStand(x, y)) this.position = { x: Math.round(x), y: Math.round(y) };
-    else this.send(msg.adjustSelf(PLAYER_UID, this.position));
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !this.place.map.canStand(x, y)) {
+      this.send(msg.adjustSelf(PLAYER_UID, this.position));
+      return;
+    }
+    this.position = { x: Math.round(x), y: Math.round(y) };
+    if (this.place.key === TOWN) this.townPosition = this.position;
   }
 
   #savePosition() {
-    if (!this.character || !this.position) return;
-    characterService.savePosition(this.character, this.position);
+    if (this.character && this.townPosition) characterService.savePosition(this.character, this.townPosition);
+  }
+
+  // ---- NPC và nhiệm vụ (chi tiết ở story.js) ----
+
+  #clickNpc({ id, command }) {
+    const npc = this.npcs.get(id);
+    if (npc && this.story && !this.battle) this.story.clickNpc(npc, command);
+  }
+
+  #claimQuest({ id }) {
+    if (!this.battle) this.story?.claim(id);
+  }
+
+  #callFunction({ guide }) {
+    if (!this.battle) this.story?.callFunction(guide);
+  }
+
+  #dramaComplete({ dId }) {
+    this.story?.dramaComplete(dId);
+  }
+
+  /** Cộng thưởng và cập nhật thanh trạng thái. */
+  reward(reward) {
+    characterService.addReward(this.character, reward);
+    this.#sendProgress();
+  }
+
+  #sendProgress() {
+    this.send(msg.levelExp(this.character));
+    this.send(msg.playerPart(this.character, this.#hero));
   }
 
   // ---- Trận đấu ----
 
   #startBattle({ id }) {
     const monster = this.monsters.get(id);
-    if (this.battle || !this.character || !monster?.alive) return;
-    if (Math.hypot(monster.x - this.position.x, monster.y - this.position.y) > FIGHT_RANGE) return;
+    if (this.battle || !this.story || !monster?.alive) return;
+    if (this.#distanceTo(monster) > FIGHT_RANGE) return;
+    this.#fight(monster);
+  }
+
+  #distanceTo = ({ x, y }) => Math.hypot(x - this.position.x, y - this.position.y);
+
+  /** Vào trận với quái còn sống gần nhất, bất kể xa gần. */
+  fightNearest() {
+    const [monster] = [...this.monsters.values()].filter((m) => m.alive).sort((a, b) => this.#distanceTo(a) - this.#distanceTo(b));
+    if (monster && !this.battle) this.#fight(monster);
+  }
+
+  #fight(monster) {
     const hero = this.#hero;
     const { level, name } = this.character;
     const red = { ...hero, ...heroStats(hero, level), battleId: msg.MAIN_FIGHTER_ID, name, level };
     const blue = { ...monster.data, battleId: monster.uid };
     this.battle = new Battle({ red, blue, skills: this.game.data.skills });
     this.battle.monster = monster;
-    this.send([S2C.BATTLE_DATA, encodeStart(this.battle, { guid: this.character.id, playerName: name, background: 1 })]);
+    this.send([S2C.BATTLE_DATA, encodeStart(this.battle, { guid: this.character.id, playerName: name, background: this.place.map.res })]);
   }
 
   #nextTurn() {
@@ -203,7 +299,7 @@ export class PlayerSession {
     // Kỹ năng do người chơi bấm đã báo lúc bấm, chỉ báo thêm kỹ năng do máy chọn.
     const announce = !turn.isRed || battle.auto;
     const packet = encodeTurn(battle, turn, announce);
-    if (battle.result !== null) this.#reward();
+    if (battle.result !== null) this.#battleReward();
     this.send([S2C.BATTLE_DATA, packet]);
     if (battle.result !== null) this.#endBattle();
   }
@@ -219,7 +315,7 @@ export class PlayerSession {
   #skipBattle() {
     if (!this.battle || this.battle.result !== null) return;
     this.battle.finish();
-    this.#reward();
+    this.#battleReward();
     this.send([S2C.BATTLE_DATA, encodeResult(this.battle.result)]);
     this.#endBattle();
   }
@@ -228,9 +324,13 @@ export class PlayerSession {
     this.battle = null;
   }
 
-  #reward() {
+  /** Gửi phần thưởng trước kết quả. Thua cũng phải gửi (rỗng), nếu không client kẹt ở màn hình K.O. */
+  #battleReward() {
     const { result, monster } = this.battle;
-    if (result !== RED_WIN) return;
+    if (result !== RED_WIN) {
+      this.send(msg.award({ exp: 0, silver: 0 }));
+      return;
+    }
     monster.alive = false;
     const reward = monsterReward(monster.data);
     characterService.addReward(this.character, reward);
@@ -241,9 +341,13 @@ export class PlayerSession {
     const { result, monster } = this.battle;
     this.battle = null;
     if (result !== RED_WIN) return;
-    this.send(msg.levelExp(this.character));
-    this.send(msg.playerPart(this.character, this.#hero));
+    this.#sendProgress();
     this.send(msg.monsterDisappear(monster.uid));
+    if (this.place.respawn) this.#respawn(monster);
+    this.story.battleWon(this.place);
+  }
+
+  #respawn(monster) {
     const timer = setTimeout(() => {
       this.timers.delete(timer);
       monster.alive = true;

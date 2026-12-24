@@ -45,6 +45,14 @@ const MIGRATIONS = [
      y          INTEGER,
      created_at INTEGER NOT NULL
    ) STRICT;`,
+
+  `CREATE TABLE character_quests (
+     character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+     quest_id     INTEGER NOT NULL,
+     progress     INTEGER NOT NULL,
+     done         INTEGER NOT NULL,
+     PRIMARY KEY (character_id, quest_id)
+   ) STRICT;`,
 ];
 
 const UNIQUE_VIOLATION = 2067; // SQLITE_CONSTRAINT_UNIQUE

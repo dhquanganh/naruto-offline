@@ -4,7 +4,8 @@ import { FrameReader, encodeFrame } from './codec.js';
 import { S2C } from './commands.js';
 import { loadMap } from './data/maps.js';
 import { loadGameData } from './data/tables.js';
-import { MAPS } from './data/world.js';
+import { PLACES } from './data/world.js';
+import { strengthen } from './formulas.js';
 import { PlayerSession } from './player-session.js';
 import { TicketStore } from './tickets.js';
 
@@ -22,9 +23,9 @@ export class GameServer {
   #sessions = new Map();
   #connections = new Map();
 
-  constructor({ data, maps, allowedHosts, onUnknown = () => {} }) {
+  constructor({ data, places, allowedHosts, onUnknown = () => {} }) {
     this.data = data;
-    this.maps = maps;
+    this.places = places;
     this.allowedHosts = allowedHosts;
     this.onUnknown = onUnknown;
     this.tickets = new TicketStore();
@@ -33,11 +34,19 @@ export class GameServer {
   }
 
   static async load({ resourceDir, ...options }) {
-    const [data, ...maps] = await Promise.all([
-      loadGameData(resourceDir),
-      ...Object.entries(MAPS).map(async ([id, world]) => [Number(id), { id: Number(id), ...world, map: await loadMap(resourceDir, world.res) }]),
-    ]);
-    return new GameServer({ data, maps: new Map(maps), ...options });
+    const data = await loadGameData(resourceDir);
+    const withData = (m) => {
+      const monster = data.monsters.get(m.monsterId);
+      if (!monster) throw new Error(`Bảng dữ liệu không có quái ${m.monsterId}`);
+      return { ...m, data: strengthen(monster, m.power ?? 1) };
+    };
+    const places = await Promise.all(
+      Object.entries(PLACES).map(async ([key, place]) => {
+        const map = await loadMap(resourceDir, place.res);
+        return [key, { ...place, key, map, monsters: place.monsters?.map(withData), boss: place.boss && withData(place.boss) }];
+      }),
+    );
+    return new GameServer({ data, places: new Map(places), ...options });
   }
 
   listen(port, host) {

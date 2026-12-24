@@ -24,6 +24,17 @@ export const battleScore = (stats) =>
 
 export const monsterReward = (monster) => ({ exp: 40 + monster.level * 25, silver: 100 + monster.level * 60 });
 
+/** Tăng sức một quái: máu theo power, công tăng ít hơn vì sát thương tính theo hiệu công - thủ. */
+export function strengthen(monster, power) {
+  const attack = 1 + (power - 1) / 4;
+  return {
+    ...monster,
+    hp: Math.round(monster.hp * power),
+    attack: monster.attack.map((v) => Math.round(v * attack)),
+    specialAttack: Math.round(monster.specialAttack * attack),
+  };
+}
+
 export const CHAKRA_MAX = 100;
 export const CHAKRA_PER_TURN = 15;
 

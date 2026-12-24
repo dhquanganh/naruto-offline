@@ -1,5 +1,6 @@
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
+import { TOWN } from './data/world.js';
 import { battleScore, expToNext, heroStats } from './formulas.js';
 
 /** Client luôn coi nhân vật chính có mã 1, bất kể giới tính và hệ phái. */
@@ -64,7 +65,6 @@ export const levelExp = (c) => [
 
 export const emptyPacket = () => [S2C.PACKET_INFO, new BinaryWriter().ints(PACKET_SIZE, 0).bool(false).int(0).end()];
 export const emptyStorage = () => [S2C.STORAGE_INFO, new BinaryWriter().ints(PACKET_SIZE, 0, 0).end()];
-export const emptyTasks = () => [S2C.TASK_LIST, new BinaryWriter().int(0).end()];
 export const openedUis = (ids) => [S2C.OPENED_UIS, new BinaryWriter().list(ids, (w, id) => w.ints(id, 0)).end()];
 
 export function baseTime(startedAt) {
@@ -72,9 +72,19 @@ export function baseTime(startedAt) {
   return [S2C.BASE_TIME, { base: String(now - startedAt), abs: String(Math.floor(now / 1000)), tz: -new Date(now).getTimezoneOffset() / 60 }];
 }
 
-export const sceneInfo = (mapId, world, map, { x, y }) => [
+export const sceneInfo = (place, { x, y }) => [
   S2C.SCENE_INFO,
-  { name: world.name, no: mapId, res: map.res, resRow: map.tilesX, resCol: map.tilesY, dup: false, dupId: 0, x, y, ui: world.ui },
+  {
+    name: place.name, no: place.no, res: place.map.res, resRow: place.map.tilesX, resCol: place.map.tilesY,
+    dup: place.key !== TOWN, dupId: 0, x, y, ui: place.ui,
+  },
+];
+
+/** Bản đồ thế giới chỉ có Làng Lá. Client cần nó để tự dẫn đường tới NPC. */
+export const worldMap = (town) => [
+  [S2C.WORLD_MAP_START, Buffer.alloc(0)],
+  [S2C.WORLD_MAP_POINT, new BinaryWriter().ints(1, town.no).str(town.name).str(town.name).ints(700, 400, 1).bool(false).bool(true).end()],
+  [S2C.WORLD_MAP_END, new BinaryWriter().int(0).end()],
 ];
 
 export const selfObject = (uid, c, hero, { x, y }) => [
@@ -83,14 +93,32 @@ export const selfObject = (uid, c, hero, { x, y }) => [
 ];
 
 const TYPE_PLAYER = 1;
+const TYPE_NPC = 2;
 const TYPE_MONSTER = 3;
+const QUEST_ARROW = 20110; // Resource/effects/buff
+const NPC_REACH = 3; // số ô quanh NPC mà bấm vào là nói chuyện được
 
-export function monsterAppear(m) {
-  const w = new BinaryWriter().int(m.uid).str(m.data.name).byte(TYPE_MONSTER).byte(4).ints(m.x, m.y, m.data.appr, 0);
-  return [S2C.OBJECT_APPEAR, w.bool(false).ints(0, 0, 0, m.data.id).end()];
-}
+const sceneObject = (uid, name, type, { x, y }, appr) =>
+  new BinaryWriter().int(uid).str(name).byte(type).byte(4).ints(x, y, appr, 0).bool(false).ints(0, 0, 0);
 
-export const monsterDisappear = (uid) => [S2C.OBJECT_DISAPPEAR, new BinaryWriter().byte(TYPE_MONSTER).ints(uid, 0).end()];
+// Client dùng mã này để tìm đúng đối thủ khi phân cảnh gọi trận đấu.
+export const monsterAppear = (m) => [S2C.OBJECT_APPEAR, sceneObject(m.uid, m.data.name, TYPE_MONSTER, m, m.data.appr).int(m.team ?? m.data.id).end()];
+
+/** marked: hiện mũi tên trên đầu. Client có dấu nhiệm vụ riêng nhưng thiếu hình, bật lên là lỗi. */
+export const npcAppear = (npc, marked) => [
+  S2C.OBJECT_APPEAR,
+  sceneObject(npc.uid, npc.name, TYPE_NPC, npc, npc.appr).ints(npc.id, NPC_REACH, marked ? QUEST_ARROW : 0).bool(false).bool(true).end(),
+];
+
+/** options: [{ label, command }]. Client gửi lại command (bắt đầu bằng @) khi người chơi chọn. */
+export const npcDialog = (npc, tell, options) => [
+  S2C.NPC_DIALOG,
+  { id: npc.uid, tell, options: options.map((o) => `<${o.label}/${o.command}>`).join('<br>') },
+];
+
+const disappear = (type) => (uid) => [S2C.OBJECT_DISAPPEAR, new BinaryWriter().byte(type).ints(uid, 0).end()];
+export const monsterDisappear = disappear(TYPE_MONSTER);
+export const npcDisappear = disappear(TYPE_NPC);
 
 export const adjustSelf = (uid, { x, y }) => [S2C.OBJECT_ADJUST, new BinaryWriter().int(uid).byte(TYPE_PLAYER).byte(4).ints(x, y).end()];
 
@@ -104,3 +132,46 @@ export const award = ({ exp, silver }) => [
     },
   },
 ];
+
+// ---- Nhiệm vụ ----
+
+const TASK_MAIN = 0;
+const TASK_SIDE = 1;
+const OBJECTIVE_KEY = 1;
+// Loại mục tiêu theo client: loại 1 hiện thêm số đếm (x/y).
+const STATE_COUNTED = 1;
+const STATE_PLAIN = 4;
+
+const writeStates = (w, quest, progress, goal) =>
+  w.int(1).ints(OBJECTIVE_KEY, quest.objective.type === 'kill' ? STATE_COUNTED : STATE_PLAIN, progress, goal);
+
+/*
+ * Dòng theo dõi: "chữ <tên|key="mục tiêu">[bản đồ,kiểu:đích]". Bấm vào tên thì client:
+ *   kiểu 3 tự chạy tới NPC, kiểu 6 gửi chuỗi đích về server (CALL_FUNCTION).
+ */
+function trace(quest, places) {
+  const { type, npc, place } = quest.objective;
+  const link = (name, target) => `<${name}|key="${OBJECTIVE_KEY}">[${places.get(TOWN).no},${target}]`;
+  if (type === 'talk') return `Gặp ${link(places.get(TOWN).npcs.find((n) => n.id === npc).name, `3:${npc}`)}`;
+  return `${type === 'kill' ? 'Thắng đối thủ ở ' : 'Đến '}${link(places.get(place).name, `6:quest_${quest.id}`)}`;
+}
+
+function writeTask(w, { quest, progress, goal }, places) {
+  const { exp, silver } = quest.reward;
+  w.ints(quest.id, quest.repeat ? TASK_SIDE : TASK_MAIN).str(quest.name).ints(1, 0, 0).bool(false);
+  w.str(quest.desc).str(trace(quest, places)).str('0').bool(false).ints(0, 0);
+  writeStates(w, quest, progress, goal);
+  w.ints(exp, 0, silver, 0, 0, 0, 0, 0, 0, 0, 0).int(0); // thưởng, rồi vật phẩm
+  return w.bool(false).ints(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+}
+
+export const taskList = (tasks, places) => [S2C.TASK_LIST, new BinaryWriter().list(tasks, (w, t) => writeTask(w, t, places)).end()];
+export const addTask = (task, places) => [S2C.ADD_TASK, writeTask(new BinaryWriter(), task, places).end()];
+export const deleteTask = (id) => [S2C.DELETE_TASK, { id, why: 0 }];
+export const updateTask = ({ quest, progress, goal }) => [
+  S2C.UPDATE_TASK,
+  writeStates(new BinaryWriter().int(quest.id), quest, progress, goal).bool(false).end(),
+];
+
+export const playDrama = (id) => [S2C.PLAY_DRAMA, { dId: id, fa: false }];
+export const messageBox = (title, tell) => [S2C.MESSAGE_BOX, { title, tell }];

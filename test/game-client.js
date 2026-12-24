@@ -6,6 +6,7 @@ export class GameClient {
   #buffer = Buffer.alloc(0);
   #waiting = [];
   inbox = [];
+  history = []; // mọi gói đã nhận, kể cả gói expect() đã bỏ qua
 
   static async connect(port) {
     const client = new GameClient();
@@ -22,7 +23,9 @@ export class GameClient {
     while (this.#buffer.length >= 5 && this.#buffer.length >= this.#buffer.readInt16LE(2)) {
       const length = this.#buffer.readInt16LE(2);
       const body = this.#buffer.subarray(5, length);
-      this.inbox.push({ cmd: this.#buffer.readInt16LE(0), body: this.#buffer[4] ? inflateSync(body) : body });
+      const packet = { cmd: this.#buffer.readInt16LE(0), body: this.#buffer[4] ? inflateSync(body) : body };
+      this.inbox.push(packet);
+      this.history.push(packet);
       this.#buffer = this.#buffer.subarray(length);
     }
     this.#waiting = this.#waiting.filter((w) => !w());
@@ -69,6 +72,45 @@ export class Reader {
   ints(n) { return Array.from({ length: n }, () => this.int()); }
   end() { if (this.o !== this.b.length) throw new Error(`Còn thừa ${this.b.length - this.o} byte`); }
 }
+
+const readStates = (r) => r.list(() => ({ key: r.int(), type: r.int(), state: r.int(), goal: r.int() }));
+
+/** Giống TaskObjParse trong client. */
+export function readTask(r) {
+  const t = { id: r.int(), kind: r.int(), name: r.str() };
+  r.ints(3);
+  r.bool();
+  Object.assign(t, { desc: r.str(), trace: r.str() });
+  r.str();
+  r.bool();
+  r.ints(2);
+  t.states = readStates(r);
+  [t.exp, , t.silver] = r.ints(11);
+  if (r.int()) throw new Error('chưa hỗ trợ vật phẩm');
+  r.bool();
+  r.ints(11);
+  return t;
+}
+const whole = (read) => (buffer) => {
+  const r = new Reader(buffer);
+  const value = read(r);
+  r.end();
+  return value;
+};
+export const readTaskList = whole((r) => r.list(() => readTask(r)));
+export const readNewTask = whole(readTask);
+export const readTaskUpdate = whole((r) => ({ id: r.int(), states: readStates(r), afterFight: r.bool() }));
+
+/** Giống SceneObjectAppearSrvPtl, phần NPC và quái. */
+export const readObject = whole((r) => {
+  const o = { uid: r.int(), name: r.str(), type: r.byte(), dir: r.byte(), x: r.int(), y: r.int(), appr: r.int() };
+  r.int();
+  r.bool();
+  r.ints(3);
+  o.id = r.int();
+  if (o.type === 2) Object.assign(o, { reach: r.int(), effect: r.int(), notice: r.bool(), interactive: r.bool() });
+  return o;
+});
 
 /** Giống RoleInfoSrvPtl và PlayerFighter trong client. */
 export function readRole(buffer) {

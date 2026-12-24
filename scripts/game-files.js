@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import path from 'node:path';
+import { PLACES } from '../src/game/data/world.js';
 
 /** Thiếu một trong các file này thì không vào được game. */
 const REQUIRED = [
@@ -11,7 +12,8 @@ const REQUIRED = [
   'Resource/ui/newshare/CompressXML.swf',
   'Resource/ui/dialog/chuangjian/chuangjian.swf',
   'Resource/ui/dialog/chuangjian/liupaixuanze.swf',
-  'Resource/map/1/1.swf',
+  // Làng và các khu vực của nhiệm vụ (world.js).
+  ...new Set(Object.values(PLACES).map(({ res }) => `Resource/map/${res}/${res}.swf`)),
 ];
 
 export const missingFiles = (gameDir) => REQUIRED.filter((f) => !existsSync(path.join(gameDir, f)));

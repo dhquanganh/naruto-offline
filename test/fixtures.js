@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
+import { PLACES } from '../src/game/data/world.js';
 
 const xml = (tag, fields) => `<${tag}>\n${Object.entries(fields).map(([k, v]) => `<${k}>${v}</${k}> -- ghi chú`).join('\n')}\n</${tag}>`;
 
@@ -22,18 +23,17 @@ const skill = (id, extra) =>
   });
 
 export const COMPRESS_XML = [
-  `<config>${[1, 2, 3, 4, 5, 6].map(hero).join('')}${[10, 11, 12, 13, 15, 16].map(monster).join('')}</config>config\r\n`,
+  `<config>${[1, 2, 3, 4, 5, 6].map(hero).join('')}${[10, 11, 12, 13, 15, 16, 9991, 9992].map(monster).join('')}</config>config\r\n`,
   `<config>${skill(100)}${skill(101, { 附加效果1: 4, buff伤害值1: 2, 附加效果2: 5, 持续回合2: 3, buff伤害值2: 0.5 })}${xml('Buff', { 编号: 10001, icon: 7, Icon显示位置: 1 })}</config>skill`,
 ].join('@');
 
 /** Bộ file game giả, đúng định dạng nhưng không chứa nội dung của game thật. */
 export async function writeGameFiles(gameFilesDir) {
   const resourceDir = path.join(gameFilesDir, 'cdn_rus/Resource');
-  const mapDir = path.join(resourceDir, 'map/1');
-  await Promise.all([mkdir(path.join(resourceDir, 'ui/newshare'), { recursive: true }), mkdir(mapDir, { recursive: true })]);
+  await mkdir(path.join(resourceDir, 'ui/newshare'), { recursive: true });
   await writeFile(path.join(resourceDir, 'ui/newshare/CompressXML.swf'), deflateSync(COMPRESS_XML));
 
-  // Bản đồ 24x10 ảnh = 96x40 ô. Mọi ô đi được, trừ cột 0.
+  // Mọi bản đồ giả đều 24x10 ảnh = 96x40 ô, đi được hết trừ cột 0.
   const cells = Buffer.alloc(4 + 95 * 40 * 5);
   cells.writeInt32LE(95 * 40, 0);
   let o = 4;
@@ -43,8 +43,12 @@ export async function writeGameFiles(gameFilesDir) {
       cells.writeUInt16LE(y, o + 2);
     }
   }
-  await writeFile(path.join(mapDir, '1.swf'), cells);
-  await writeFile(path.join(mapDir, '0_0.jpg'), '');
-  await writeFile(path.join(mapDir, '9_23.jpg'), '');
+  for (const res of new Set(Object.values(PLACES).map((p) => p.res))) {
+    const dir = path.join(resourceDir, 'map', String(res));
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, `${res}.swf`), cells);
+    await writeFile(path.join(dir, '0_0.jpg'), '');
+    await writeFile(path.join(dir, '9_23.jpg'), '');
+  }
   return resourceDir;
 }

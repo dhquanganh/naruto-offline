@@ -2,8 +2,8 @@
 
 Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
-**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi lại, đánh quái bằng đòn thường, kỹ năng hoặc auto, nhận kinh nghiệm và bạc, lên cấp, thoát ra vào lại vẫn còn.
-**Chưa có:** nhiệm vụ, NPC, vật phẩm, trang bị, đồng đội, linh thú, phó bản, các bản đồ khác. Bấm vào những chỗ này sẽ không có phản hồi.
+**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, nói chuyện với NPC, làm nhiệm vụ cốt truyện, đánh quái bằng đòn thường, kỹ năng hoặc auto, nhận kinh nghiệm và bạc, lên cấp, thoát ra vào lại vẫn còn.
+**Chưa có:** vật phẩm, trang bị, đồng đội, linh thú, phó bản, cốt truyện sau bài kiểm tra chuông của Kakashi. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Chơi trên Windows
 
@@ -34,6 +34,16 @@ npm start
 
 Trước đó, chép thư mục `cdn_rus` (bên trong có `Game`, `Resource`, `version`) vào `game-files/`. Khi đủ file, cửa sổ lệnh hiện `Game chạy ở cổng 9010`.
 
+## Nhiệm vụ
+
+- NPC có mũi tên xanh trên đầu là đang có nhiệm vụ cho bạn. Bấm dòng chữ vàng trong bảng *Mission trace* để tự đi tới nơi.
+- Đang ở trong khu vực nhiệm vụ mà bấm dòng đó lần nữa thì vào trận luôn.
+- Thua boss thì được đưa về làng. Lên cấp ở **bãi luyện tập** (nói chuyện với Kakashi) rồi quay lại.
+- Muốn rời khu vực thì bấm quả địa cầu ở góc trên bên phải.
+- Nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước, nhận thưởng bằng cách bấm dòng chữ xanh.
+
+Thêm hoặc sửa nhiệm vụ trong `src/game/data/quests.js`; khu vực, NPC và boss trong `src/game/data/world.js`.
+
 ## Gói tin chưa hỗ trợ
 
 Khi bạn bấm vào tính năng chưa có, server ghi mã gói tin (hoặc yêu cầu web) vào `captures/<ngày>.jsonl`. Đó là danh sách việc cần viết tiếp.
@@ -44,7 +54,7 @@ Mật khẩu và token được ẩn, nhưng dữ liệu nhị phân và chữ t
 ```
 src/
   config/       đọc .env, mở database và cập nhật cấu trúc bảng (db.js)
-  models/       câu lệnh SQL cho tài khoản, phiên đăng nhập, nhân vật
+  models/       câu lệnh SQL cho tài khoản, phiên đăng nhập, nhân vật, nhiệm vụ
   views/        trang EJS: đăng nhập, đăng ký, chơi, lỗi
   controllers/  nhận yêu cầu, gọi service, trả kết quả
   services/     nghiệp vụ
@@ -54,10 +64,12 @@ src/
     codec.js            đóng gói và tách gói tin
     commands.js         mã gói tin
     messages.js         nội dung các gói gửi cho client
-    player-session.js   xử lý từng gói của người chơi
+    player-session.js   xử lý từng gói của người chơi, bản đồ, trận đấu
+    story.js            hội thoại NPC, nhiệm vụ, phân cảnh
+    quest-log.js        tiến độ nhiệm vụ của một nhân vật
     formulas.js         chỉ số, sát thương, kinh nghiệm (ước lượng, sửa ở đây)
     battle/             luật trận đấu và cách mã hóa trận đấu
-    data/               đọc bảng dữ liệu, bản đồ; world.js đặt vị trí quái
+    data/               đọc bảng dữ liệu, bản đồ; world.js (khu vực, NPC, quái), quests.js (nhiệm vụ)
   utils/        mật khẩu, kiểm tra dữ liệu, lớp lỗi
 ```
 
@@ -102,6 +114,9 @@ npm run user -- reset-password <tên>
 - Trận đấu do server tính, client chỉ phát lại. Công thức gốc không có trong client, nên `formulas.js` là ước lượng.
 - Vị trí quái và NPC cũng không có trong client, phải tự đặt trong `data/world.js`.
 - Bảng dữ liệu (nhân vật, quái, kỹ năng, vật phẩm...) nằm trong `Resource/ui/newshare/CompressXML.swf`, thực chất là XML nén zlib.
+- Phân cảnh cốt truyện có sẵn trong `drama.xml` của client. Server chỉ gọi số phân cảnh và nhận báo khi diễn xong.
+- Khi đổi bản đồ phải báo từng NPC và quái biến mất, client không tự dọn.
+- Trận nào cũng phải gửi gói phần thưởng trước kết quả, kể cả khi thua, nếu không client kẹt ở màn hình K.O.
 - Client chỉ đọc được gói tối đa 32.767 byte.
 - Muốn đổi cấu trúc bảng thì thêm một phần tử vào cuối `MIGRATIONS` trong `config/db.js`, không sửa phần tử cũ.
 
