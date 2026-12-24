@@ -8,6 +8,7 @@ import { traitsOf } from './battle/traits.js';
 import { C2S, S2C } from './commands.js';
 import { cellCenter } from './data/maps.js';
 import { UI } from './data/quests.js';
+import { ITEM } from './data/tables.js';
 import { TOWN } from './data/world.js';
 import { monsterReward, sparringStats } from './formulas.js';
 import { loadoutOf } from './loadout.js';
@@ -26,6 +27,7 @@ const PLAYER_UID = 1;
 const FIRST_MONSTER_UID = 1000;
 const FIRST_NPC_UID = 500;
 const ENEMY_BATTLE_ID = 1_000_000; // để không trùng mã nhẫn giả của người chơi
+const INSTANT_CARD = 290_000; // thẻ chiêu mộ tức thời có mã 290000 + mã nhẫn giả
 const FIGHT_RANGE = 250; // px; client tự gửi yêu cầu đánh khi đứng sát quái
 
 /** Một người chơi đang kết nối. Mỗi người có bản đồ và quái riêng, vì đây là bản chơi một mình. */
@@ -71,6 +73,8 @@ export class PlayerSession {
     [C2S.STACK_ITEM]: (data) => this.team?.inventory.stack(data),
     [C2S.TO_STORE]: (data) => this.team?.inventory.toStore(data),
     [C2S.FROM_STORE]: (data) => this.team?.inventory.fromStore(data),
+    [C2S.CLEAR_BOOST]: this.#clearBoost,
+    [C2S.FORGE]: (data) => this.workshop?.forge(data),
     [C2S.OPEN_SHOP]: (data) => this.shop?.open(data),
     [C2S.SHOP_BUY]: (data) => this.shop?.buy(data),
     [C2S.STRENGTHEN_RATE]: () => this.workshop?.sendRate(),
@@ -208,7 +212,7 @@ export class PlayerSession {
     this.send(msg.openedUis(OPENED_UIS));
     this.send(msg.roleInfo(this.character, this.#hero, team.members, team.formation, this.game.itemMsg));
     team.inventory.send();
-    this.send([S2C.BUFF_LIST, { buffs: [] }]);
+    team.boosts.send();
   }
 
   // ---- Bản đồ ----
@@ -352,6 +356,15 @@ export class PlayerSession {
     this.team.sendWallet();
   }
 
+  #clearBoost({ id }) {
+    if (this.team?.boosts.clear(id)) this.#boostsChanged();
+  }
+
+  #boostsChanged() {
+    this.team.boosts.send();
+    this.team.refresh();
+  }
+
   #useItem({ guid }) {
     const entry = this.team?.inventory.find(guid, 'bag');
     if (!entry || this.battle) return;
@@ -360,12 +373,31 @@ export class PlayerSession {
       this.notify('Chưa dùng được', `Vật phẩm này cần cấp ${item.useLevel}.`);
       return;
     }
-    const opened = openItem(item, this.character.level, this.game.data.items);
+    if (item.type === ITEM.RECIPE) {
+      this.workshop.openRecipe(entry);
+      return;
+    }
+    if (item.type === ITEM.BOOST) {
+      const refused = this.team.boosts.use(item.boost);
+      if (refused) this.notify('Chưa dùng được', refused);
+      else {
+        this.team.inventory.consume(entry);
+        this.#boostsChanged();
+      }
+      return;
+    }
+    if (item.id > INSTANT_CARD && this.team.recruitNow(item.id - INSTANT_CARD)) {
+      this.team.inventory.consume(entry);
+      return;
+    }
+    const { inventory } = this.team;
+    const opened = openItem(item, this.character.level, this.game.data, { has: (id) => inventory.count(id) > 0 });
     if (!opened) {
       this.notify('Chưa dùng được', 'Vật phẩm này không dùng trực tiếp, hoặc thuộc phần chưa có trong bản offline.');
       return;
     }
-    this.team.inventory.consume(entry);
+    inventory.consume(entry);
+    for (const id of opened.uses ?? []) inventory.take(id, 1);
     this.reward(opened.reward, opened.items);
     this.send(msg.awardHint(opened.reward, opened.items, this.game.itemMsg));
   }
@@ -388,6 +420,7 @@ export class PlayerSession {
   }
 
   #fight(monster) {
+    if (this.team.boosts.expire()) this.#boostsChanged();
     const { data } = monster;
     // Kỹ năng của đối thủ mạnh dần theo cấp.
     const skillLevel = monster.card ? Math.min(10, 1 + Math.floor(data.level / 8)) : 1;
@@ -451,7 +484,8 @@ export class PlayerSession {
     }
     monster.alive = false;
     const reward = monsterReward(monster.data);
-    const loot = monster.card ? sparringLoot({ card: monster.card, level: monster.data.level }, this.game.data.items) : [];
+    reward.exp = Math.round(reward.exp * this.team.boosts.battleExp);
+    const loot = monster.card ? sparringLoot({ card: monster.card, level: monster.data.level }, this.game.data) : [];
     this.#gain(reward, loot);
     this.send(msg.award(reward, loot, this.game.itemMsg));
   }

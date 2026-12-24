@@ -3,8 +3,8 @@ import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { Inventory } from '../src/game/inventory.js';
-import { COAT, GEM_ATTACK, GEM_HP, MATE, MATE_CARD, MATE_NEXT, SCROLL, SET, SHARD, SHARD_PRODUCT, SWORD } from './fixtures.js';
-import { readAllFighters, readFighterChange, readGuidItem, readPacket, readPlayerPart, readRole, readStore } from './game-client.js';
+import { BOOST_FLAT, BOOST_OTHER, BOOST_RATE, COAT, FORGED, GEM_ATTACK, GEM_HP, GIFT, MATE, MATE_CARD, MATE_NEXT, RECIPE, SCROLL, SET, SHARD, SHARD_PRODUCT, SWORD, TSU } from './fixtures.js';
+import { readAllFighters, readFighterChange, readForge, readGuidItem, readPacket, readPlayerPart, readRole, readStore } from './game-client.js';
 import { cell, newPlayer, reloadWith, saved, server } from './game-player.js';
 
 const MAIN = 1;
@@ -271,10 +271,11 @@ describe('cửa hàng', () => {
   it('chỉ bán hàng dùng được, giá đúng loại tiền', async () => {
     const c = await playerWith({ level: 1 });
     const shop = await open(c);
-    assert.deepEqual([shop.lablenames, shop.dn.length], [['equip', 'rare', 'gem', 'card', 'goods'], 5]);
+    assert.deepEqual([shop.lablenames, shop.dn.length], [['equip', 'rare', 'forge', 'gem', 'card', 'goods'], 6]);
     const tab = Object.fromEntries(shop.normal.map((t) => [t.lable.lablename, t.lable.itemlist]));
     assert.deepEqual(tab.gem.map((r) => [r.item.id, r.price, r.type]), [[GEM_ATTACK, 15, 3]], 'bỏ ngọc chưa có tác dụng');
-    assert.deepEqual(tab.card.map((r) => [r.item.id, r.type]), [[MATE_CARD, 22]]);
+    assert.deepEqual(tab.card.map((r) => [r.item.id, r.type]), [[MATE_CARD, 22], [90_099, 22]], 'thẻ không ai bán thì bản offline bán thêm');
+    assert.deepEqual(tab.forge.map((r) => [r.item.id, r.price, r.type]), [[RECIPE, 30, -TSU]]);
     assert.ok(tab.equip.every((r) => r.price > r.item.sm && r.type === 2 && r.num === -1 && r.id === 0));
     assert.equal((await open(c, 'cardshop')).lablenames[0], 'card');
   });
@@ -299,5 +300,89 @@ describe('cửa hàng', () => {
     c.send(C2S.SHOP_BUY, { lablename: 'equip', id: 1, num: 1, type: 0 });
     assert.equal((await c.json(S2C.MESSAGE_BOX)).title, 'Túi đã đầy');
     assert.equal(saved('naruto').silver, 5000);
+  });
+});
+
+describe('mọi loại vật phẩm trong bảng của game', () => {
+  it('đều gửi được cho client, cả dạng nhị phân lẫn JSON', async () => {
+    const { data, itemMsg } = server.game;
+    const types = new Set();
+    for (const item of data.items.values()) {
+      types.add(item.type);
+      const [read] = readPacket(itemMsg.bag([{ id: 1, item, pos: 0 }])[1]);
+      const object = itemMsg.itemObject({ id: 1, item });
+      assert.deepEqual([read.id, read.type, object.id, object.type], [item.id, item.type, item.id, item.type]);
+    }
+    assert.deepEqual([...types].sort((a, b) => a - b), [1, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  });
+
+  it('bùa tăng chỉ số cả đội, còn tác dụng khi vào lại, hết hạn thì mất', async () => {
+    let c = await playerWith({ items: [[BOOST_FLAT, 2], [BOOST_RATE], [BOOST_OTHER]] });
+    const [before] = readRole(c.role).fighters;
+    c.send(C2S.USE_ITEM, { guid: inBag(c, BOOST_FLAT).guid });
+    assert.equal((await c.json(S2C.ITEM_CHANGED)).item.c, 1);
+    assert.deepEqual((await c.json(S2C.BUFF_LIST)).buffs.map((b) => [b.id, b.t, b.time]), [[5065, 7, 3600]]);
+    assert.equal(readAllFighters(await c.expect(S2C.ALL_FIGHTERS))[0].attack, before.attack + 1000);
+    c.send(C2S.USE_ITEM, { guid: inBag(c, BOOST_RATE).guid });
+    assert.equal(readAllFighters(await c.expect(S2C.ALL_FIGHTERS))[0].hp, Math.round(before.hp * 1.5));
+    c.send(C2S.USE_ITEM, { guid: inBag(c, BOOST_FLAT).guid });
+    const longer = (await c.json(S2C.BUFF_LIST)).buffs.find((b) => b.id === 5065);
+    assert.ok(longer.time > 7100, 'dùng thêm thì cộng thời gian');
+    await c.expect(S2C.ALL_FIGHTERS);
+    c.send(C2S.USE_ITEM, { guid: inBag(c, BOOST_OTHER).guid });
+    assert.equal((await c.json(S2C.MESSAGE_BOX)).title, 'Chưa dùng được');
+
+    c = await reloadWith(c, 'naruto', () => sql('UPDATE character_boosts SET ends_at = 1 WHERE boost_id = 5066').run());
+    assert.deepEqual(readRole(c.role).fighters.map((f) => [f.attack, f.hp]), [[before.attack + 1000, before.hp]]);
+    c.send(C2S.CLEAR_BOOST, { id: 5065 });
+    assert.deepEqual((await c.json(S2C.BUFF_LIST)).buffs, []);
+    await ignored(c, C2S.CLEAR_BOOST, { id: 5065 });
+  });
+
+  it('rèn: xem trước, đủ nguyên liệu thì đổi món đang mặc lấy món mới', async () => {
+    const sword = [SWORD, 1, { place: 'worn', wearer: MAIN, pos: 0, level: 4, quality: 8, gems: `[${GEM_ATTACK}]` }];
+    const c = await playerWith({ level: 5, gold: 200, items: [sword, [RECIPE], [TSU, 25]] });
+    const { guid } = inBag(c, RECIPE);
+    c.send(C2S.USE_ITEM, { guid });
+    const panel = readForge(await c.expect(S2C.FORGE));
+    assert.deepEqual([panel.guid, panel.materials.map((m) => [m.item.id, m.count]), panel.base.level, panel.plain.id], [guid, [[TSU, 20]], 4, FORGED]);
+    assert.deepEqual([panel.keepLevel.level, panel.keepQuality.quality, panel.keepBoth.level], [4, 8, 4]);
+    await ignored(c, C2S.FORGE, { itemguid: guid, holdlevel: true, holdquality: true, isuseyb: false }); // thiếu vàng
+    c.send(C2S.FORGE, { itemguid: guid, holdlevel: true, holdquality: false, isuseyb: false });
+    await fighter(c);
+    const [forged] = rows('naruto', FORGED);
+    assert.deepEqual([forged.level, forged.quality, forged.place, saved('naruto').gold], [4, 20, 'bag', 0]);
+    assert.deepEqual([SWORD, RECIPE].map((id) => rows('naruto', id).length), [0, 0]);
+    assert.deepEqual([rows('naruto', TSU)[0].count, rows('naruto', GEM_ATTACK)[0].count], [5, 1], 'ngọc trả về túi');
+  });
+
+  it('hộp quà lấy nội dung từ câu mô tả, bỏ qua thứ không biết', async () => {
+    const c = await playerWith({ silver: 0, items: [[GIFT]] });
+    c.send(C2S.USE_ITEM, { guid: inBag(c, GIFT).guid });
+    const { awards } = await c.json(S2C.AWARD_HINT);
+    assert.deepEqual([awards.silver, awards.awards.map((a) => [a.item.id, a.count])], ['28888', [[SCROLL, 3], [90_099, 2]]]);
+    assert.equal(saved('naruto').silver, 28_888);
+  });
+
+  it('thẻ chiêu mộ tức thời đưa người vào đội, đã có rồi thì giữ lại thẻ', async () => {
+    let c = await playerWith({ items: [[290_000 + MATE, 2]] });
+    const { guid } = inBag(c, 290_000 + MATE);
+    c.send(C2S.USE_ITEM, { guid });
+    assert.deepEqual(readAllFighters(await c.expect(S2C.ALL_FIGHTERS)).map((f) => f.id), [MAIN, MATE]);
+    await c.json(S2C.ITEM_CHANGED);
+    c.send(C2S.USE_ITEM, { guid });
+    await c.json(S2C.MESSAGE_BOX);
+    assert.equal(rows('naruto', 290_000 + MATE)[0].count, 1);
+  });
+
+  it('đổi hàng bằng vật phẩm: thiếu thì báo, đủ thì trừ', async () => {
+    const c = await playerWith({ items: [[TSU, 40]] });
+    c.send(C2S.OPEN_SHOP, { fun: 'openpkgshop' });
+    await c.json(S2C.SHOP);
+    c.send(C2S.SHOP_BUY, { lablename: 'forge', id: 1, num: 2, type: 0 });
+    assert.equal((await c.json(S2C.MESSAGE_BOX)).title, 'Chưa đủ nguyên liệu');
+    c.send(C2S.SHOP_BUY, { lablename: 'forge', id: 1, num: 1, type: 0 });
+    assert.equal((await c.json(S2C.ITEM_CHANGED)).item.c, 10);
+    assert.equal((await c.json(S2C.ITEM_ADDED)).item.id, RECIPE);
   });
 });

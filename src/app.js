@@ -28,7 +28,7 @@ export function createApp(config, game = null) {
   // File tĩnh đứng trước phần đăng nhập và giới hạn tốc độ, vì game tải hàng trăm file một lúc.
   app.use('/_app', express.static(path.join(ROOT, 'src/public')));
   app.use(express.static(config.gameFilesDir, { index: false }));
-  app.use(missingArt(config.gameFilesDir));
+  app.use(missingArt(config.gameFilesDir, game?.art));
 
   app.get('/healthz', (req, res) => {
     const db = pingDb();

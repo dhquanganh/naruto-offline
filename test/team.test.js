@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { MATE, MATE_CARD, MATE_NEXT, SCROLL } from './fixtures.js';
+import { MATE, MATE_CARD, MATE_NEXT, SCROLL, VETERAN } from './fixtures.js';
 import { readAllFighters, readBattle, readCatalog, readFormationInfo, readPacket, readPlayerPart, readRecruits, readRole, readTaskUpdate } from './game-client.js';
 import { cell, newPlayer, reloadWith, saved, toTraining, win } from './game-player.js';
 
@@ -121,8 +121,25 @@ describe('đồng đội', () => {
     const c = await ready();
     const { counts, ninjas } = await recruits(c);
     assert.deepEqual(counts, [0, 0, 0, 0]);
-    assert.deepEqual(ninjas.map((n) => [n.id, n.owned]), [[1, true], [MATE, false]]);
+    assert.deepEqual(ninjas.map((n) => [n.id, n.owned]), [[1, true], [MATE, false], [VETERAN, false]]);
     assert.deepEqual(readPacket(c.history.find((m) => m.cmd === S2C.PACKET_INFO).body).map((i) => [i.type, i.id, i.count]), [[6, 259001, 1], [3, MATE_CARD, 3], [6, SCROLL, 1]]);
+  });
+
+  it('người đòi phải có đồng đội khác vẫn hiện, và chỉ nhận khi đủ; bậc cao hơn cũng được tính', async () => {
+    let c = await newPlayer('naruto');
+    const own = (ninja) => (id) => {
+      change({ level: 20 })(id);
+      sql('DELETE FROM character_ninjas').run();
+      if (ninja) sql('INSERT INTO character_ninjas VALUES (?, ?)').run(id, ninja);
+      sql('DELETE FROM items').run();
+      giveItem(id, 90_099, 3);
+    };
+    c = await reloadWith(c, 'naruto', own(null));
+    assert.ok((await recruits(c)).ninjas.some((n) => n.id === VETERAN && !n.owned));
+    await ignored(c, C2S.RECRUIT, { fightid: VETERAN, buytype: 0 });
+    c = await reloadWith(c, 'naruto', own(MATE_NEXT));
+    c.send(C2S.RECRUIT, { fightid: VETERAN, buytype: 0 });
+    assert.deepEqual((await fighters(c)).map((f) => f.id), [1, MATE_NEXT, VETERAN]);
   });
 
   it('chiêu mộ: trừ tiền và thẻ, tự vào đội, đánh cùng', async () => {
@@ -135,7 +152,7 @@ describe('đồng đội', () => {
     const { counts, ninjas } = readRecruits(await c.expect(S2C.RECRUIT_LIST));
     assert.deepEqual([counts[0], ninjas.find((n) => n.id === MATE)], [1, { school: 0, id: MATE, owned: true, skills: [{ id: 1000, level: 1 }, { id: 1010, level: 1 }, { id: 900, level: 0 }], next: MATE_NEXT }]);
     const catalog = readCatalog(c.history.findLast((m) => m.cmd === S2C.NINJA_CATALOG).body);
-    assert.deepEqual(catalog.map((n) => n.id), [MATE, MATE_NEXT], 'có cả dạng kế tiếp để client hiện điều kiện thăng cấp');
+    assert.deepEqual(catalog.map((n) => n.id), [MATE, MATE_NEXT, VETERAN], 'có cả dạng kế tiếp để client hiện điều kiện thăng cấp');
     assert.equal((await c.json(S2C.RECRUIT_RESULT)).rst, 0);
     assert.deepEqual(await formation(c), [1, MATE, 0]);
     await c.expect(S2C.FORMATION_SET);
@@ -166,7 +183,7 @@ describe('đồng đội', () => {
     assert.deepEqual(await formation(c), [1, MATE_NEXT, 0]);
     const { cards, fame } = saved('naruto');
     assert.deepEqual([cards, fame], [40, 400]);
-    assert.deepEqual((await recruits(c)).ninjas.map((n) => n.id), [1, MATE_NEXT], 'không chiêu mộ lại được dạng cũ');
+    assert.deepEqual((await recruits(c)).ninjas.map((n) => n.id), [1, MATE_NEXT, VETERAN], 'không chiêu mộ lại được dạng cũ');
     await ignored(c, C2S.UPGRADE_NINJA, { fightid: MATE_NEXT });
   });
 

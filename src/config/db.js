@@ -106,6 +106,14 @@ const MIGRATIONS = [
    INSERT INTO items (character_id, item_id, count) SELECT character_id, item_id, count FROM character_items WHERE count > 0;
    INSERT INTO items (character_id, item_id) SELECT id, 259001 FROM characters;
    DROP TABLE character_items;`,
+
+  // Bùa tăng sức đang có tác dụng. ends_at tính bằng mili giây.
+  `CREATE TABLE character_boosts (
+     character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+     boost_id     INTEGER NOT NULL,
+     ends_at      INTEGER NOT NULL,
+     PRIMARY KEY (character_id, boost_id)
+   ) STRICT;`,
 ];
 
 const UNIQUE_VIOLATION = 2067; // SQLITE_CONSTRAINT_UNIQUE

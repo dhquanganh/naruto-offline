@@ -57,9 +57,9 @@ export function suitOf(item, data) {
 
 // ---- Chỉ số ----
 
-const HP = 3;
-const CHAKRA = 5;
-const statsOfProp = (type) => (type === HP ? ['hp'] : type === CHAKRA ? ['chakra'] : (type % 2 && STAT_FUNCS.get(type)?.stats) || []);
+const OWN_STATS = { 3: ['hp'], 5: ['chakra'], 37: ['body'], 39: ['ninjutsu'], 41: ['genjutsu'], 43: ['special'] };
+/** Mã chỉ số của client -> tên chỉ số trong server. */
+export const statsOfProp = (type) => OWN_STATS[type] ?? ((type % 2 && STAT_FUNCS.get(type)?.stats) || []);
 /** Server có hiểu loại chỉ số này không. */
 export const knownProp = (type) => statsOfProp(type).length > 0;
 

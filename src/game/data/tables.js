@@ -137,13 +137,14 @@ const parseRecruit = (r) => ({
   level: num(r.level),
   owned: { 3: num(r.C), 4: num(r.B), 5: num(r.A), 6: num(r.S) }, // số đồng đội cần có theo hạng
   requires: numbered(r, 'require', 2).map(num).filter(Boolean),
-  dungeon: r.dup1?.includes('|') ?? false,
   costs: pairs(numbered(r, 'waste', 3)).map(([type, amount]) => ({ type: Math.abs(type), amount })),
   items: pairs(numbered(r, 'love', 4)).map(([id, count]) => ({ id, count })),
 });
 
 /** Loại vật phẩm, trùng với mã loại của client. */
-export const ITEM = { EQUIP: 1, MATERIAL: 3, SCRIPT: 6, SHARD: 10, GEM: 11 };
+export const ITEM = { EQUIP: 1, MATERIAL: 3, RECIPE: 4, BOOST: 5, SCRIPT: 6, TREASURE: 7, PORTRAIT: 8, CRYSTAL: 9, SHARD: 10, GEM: 11 };
+
+const GIFT_SCRIPTS = new Set(['libao', 'scriptlibao', 'scriptzhanyi', 'scriptitem']);
 
 const parseItem = (type) => (r) => ({
   id: num(r.编号),
@@ -156,6 +157,8 @@ const parseItem = (type) => (r) => ({
   price: num(r.道具价格),
   maxStack: num(r.可叠加上限) || 1,
   ninja: num(r.武将), // thẻ này dùng để chiêu mộ ai
+  tips: r.Tips ?? '',
+  gift: GIFT_SCRIPTS.has(r.脚本名), // có thể là hộp quà
 });
 
 const parseEquip = (r) => ({
@@ -182,11 +185,47 @@ const parseGem = (r) => ({
   mergeCost: num(r.消耗价格),
 });
 
-/** Một dòng hàng của NPC. currency: loại tiền, xem currency.js. */
-const parseSale = (r) => ({ id: num(r.道具id), price: num(r.价格), currency: -num(r.购买货币类型) });
-const SALE_TABS = ['Gemstone', 'fcard', 'Equiplevel60', 'Equiplevel80', 'Equiplevel100'];
+/** Công thức rèn: base cộng nguyên liệu thành makes. keep*: vàng để giữ cấp cường hóa, giữ phẩm chất, hoặc thay nguyên liệu. */
+const parseRecipe = (r) => ({
+  ...parseItem(ITEM.RECIPE)(r),
+  base: num(r.合成前道具),
+  makes: num(r.合成道具ID),
+  materials: [1, 2, 3, 4, 5, 6].map((i) => ({ id: num(r[`材料${i}`]), count: num(r[`数量${i}`]) })).filter((m) => m.id && m.count),
+  keepLevel: num(r.保留强化),
+  keepQuality: num(r.保留品质),
+  skipMaterials: num(r.元宝合成),
+});
 
-const byId = (xml, tag, parse) => new Map([...records(xml, tag)].map(parse).map((x) => [x.id, x]));
+const parseBoostItem = (r) => ({ ...parseItem(ITEM.BOOST)(r), boost: num(r.buff编号) });
+const parsePortrait = (r) => ({ ...parseItem(ITEM.PORTRAIT)(r), appr: num(r.怪物Appr), prop: { type: num(r.属性1), value: num(r.数值1) } });
+const parseCrystal = (r) => ({ ...parseItem(ITEM.CRYSTAL)(r), chakra: num(r.查克拉), shards: num(r.碎片) });
+
+/** Tăng sức có thời hạn, dùng ngoài trận. Giá trị từ 1 trở xuống là phần trăm, giống buff trong trận. */
+const parseBoost = (r) => ({
+  id: num(r.编号),
+  name: r.名称,
+  icon: num(r.Icon),
+  location: num(r.Icon显示位置),
+  kind: num(r.类型), // cùng loại thì thay thế nhau
+  level: num(r.等级),
+  timing: num(r.持续类型),
+  seconds: num(r.持续时间),
+  clearing: num(r.清除方式),
+  scope: num(r.加成对象),
+  effects: [1, 2, 3, 4, 5].map((i) => ({ type: num(r[`功能${i}`]), value: num(r[`数值${i}`]) })).filter((e) => e.type && e.value),
+});
+
+/** Một dòng hàng của NPC. currency: số dương là loại tiền (xem currency.js), số âm là đổi bằng vật phẩm có mã đó. */
+const parseSale = (r) => ({ id: num(r.道具id), price: num(r.价格), currency: -num(r.购买货币类型) });
+const SALE_TABS = [
+  'Gemstone', 'Material', 'Buffshop', 'Integration', 'Crossserver', // ngọc, nguyên liệu, bùa, đổi điểm, liên server
+  'fcard', 'xiaocard', 'wuyingcard', 'SSScard', // thẻ chiêu mộ: thường, Akatsuki, Ngũ Ảnh, SSS
+  'Equiplevel60', 'Equiplevel80', 'Equiplevel100', 'Equiplevel120',
+  'EquipVIP50', 'EquipVIP90', 'EquipVIP100', // công thức rèn
+];
+
+/** Bảng của game có vài dòng trống không có mã. */
+const byId = (xml, tag, parse) => new Map([...records(xml, tag)].map(parse).filter((x) => x.id).map((x) => [x.id, x]));
 
 /** Thăng cấp nhẫn giả: mã hiện tại -> mã kế tiếp. */
 function parseUpgrades(xml) {
@@ -225,7 +264,13 @@ export function parseGameData(tables) {
       ...byId(item, '碎片', parseShard),
       ...byId(item, '宝石', parseGem),
       ...byId(item, '装备表', parseEquip),
+      ...byId(item, '合成配方', parseRecipe),
+      ...byId(item, 'buff道具', parseBoostItem),
+      ...byId(item, '藏宝图', parseItem(ITEM.TREASURE)),
+      ...byId(item, '图鉴卡', parsePortrait),
+      ...byId(item, '晶石', parseCrystal),
     ]),
+    boosts: byId(skill, '非战斗buff', parseBoost),
     sales: Object.fromEntries(SALE_TABS.map((tab) => [tab, [...records(npcsell, tab)].map(parseSale)])),
   };
 }

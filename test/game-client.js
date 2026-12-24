@@ -162,10 +162,38 @@ function readItem(r) {
     item.props = r.list(() => ({ type: r.int(), base: r.int(), count: r.int(), next: r.int() }));
     if (r.bool()) item.suit = { name: r.str(), items: r.list(() => r.int()), tips: r.list(() => ({ count: r.int(), talent: r.int(), effect: r.int() })) };
     item.gems = r.list(() => r.int());
-  } else if (type !== 11) throw new Error(`loại vật phẩm lạ ${type}`);
+  } else if (type === 4) {
+    item.materials = r.list(() => ({ id: r.int(), icon: r.int(), color: r.int(), name: r.str(), count: r.int() }));
+    [item.useLevel, item.productType] = r.ints(2);
+    r.int();
+    r.list(() => r.ints(4));
+  } else if (type === 5) {
+    item.boost = r.int();
+    r.ints(10);
+    r.str();
+    item.effects = r.list(() => ({ type: r.int(), value: r.float() }));
+    r.int();
+  } else if (type === 7) {
+    r.str();
+    r.str();
+    r.ints(2);
+  } else if (type === 8) r.ints(3);
+  else if (type === 9) r.ints(2);
+  else if (type !== 11) throw new Error(`loại vật phẩm lạ ${type}`);
   return item;
 }
 export const readGuidItem = whole((r) => ({ guid: r.str(), item: readItem(r) }));
+/** Giống ReqShowRecipeItemUISrvPtl. */
+export const readForge = whole((r) => {
+  const guid = r.str();
+  r.ints(2);
+  r.str();
+  r.ints(17);
+  const materials = r.list(() => ({ item: readItem(r), count: r.int() }));
+  r.ints(2);
+  const [base, plain, keepLevel, keepQuality, keepBoth] = Array.from({ length: 5 }, () => readItem(r));
+  return { guid, materials, base, plain, keepLevel, keepQuality, keepBoth };
+});
 export const readStore = whole((r) => {
   r.ints(2);
   return r.list(() => readItem(r));

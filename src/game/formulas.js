@@ -2,7 +2,7 @@
  * ƯỚC LƯỢNG: công thức gốc chỉ có trên server của nhà phát hành. Các số ở đây được chọn để
  * nhân vật cấp 1 ngang sức với quái đầu game trong bảng dữ liệu. Muốn chỉnh độ khó thì sửa ở đây.
  */
-export const MAX_LEVEL = 100;
+export const MAX_LEVEL = 120;
 export const expToNext = (level) => Math.round(80 * level ** 1.6 + 120);
 
 const growth = (level) => 1 + 0.12 * (level - 1);
@@ -19,16 +19,16 @@ export function ninjaStats(ninja, level, bonus = {}, traits = {}) {
   // Dưới mốc thì máu giảm chậm hơn hệ số, để đồng đội hạng thấp vẫn trụ được vài đòn.
   const vitality = ninja.hp / HERO_HP;
   const hp = 3325 * grow * (vitality < 1 ? vitality ** 0.55 : vitality);
-  const { body, ninjutsu, genjutsu, special } = ninja.rates;
-  const schools = [body * rate('body'), ninjutsu * rate('ninjutsu'), genjutsu * rate('genjutsu')];
-  const talent = special * rate('special');
+  const rating = (key) => (ninja.rates[key] + add(key)) * rate(key);
+  const schools = ['body', 'ninjutsu', 'genjutsu'].map(rating);
+  const talent = rating('special');
   return {
     hp: Math.round((hp + add('hp')) * rate('hp')),
     attack: schools.map((v, i) => Math.round(((v / 265) * 1050 * grow + add(`attack${i}`)) * rate('attack'))),
     defense: schools.map((v, i) => Math.round(((v / 265) * 620 * grow + add(`defense${i}`)) * rate('defense') * rate(`defense${i}`))),
     specialAttack: Math.round(((talent / 269) * 380 * grow + add('specialAttack')) * rate('specialAttack')),
     specialDefense: Math.round(((talent / 269) * 240 * grow + add('specialDefense')) * rate('specialDefense')),
-    speed: ninja.speed + add('speed'),
+    speed: Math.round((ninja.speed + add('speed')) * rate('speed')),
     chakra: Math.round((ninja.chakra + add('chakra')) * rate('chakra')) + (traits.startChakra ?? 0),
     ...Object.fromEntries(
       ['crit', 'toughness', 'hit', 'dodge', 'block', 'pierce', 'lethal'].map((key) => [
@@ -72,14 +72,21 @@ export function strengthen(monster, power) {
   };
 }
 
-/** Thưởng mỗi trận thắng: kinh nghiệm, vàng (mua ngọc), bạc, bí kỹ (nâng kỹ năng), số thẻ và uy danh (chiêu mộ, thăng cấp nhẫn giả). */
+/** Phần thưởng thêm, tăng nhanh dần từ cấp from. */
+export const lateBonus = (level, from, power, scale) => Math.round(scale * Math.max(0, level - from) ** power);
+
+/**
+ * Thưởng mỗi trận thắng: kinh nghiệm, vàng (mua ngọc), bạc, bí kỹ (nâng kỹ năng), số thẻ và uy danh (chiêu mộ, thăng cấp nhẫn giả).
+ * Điều kiện chiêu mộ là của game gốc, tính cho nhiều năm chơi online: riêng Naruto Cửu Vĩ và những người phải có trước
+ * cần 158 triệu uy danh. Vì vậy phần thưởng cấp cao tăng mạnh, để một người chơi vẫn gom đủ.
+ */
 export const monsterReward = ({ level }) => ({
   exp: Math.round(expToNext(level) / 7 + 20),
-  gold: 2 + Math.floor(level / 10),
-  silver: 500 + level * 400,
+  gold: 2 + Math.floor(level / 10) + lateBonus(level, 50, 1.2, 0.5),
+  silver: 500 + level * 400 + lateBonus(level, 40, 2.2, 60),
   arcana: 6 + level,
-  cards: 2 + Math.floor(level / 10),
-  fame: 40 + level * 25,
+  cards: 2 + Math.floor(level / 10) + lateBonus(level, 35, 1.1, 1),
+  fame: 40 + level * 25 + lateBonus(level, 45, 2.2, 25),
 });
 
 export const CHAKRA_MAX = 500;

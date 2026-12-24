@@ -1,3 +1,4 @@
+import { CURRENCY } from './currency.js';
 import { ITEM } from './data/tables.js';
 import { knownProp, resalePrice } from './equipment.js';
 
@@ -5,49 +6,68 @@ const MAX_BUY = 999;
 const PREVIEW_LEVELS = 20; // hiện trước trang bị sắp mặc được
 
 /** ƯỚC LƯỢNG: giá trang bị theo cấp yêu cầu. Cấp 60 trở lên của trang bị hiếm lấy giá trong bảng của game. */
-const WHITE_PRICE = { 1: 500, 20: 6000, 40: 25_000, 60: 60_000, 80: 140_000, 100: 300_000 };
+const WHITE_PRICE = { 1: 500, 20: 6000, 40: 25_000, 60: 60_000, 80: 140_000, 100: 300_000, 120: 600_000 };
 const RARE_PRICE = { 1: 600, 20: 6000, 40: 16_000 };
-const SPECIAL_SWORDS = { 10_002: 40_000, 10_003: 80_000, 10_004: 160_000 };
+/** Vũ khí đặc biệt không rèn được: ba thanh đầu game bán bằng điểm, số còn lại là quà sự kiện. */
+const SPECIAL_SWORDS = {
+  10_002: 40_000, 10_003: 80_000, 10_004: 160_000, 10_001: 2_000_000, 9014: 3_000_000, 9015: 3_000_000, 9060: 5_000_000, 9061: 5_000_000, 9062: 5_000_000,
+};
 const WEAPON_MARKUP = 1.4;
 const GOODS = [
   { id: 250_501, price: 2000, currency: 'fame' },
   { id: 250_502, price: 5000, currency: 'fame' },
   { id: 250_503, price: 12_000, currency: 'fame' },
   { id: 250_504, price: 25_000, currency: 'fame' },
+  { id: 250_506, price: 120_000, currency: 'fame' },
   { id: 250_042, price: 20, currency: 'gold' },
   { id: 250_041, price: 60, currency: 'gold' },
   { id: 250_040, price: 240, currency: 'gold' },
   { id: 250_101, price: 120, currency: 'gold' },
   { id: 250_106, price: 360, currency: 'gold' },
-  { id: 250_801, price: 40_000, currency: 'silver' },
-  { id: 250_802, price: 90_000, currency: 'silver' },
-  { id: 250_803, price: 180_000, currency: 'silver' },
 ];
+/** Thẻ mà bảng hàng của game không bán ở đâu: giá bằng số thẻ, theo hạng của nhẫn giả. */
+const CARD_PRICE = { 3: 20, 4: 100, 5: 300, 6: 600, 7: 2000, 8: 4000 };
+
+const POINTS = 24; // điểm tích lũy sự kiện, bản offline tính bằng vàng
+const GIFT_GOLD = 5; // lễ kim, client cũng gộp chung với vàng
+/** Mã tiền trong bảng hàng -> tên tiền, hoặc mã vật phẩm dùng để đổi. null nếu bản offline không có loại đó. */
+const currencyOf = (code) => (code < 0 ? -code : code === POINTS || code === GIFT_GOLD ? 'gold' : CURRENCY[code] ?? null);
 
 const priceOf = (item, prices) => Math.round(prices[item.useLevel] * (item.slot === 0 ? WEAPON_MARKUP : 1));
 const byLevelAndSlot = (a, b) => a.item.useLevel - b.item.useLevel || a.item.slot - b.item.slot;
+const unique = (rows) => rows.filter((r, i) => rows.findIndex((o) => o.item === r.item) === i);
 
 /** Các trang hàng cho một người chơi cấp level. */
-export function shopTabs({ items, sales }, level, recruitable) {
+export function shopTabs({ items, sales, recruits, ninjas }, level, recruitable) {
   const equips = [...items.values()].filter((i) => i.type === ITEM.EQUIP && i.useLevel <= level + PREVIEW_LEVELS);
   const row = (sale) => ({ ...sale, item: items.get(sale.id) });
-  // Bảng của game ghi mã tiền: 3 vàng, 6 uy danh, 22 số thẻ.
-  const fromGame = (tab, currency) => (sales[tab] ?? []).map(({ id, price }) => row({ id, price, currency })).filter((r) => r.item);
+  const fromGame = (...tabs) => tabs.flatMap((tab) => sales[tab] ?? [])
+    .map(({ id, price, currency }) => row({ id, price, currency: currencyOf(currency) }))
+    .filter((r) => r.item && r.currency);
 
   const white = equips.filter((i) => i.tier === 1 && WHITE_PRICE[i.useLevel])
     .map((item) => ({ item, price: Math.max(priceOf(item, WHITE_PRICE), resalePrice(item) + 1), currency: 'silver' }));
   const rare = [
     ...equips.filter((i) => i.tier === 3 && RARE_PRICE[i.useLevel]).map((item) => ({ item, price: priceOf(item, RARE_PRICE), currency: 'fame' })),
-    ...['Equiplevel60', 'Equiplevel80', 'Equiplevel100'].flatMap((tab) => fromGame(tab, 'fame')).filter((r) => equips.includes(r.item)),
+    ...fromGame('Equiplevel60', 'Equiplevel80', 'Equiplevel100', 'Equiplevel120').filter((r) => equips.includes(r.item)),
     ...equips.filter((i) => SPECIAL_SWORDS[i.id]).map((item) => ({ item, price: SPECIAL_SWORDS[item.id], currency: 'fame' })),
   ];
-  const families = new Set(recruitable.list.map(recruitable.familyOf));
+
+  // Thẻ của mọi nhân vật chiêu mộ được: theo bảng của game, ai không có trong đó thì bán bằng số thẻ.
+  const needed = new Set(recruitable.list.flatMap((id) => recruits.get(id).items.map((i) => i.id)));
+  const cards = fromGame('fcard', 'xiaocard', 'wuyingcard', 'SSScard').filter((r) => needed.has(r.item.id) || !r.item.ninja);
+  const missing = [...needed].filter((id) => !cards.some((r) => r.item.id === id)).map((id) => items.get(id)).filter((item) => ninjas.has(item?.ninja))
+    .map((item) => ({ item, price: CARD_PRICE[ninjas.get(item.ninja).rank], currency: 'cards' }));
+
+  const crossServer = fromGame('Crossserver').filter((r) => r.item.type === ITEM.MATERIAL && !r.item.ninja && !cards.some((c) => c.item === r.item));
   const tabs = [
     { key: 'equip', name: 'Trang bị', rows: white.sort(byLevelAndSlot) },
     { key: 'rare', name: 'Hàng hiếm', rows: rare.sort(byLevelAndSlot) },
-    { key: 'gem', name: 'Ngọc', rows: fromGame('Gemstone', 'gold').filter((r) => r.item.type === ITEM.GEM && knownProp(r.item.prop.type)) },
-    { key: 'card', name: 'Thẻ ninja', rows: fromGame('fcard', 'cards').filter((r) => families.has(recruitable.familyOf(r.item.ninja))) },
-    { key: 'goods', name: 'Đạo cụ', rows: GOODS.map(row).filter((r) => r.item) },
+    { key: 'forge', name: 'Công thức', rows: fromGame('EquipVIP50', 'EquipVIP90', 'EquipVIP100').filter((r) => r.item.type === ITEM.RECIPE) },
+    { key: 'gem', name: 'Ngọc', rows: fromGame('Gemstone').filter((r) => r.item.type === ITEM.GEM && knownProp(r.item.prop.type)) },
+    { key: 'card', name: 'Thẻ ninja', rows: [...cards, ...missing] },
+    { key: 'goods', name: 'Đạo cụ', rows: unique([...GOODS.map(row).filter((r) => r.item), ...fromGame('Material').filter((r) => r.price > 0), ...crossServer]) },
+    { key: 'boost', name: 'Bùa, bình', rows: fromGame('Buffshop', 'Integration').filter((r) => r.item.type !== ITEM.EQUIP) },
   ];
   return tabs.filter((t) => t.rows.length);
 }
@@ -84,15 +104,27 @@ export class Shop {
     else this.#buyNew(row, num);
   }
 
+  /** currency: tên tiền hoặc mã vật phẩm. Client chỉ tự kiểm tra tiền, nên thiếu vật phẩm thì phải báo. */
+  #charge(currency, amount) {
+    if (typeof currency === 'string') return this.pay({ [currency]: amount });
+    if (this.inventory.count(currency) >= amount) {
+      this.inventory.take(currency, amount);
+      return true;
+    }
+    const name = this.inventory.data.items.get(currency).name.replace(/<[^>]*>/g, '').trim();
+    this.session.notify('Chưa đủ nguyên liệu', `Cần ${amount} ${name}, bạn đang có ${this.inventory.count(currency)}. Thắng ở bãi luyện tập để kiếm thêm.`);
+    return false;
+  }
+
   #buyBack({ entry, price, currency }) {
-    if (!this.inventory.sold.includes(entry) || !this.pay({ [currency]: price })) return;
+    if (!this.inventory.sold.includes(entry) || !this.#charge(currency, price)) return;
     this.inventory.restore(entry);
     this.open({ fun: SOLD_TAB }); // vẽ lại trang, client không tự gỡ hàng đã mua
   }
 
   #buyNew({ item, price, currency }, num) {
     const count = item.maxStack === 1 ? Math.min(num, this.inventory.freeSlots) : num;
-    if (!this.pay({ [currency]: price * count })) return;
+    if (!this.#charge(currency, price * count)) return;
     this.inventory.add(item, count, { quality: item.qualities?.[0] });
     this.session.story?.happened('buy');
   }

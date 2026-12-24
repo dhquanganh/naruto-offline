@@ -168,7 +168,8 @@ describe('trong game', () => {
     const { start, change } = await startBattle(c);
     const [red] = start.red;
     const [blue] = start.blue;
-    assert.deepEqual([red.name, blue.name, start.pve, change.red, change.blue], ['naruto', 'Đồng đội', true, red.id, blue.id]);
+    assert.ok(['Đồng đội', 'Lão tướng'].includes(blue.name));
+    assert.deepEqual([red.name, start.pve, change.red, change.blue], ['naruto', true, red.id, blue.id]);
     assert.equal(red.guid, saved('naruto').id);
     assert.deepEqual(red.skills.map((s) => [s.id, s.index, s.qte]), [[1000, 0, false], [1010, 1, true]]);
 

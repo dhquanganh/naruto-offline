@@ -4,7 +4,7 @@ import { rollQuality, strengthenCost } from './equipment.js';
 const REFINE_LEVEL = 40; // client khóa trang Tẩy luyện trước cấp này
 const GEMS_PER_MERGE = 3;
 
-/** Cường hóa, tẩy luyện và ngọc. pay trừ tiền và báo client; changed được gọi sau khi một món đã đổi. */
+/** Cường hóa, tẩy luyện, ngọc và rèn. pay trừ tiền và báo client; changed được gọi sau khi một món đã đổi. */
 export class Workshop {
   constructor({ inventory, session, pay, changed }) {
     Object.assign(this, { inventory, session, pay, changed });
@@ -66,6 +66,35 @@ export class Workshop {
     entry.refined = null;
     this.#save(entry);
     this.session.send(this.msg.refineSaved(entry, issave));
+  }
+
+  // ---- Rèn trang bị đặc biệt từ công thức ----
+
+  /** Món dùng để rèn: ưu tiên món đang mặc, giống cách client tìm. */
+  #baseOf = ({ base }) => [...this.inventory.in('worn'), ...this.inventory.in('bag'), ...this.inventory.in('store')].find((e) => e.item.id === base);
+
+  openRecipe(entry) {
+    const { items } = this.inventory.data;
+    this.session.send(this.msg.forge(entry, this.#baseOf(entry.item) ?? { item: items.get(entry.item.base) }));
+  }
+
+  forge({ itemguid, holdlevel, holdquality, isuseyb }) {
+    const recipe = this.inventory.find(itemguid, 'bag');
+    if (recipe?.item.type !== ITEM.RECIPE) return;
+    const { base: baseId, makes, materials, keepLevel, keepQuality, skipMaterials } = recipe.item;
+    const base = this.#baseOf(recipe.item);
+    const product = this.inventory.data.items.get(makes);
+    if (!base || product.useLevel > this.session.character.level) return;
+    if (isuseyb ? !skipMaterials : !materials.every((m) => this.inventory.count(m.id) >= m.count + (m.id === baseId ? 1 : 0))) return;
+    const gold = (holdlevel ? keepLevel : 0) + (holdquality ? keepQuality : 0) + (isuseyb ? skipMaterials : 0);
+    if (!this.pay({ gold })) return;
+    const { wearer, level, quality, gems } = base;
+    this.inventory.consume(base);
+    this.inventory.consume(recipe);
+    if (!isuseyb) for (const m of materials) this.inventory.take(m.id, m.count);
+    for (const id of gems) this.inventory.add(this.inventory.data.items.get(id));
+    this.inventory.add(product, 1, { level: holdlevel ? level : 0, quality: holdquality ? quality : rollQuality(product) });
+    if (wearer) this.changed(base);
   }
 
   // ---- Ngọc ----

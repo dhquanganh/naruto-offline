@@ -29,6 +29,7 @@ const buff = (编号, 功能, extra) => xml('Buff', { 编号, 功能, 名称: `B
 const talent = (index, tips) => xml('talent', { index, name: `Thiên phú ${index}`, tips: tips.replaceAll('<', '&lt;').replaceAll('>', '&gt;') });
 const recruit = (index, extra) =>
   xml('zhaomu', { index, type: 0, C: 0, B: 0, A: 0, S: 0, require1: 0, require2: 0, dup1: 0, waste1: 0, waste2: 0, waste3: 0, level: 0, love1: 0, love2: 0, ...extra });
+const boost = (编号, extra) => xml('非战斗buff', { 编号, 名称: `Bùa ${编号}`, Icon: 1, Icon显示位置: 0, 等级: 1, 持续类型: 1, 持续时间: 3600, 清除方式: 0, 加成对象: 0, ...extra });
 const card = (编号, 武将) => xml('材料', { 编号, 道具名: `Thẻ ${编号}`, Icon编号: 编号, 名字颜色: 2, 出售类型: -22, 道具价格: 2, 可叠加上限: 999, 武将 });
 
 const equip = (编号, slot, extra) =>
@@ -51,6 +52,14 @@ export const GEM_ATTACK = 160000;
 export const GEM_HP = 160400;
 export const SHARD = 20020;
 export const SHARD_PRODUCT = 2;
+export const RECIPE = 150106;
+export const FORGED = 9034;
+export const BOOST_FLAT = 227016;
+export const BOOST_RATE = 227017;
+export const BOOST_OTHER = 227018; // tác dụng thuộc phần chưa có
+export const GIFT = 259506;
+export const TSU = 250200;
+export const VETERAN = 5040; // phải có MATE_NEXT trước, và không có trong bảng hàng nào
 /** Bộ sáu món màu xanh dương, cấp 1. */
 export const SET = [100103, 100113, 100123, 100133, 100143, 100153];
 
@@ -60,6 +69,7 @@ const TABLES = {
     ninja(MATE, { 名字: '&lt;b&gt;Đồng đội&lt;/b&gt;', 等级: 3, 外形: 500, 技能3: -900, 技能4: 0, 天赋: '4001' }),
     ninja(MATE_NEXT, { 名字: 'Đồng đội +1', 等级: 4, 外形: 500, 生命: 20000, 技能3: -900, 技能4: 0, 天赋: '4001' }),
     ninja(5030, { 外形: 999 }), // không có hình
+    ninja(VETERAN, { 名字: 'Lão tướng', 等级: 7, 外形: 500, 技能3: -900, 技能4: 0, 天赋: '4001' }),
     ...[10, 11, 12, 13, 15, 16, 9991, 9992].map(monster),
   ],
   skill: [
@@ -72,6 +82,9 @@ const TABLES = {
       Array.from({ length: 9 }, (_, i) => xml('禁术', { 技能编号: first + i, 名称: `Cấm thuật ${first + i}`, icon: 1, tips: '', 冷却CD回合: 6, 特效编号: 10, 附加效果1: 2, 命中概率1: 10000, buff伤害值1: 30 }))),
     buff(10001, 10001), buff(10002, 10003), buff(10053, 10102), buff(10055, 1003), buff(10051, 10100), buff(20, 23), buff(80, 10101),
     buff(101, 1103), buff(30001, 10103), buff(34, 10002), buff(100028, 31, { 属性叠加: 1 }),
+    boost(5065, { 类型: 7, 功能1: 45, 数值1: 1000, 功能2: 20010, 数值2: 0.5 }),
+    boost(5066, { 类型: 8, 功能1: 3, 数值1: 0.5 }),
+    boost(5067, { 类型: 9, 功能1: 20001, 数值1: 1015 }),
     talent(305, 'Chống đỡ +300 mỗi khi kỹ năng kích hoạt, tối đa 500<br>Thuộc tính có hiệu lực cho tất cả đồng đội chiến đấu'),
     talent(2010, 'Phong ấn kỹ năng bị động của kẻ địch.'),
     talent(100102, '3 món: Máu +1,600'), talent(100103, '4 món: Chakra +20'), talent(100104, '5 món: Sát thương kỹ năng +160'), talent(100105, '6 món: Tấn công thiên phú +160'),
@@ -81,10 +94,21 @@ const TABLES = {
     recruit(MATE, { type: 1, level: 3, waste2: '-2|1000', love1: `${MATE_CARD}|2` }),
     recruit(MATE_NEXT, { require1: MATE, C: 1, waste1: '-22|10', waste2: '-6|100', love1: `${SCROLL}|1` }),
     recruit(5030, { type: 1 }),
+    recruit(VETERAN, { type: 1, level: 5, C: 1, require1: MATE, love1: `90099|3` }),
     xml('levelup', { fighterid: MATE, level1: MATE_NEXT }),
   ],
   item: [
     card(MATE_CARD, MATE),
+    card(90099, VETERAN),
+    card(TSU, 0),
+    script(GIFT, { 脚本名: 'libao', Tips: 'Gói gồm:&lt;br&gt;Bạc*28 888&lt;br&gt;Cuộn thăng cấp nhẫn giả hạng B x3&lt;br&gt;Vé đua thú*9&lt;br&gt;Thẻ 90099*2' }),
+    script(290000 + MATE),
+    xml('合成配方', { 编号: RECIPE, 道具名: 'Công thức', Icon编号: 1, 名字颜色: 6, 使用等级: 1, 出售类型: -2, 道具价格: 100, 可叠加上限: 999, 合成前道具: SWORD, 合成道具ID: FORGED, 材料1: TSU, 数量1: 20, 材料2: 0, 数量2: 0, 保留强化: 200, 保留品质: 300, 元宝合成: 5000 }),
+    equip(FORGED, 0, { 装备品质: 6, 颜色: 6, 随机品质: '20' }),
+    ...[[BOOST_FLAT, 5065], [BOOST_RATE, 5066], [BOOST_OTHER, 5067]].map(([编号, buff编号]) => xml('buff道具', { 编号, 道具名: `Bùa ${编号}`, Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号, 可叠加上限: 999 })),
+    xml('藏宝图', { 编号: 230001, 道具名: 'Sách', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1 }),
+    xml('晶石', { 编号: 120001, 道具名: 'Tinh thể', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1, 查克拉: 30, 碎片: 0 }),
+    xml('图鉴卡', { 编号: 300000, 道具名: 'Thẻ hình', Icon编号: 1, 出售类型: -9, 道具价格: 5, 可叠加上限: 3, 怪物Appr: 1028, 属性1: 37, 数值1: 2 }),
     ...[SCROLL, 291011, 250040, 250041, 250042, 250101, 259002, 250095].map((id) => script(id)),
     script(259001),
     script(250801, { 使用等级: 40 }),
@@ -95,7 +119,7 @@ const TABLES = {
     gem(GEM_ATTACK, 1, 1, 45), gem(GEM_ATTACK + 1, 1, 2, 45), gem(GEM_HP, 5, 1, 3), gem(161700, 15, 1, 1111),
     xml('碎片', { 编号: SHARD, 名字颜色: 1, 道具名: 'Mảnh', Icon编号: 30002, 出售类型: -2, 道具价格: 10, 合成装备ID: SHARD_PRODUCT, 可叠加上限: 4 }),
   ],
-  npcsell: [sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6)],
+  npcsell: [sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6), sale('SSScard', MATE_NEXT, 1, -6), sale('EquipVIP50', RECIPE, 30, TSU)],
 };
 export const COMPRESS_XML = Object.entries(TABLES).map(([name, rows]) => `<config>${rows.join('')}</config>${name}\r\n`).join('@');
 

@@ -74,7 +74,7 @@ export class Story {
     const claimed = this.log.claim(id);
     if (!claimed) return;
     const { quest, added } = claimed;
-    session.reward(quest.reward, this.#items(quest));
+    session.reward({ ...quest.reward, exp: Math.round((quest.reward.exp ?? 0) * session.team.boosts.questExp) }, this.#items(quest));
     if (quest.objective.type === 'scene' && session.place.key !== TOWN) session.enterPlace(TOWN);
     session.send(msg.deleteTask(quest.id));
     for (const q of added) session.send(msg.addTask(this.#task(q), this.game));

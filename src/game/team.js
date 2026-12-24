@@ -1,6 +1,7 @@
 import * as teamModel from '../models/team.model.js';
 import { pay } from '../services/character.service.js';
 import { CURRENCY } from './currency.js';
+import { Boosts } from './boosts.js';
 import { wornEffects } from './equipment.js';
 import { battleScore, ninjaStats } from './formulas.js';
 import { Inventory } from './inventory.js';
@@ -27,6 +28,7 @@ export class Team {
     this.owned = new Set(store.listNinjas(id));
     this.formation = store.getFormation(id) ?? [MAIN, 0, 0];
     this.inventory = new Inventory(session);
+    this.boosts = new Boosts(session);
   }
 
   // ---- Thông tin từng người ----
@@ -35,17 +37,17 @@ export class Team {
   #name = (id, ninja) => (id === MAIN ? this.character.name : plainName(ninja.name));
   #skillIds = ({ slots }) => slots.map((id, i) => Math.abs(id) + Math.max(0, this.book.levels[i] - 1));
 
-  #member(id, bonus = this.book.bonus) {
+  #member(id, bonus = this.book.bonus, boost = this.boosts.effects()) {
     const ninja = this.#record(id);
     const { self, team } = traitsOf(ninja.talents, this.game.data.talents);
     const worn = this.inventory.wornBy(id);
     const gear = wornEffects(worn, this.game.data);
-    const traits = { self: combine(self, gear.traits), team };
+    const traits = { self: combine(self, gear.traits, boost.traits), team };
     return {
       id,
       ninja,
       name: this.#name(id, ninja),
-      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus), traits.self),
+      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus), traits.self),
       skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),
       traits,
       worn,
@@ -55,7 +57,8 @@ export class Team {
   /** Mọi người đang có, nhân vật chính đứng đầu. */
   get members() {
     const { bonus } = this.book;
-    return [MAIN, ...this.owned].map((id) => this.#member(id, bonus));
+    const boost = this.boosts.effects();
+    return [MAIN, ...this.owned].map((id) => this.#member(id, bonus, boost));
   }
 
   /** Những người ra trận, theo thứ tự vị trí. */
@@ -171,7 +174,7 @@ export class Team {
     const ranks = this.#countByRank();
     if (!need || this.character.level < need.level) return false;
     if (Object.entries(need.owned).some(([rank, count]) => ranks[rank - 3] < count)) return false;
-    if (!need.requires.every((r) => this.owned.has(r))) return false;
+    if (!need.requires.every((r) => [...this.owned].some((id) => this.game.recruitable.covers(id, r)))) return false;
     if (!need.items.every((i) => this.inventory.count(i.id) >= i.count)) return false;
     const costs = {};
     for (const { type, amount } of need.costs) {
@@ -187,7 +190,18 @@ export class Team {
     const { recruitable } = this.game;
     const family = recruitable.familyOf(fightid);
     if (!recruitable.list.includes(fightid) || [...this.owned].some((id) => recruitable.familyOf(id) === family)) return;
-    if (!this.#payFor(fightid)) return;
+    if (this.#payFor(fightid)) this.#join(fightid);
+  }
+
+  /** Thẻ chiêu mộ tức thời: không cần điều kiện. Trả về false nếu đã có người này. */
+  recruitNow(id) {
+    const { recruitable } = this.game;
+    if (!recruitable.canUse(id) || [...this.owned].some((o) => recruitable.familyOf(o) === recruitable.familyOf(id))) return false;
+    this.#join(id);
+    return true;
+  }
+
+  #join(fightid) {
     this.owned.add(fightid);
     this.store.addNinja(this.character.id, fightid);
     this.#joined(fightid);

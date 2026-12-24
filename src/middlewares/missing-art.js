@@ -3,6 +3,7 @@ import path from 'node:path';
 
 const SKILL_ICON = /^(\/[\w-]+\/Resource\/icon\/skill)\/(\d{1,7})\.png$/;
 const ITEM_ICON = /^(\/[\w-]+\/Resource\/icon)\/(\d{1,7})\.png$/;
+const BATTLE_ART = /^\/[\w-]+\/Resource\/creature\/(\d{1,6})\/(fight|d04)\.swf$/;
 const HERO_PORTRAIT = /^(\/[\w-]+\/Resource\/creature)\/([1-6])\/(99\d{3}\.swf)$/;
 
 /** Các cấp của một kỹ năng có mã liền nhau theo nhóm 10. Trả về những file dùng thay được, gần nhất đứng trước. */
@@ -48,11 +49,16 @@ const portraits = (folder, hero, file) => [2, 4].map((step) => `${folder}/${((Nu
 
 /**
  * Người chơi chỉ có những hình mà launcher từng tải về, nên hay thiếu icon của các cấp kỹ năng cao và chân dung
- * của hệ phái chưa chơi, icon của trang bị chưa gặp. Đứng sau phần file tĩnh: thiếu hình nào thì trả hình gần giống nhất.
+ * của hệ phái chưa chơi, icon của trang bị chưa gặp, hai file chiến đấu của vài nhân vật (dựng lại từ hình bản đồ). Đứng sau phần file tĩnh: thiếu hình nào thì trả hình gần giống nhất.
  */
-export function missingArt(gameFilesDir) {
+export function missingArt(gameFilesDir, art) {
   return (req, res, next) => {
     if (req.method !== 'GET') return next();
+    const battle = BATTLE_ART.exec(req.path);
+    if (battle) {
+      const built = art?.battleFile(Number(battle[1]), `${battle[2]}.swf`);
+      return built ? res.type('swf').send(built) : next();
+    }
     const icon = SKILL_ICON.exec(req.path);
     const item = ITEM_ICON.exec(req.path);
     const portrait = HERO_PORTRAIT.exec(req.path);

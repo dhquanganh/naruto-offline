@@ -3,7 +3,7 @@
 Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
 **Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, nói chuyện với NPC, làm nhiệm vụ cốt truyện, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
-**Chưa có:** rèn vũ khí đặc biệt, vật phẩm tăng sức tạm thời, linh thú, phó bản, cốt truyện sau bài kiểm tra chuông của Kakashi. Bấm vào những chỗ này sẽ không có phản hồi.
+**Chưa có:** linh thú, bát môn, biến hình, bang hội, phó bản, cốt truyện sau bài kiểm tra chuông của Kakashi. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Chơi trên Windows
 
@@ -48,7 +48,7 @@ Thêm hoặc sửa nhiệm vụ trong `src/game/data/quests.js`; khu vực, NPC 
 
 - **Kỹ năng:** mỗi cấp có 7 điểm thuộc tính, mở đủ rồi bấm vòng tròn giữa để lên cấp. Trả bằng *bí kỹ*. Nâng kỹ năng số N là nâng cho mọi đồng đội. Kỹ năng 3 mở ở cấp 5, kỹ năng 4 ở cấp 10.
 - **Cấm thuật:** trang thứ hai của bảng Kỹ năng, mở từ cấp 15. Kích hoạt xong thì kéo vào ô ở trên để mang vào trận.
-- **Chiêu mộ:** Đội hình → *Recruit partner*. Mỗi người cần cấp, bạc và thẻ riêng. Thắng ai ở bãi luyện tập thì có thể nhận thẻ của người đó.
+- **Chiêu mộ:** Đội hình → *Recruit partner*, đủ 59 nhân vật của bảng gốc, từ Ebisu tới Madara Lục Đạo. Điều kiện giữ nguyên: cấp, tiền, thẻ, và người cấp cao thì phải có sẵn đồng đội khác ở một bậc nào đó. Thẻ mua ở *Shop* hoặc nhận khi thắng chính người đó ở bãi luyện tập.
 - **Thăng cấp nhẫn giả:** cũng trong bảng Chiêu mộ, cần *uy danh*, *số thẻ* và cuộn thăng cấp, đều có ở bãi luyện tập.
 - **Đội hình:** ba người ra trận lần lượt theo số vị trí, người trước gục thì người sau vào.
 
@@ -59,7 +59,9 @@ Thêm hoặc sửa nhiệm vụ trong `src/game/data/quests.js`; khu vực, NPC 
 - **Tẩy luyện:** trang thứ hai của bảng Cường hóa, mở từ cấp 40. Quay lại phẩm chất C đến SSS, xem kết quả rồi mới chọn giữ hay bỏ.
 - **Ngọc** (*Gem*): khảm vào trang bị, tháo ra không mất. Ba viên cùng loại ghép thành một viên cấp cao hơn.
 - **Cửa hàng** (*Shop*): trang bị thường mua bằng bạc, hàng hiếm bằng uy danh, ngọc và rương bằng vàng, thẻ ninja bằng số thẻ. Đồ vừa bán nằm ở trang *Chuộc lại* cho tới khi thoát game.
-- **Bãi luyện tập** rơi trang bị, rương, ngọc; từ cấp 60 có thêm mảnh trang bị, gom đủ thì tự ghép.
+- **Rèn:** mua công thức ở trang *Công thức*, bấm đúp để mở bảng rèn. Cần món gốc và nguyên liệu; trả thêm vàng thì giữ được cấp cường hóa và phẩm chất.
+- **Bùa tăng sức:** bấm đúp để dùng, có tác dụng với cả đội trong thời gian ghi trên bùa, thoát game vẫn tính giờ.
+- **Bãi luyện tập** rơi trang bị, rương, ngọc; từ cấp 60 có thêm mảnh trang bị, gom đủ thì tự ghép. Tsu (cấp 50), Thiên địa ngọc bài (60), Tinh túy lục đạo (65) và Tinh túy vĩ thú (85) trận nào cũng có.
 - **Gói Ninja** có sẵn trong túi: mỗi mốc cấp mở được một gói.
 - Túi 108 ô, kho 162 ô. Túi đầy thì đồ mới vào kho.
 
@@ -91,10 +93,13 @@ src/
     team.js             đồng đội, đội hình, chiêu mộ
     inventory.js        túi, kho, đồ đang mặc, bán và chuộc lại
     equipment.js        chỉ số trang bị, bộ trang bị, phẩm chất, giá cường hóa
-    workshop.js         cường hóa, tẩy luyện, ngọc
+    workshop.js         cường hóa, tẩy luyện, ngọc, rèn
     shop.js             các trang hàng và giá
     skill-book.js       cấp kỹ năng, cấm thuật và chỉ số cộng thêm
     recruitable.js      ai chiêu mộ được, ai làm đối thủ luyện tập
+    boosts.js           bùa tăng sức có thời hạn
+    gift-text.js        đọc nội dung hộp quà từ câu mô tả
+    art/                dựng lại hình chiến đấu còn thiếu từ hình trên bản đồ
     loadout.js, loot.js thanh kỹ năng trong trận; đồ rơi và hộp quà
     formulas.js         chỉ số, sát thương, kinh nghiệm (ước lượng, sửa ở đây)
     battle/             luật trận đấu: battle.js, combatant.js (một người), buffs.js, traits.js (thiên phú), encode.js
@@ -149,6 +154,8 @@ npm run user -- reset-password <tên>
 - Gói `OPENED_UIS` kèm danh sách hướng dẫn đã xem. Bỏ trống thì màn hướng dẫn của client khóa bảng vừa mở.
 - Client tự dời vật phẩm vào ô trống đầu tiên rồi gửi lại vị trí cả túi, nên `inventory.js` chọn ô theo đúng cách đó.
 - Bản client này thiếu một dòng khai báo ở hai chỗ trong cửa hàng (hộp xác nhận mua, trang chuộc lại). Cách tránh nằm ở hàm `shop` trong `item-messages.js`.
+- Mười bốn nhân vật (Konan, Killer Bee, Tobirama...) thiếu `fight.swf` và `d04.swf` trong cache của launcher. `art/battle-art.js` dựng hai file này từ dáng đứng và dáng chạy trên bản đồ của chính người đó. Có file gốc thì server tự dùng file gốc.
+- Điều kiện chiêu mộ nằm trong bảng mà client tự kiểm tra, nên không giảm được từ server. Muốn nhanh hay chậm hơn thì chỉnh phần thưởng: `monsterReward` trong `formulas.js`, `SUPPLIES` trong `loot.js`.
 - Client chỉ có những hình mà launcher từng tải. `data/art.js` lo hoạt ảnh trận, `middlewares/missing-art.js` lo icon kỹ năng, icon vật phẩm và chân dung.
 - Client chỉ đọc được gói tối đa 32.767 byte.
 - Muốn đổi cấu trúc bảng thì thêm một phần tử vào cuối `MIGRATIONS` trong `config/db.js`, không sửa phần tử cũ.
