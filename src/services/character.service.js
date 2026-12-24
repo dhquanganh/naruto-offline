@@ -3,6 +3,7 @@ import { MAX_LEVEL, expToNext } from '../game/formulas.js';
 import { STARTER_PACK } from '../game/loot.js';
 import * as Character from '../models/character.model.js';
 import * as Item from '../models/item.model.js';
+import { addNinja, listNinjas } from '../models/team.model.js';
 import { HttpError } from '../utils/http-error.js';
 
 /** Mã nhân vật chính trong bảng dữ liệu: 1-2 thể thuật, 3-4 nhẫn thuật, 5-6 ảo thuật (nam, nữ). */
@@ -26,6 +27,17 @@ export function createCharacter(ownerId, { name, school, sex }) {
 
 export function deleteCharacter(ownerId, id) {
   if (!Character.remove(ownerId, id)) throw new HttpError(404, 'CHARACTER_NOT_FOUND', 'Không tìm thấy nhân vật');
+}
+
+/**
+ * Cho nhân vật mọi nhẫn giả chiêu mộ được mà chưa có, dùng để thử nghiệm. Người đã có thì giữ nguyên bậc.
+ * Trả về số người vừa thêm.
+ */
+export function giveAllNinjas(character, { list, familyOf }) {
+  const owned = new Set(listNinjas(character.id).map(familyOf));
+  const missing = list.filter((id) => !owned.has(id));
+  for (const id of missing) addNinja(character.id, id);
+  return missing.length;
 }
 
 export const savePosition = (character, position) => Character.savePosition(character.id, position);

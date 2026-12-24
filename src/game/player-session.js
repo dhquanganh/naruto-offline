@@ -206,6 +206,7 @@ export class PlayerSession {
     this.#sendRole(this.team);
     this.enterPlace(TOWN);
     this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
+    if (this.team.owned.size) this.story.happened('recruit'); // có đồng đội từ trước thì nhiệm vụ chiêu mộ coi như xong
   }
 
   #sendRole(team) {

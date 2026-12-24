@@ -139,7 +139,10 @@ Tài khoản và nhân vật nằm trong `data/game.db`, tự tạo khi chạy l
 ```bash
 npm run user -- set-role <tên> admin
 npm run user -- reset-password <tên>
+npm run user -- full-ninja <tên>
 ```
+
+`full-ninja` cho nhân vật mọi nhẫn giả chiêu mộ được, không cần điều kiện, để thử nghiệm. Trên Windows, bấm đúp **`full-ninja.bat`** là làm việc này cho tài khoản `admin`.
 
 ## Lưu ý khi viết tiếp
 

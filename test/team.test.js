@@ -4,7 +4,8 @@ import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { MATE, MATE_CARD, MATE_NEXT, SCROLL, VETERAN } from './fixtures.js';
 import { readAllFighters, readBattle, readCatalog, readFormationInfo, readPacket, readPlayerPart, readRecruits, readRole, readTaskUpdate } from './game-client.js';
-import { cell, newPlayer, reloadWith, saved, toTraining, win } from './game-player.js';
+import { findByOwner, giveAllNinjas } from '../src/services/character.service.js';
+import { cell, newPlayer, reloadWith, saved, server, toTraining, win } from './game-player.js';
 
 const change = (values) => (id) =>
   sql(`UPDATE characters SET ${Object.keys(values).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(values), id);
@@ -140,6 +141,17 @@ describe('đồng đội', () => {
     c = await reloadWith(c, 'naruto', own(MATE_NEXT));
     c.send(C2S.RECRUIT, { fightid: VETERAN, buytype: 0 });
     assert.deepEqual((await fighters(c)).map((f) => f.id), [1, MATE_NEXT, VETERAN]);
+  });
+
+  it('cho đủ mọi nhẫn giả để thử nghiệm: giữ bậc đang có, chạy lại không thêm trùng', async () => {
+    let c = await newPlayer('naruto');
+    const character = () => findByOwner(saved('naruto').owner_id);
+    c = await reloadWith(c, 'naruto', (id) => {
+      sql('INSERT INTO character_ninjas VALUES (?, ?)').run(id, MATE_NEXT);
+      assert.equal(giveAllNinjas(character(), server.game.recruitable), 1);
+      assert.equal(giveAllNinjas(character(), server.game.recruitable), 0);
+    });
+    assert.deepEqual(readRole(c.role).fighters.map((f) => f.id), [1, VETERAN, MATE_NEXT]);
   });
 
   it('chiêu mộ: trừ tiền và thẻ, tự vào đội, đánh cùng', async () => {
