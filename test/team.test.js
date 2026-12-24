@@ -8,7 +8,7 @@ import { cell, newPlayer, reloadWith, saved, toTraining, win } from './game-play
 
 const change = (values) => (id) =>
   sql(`UPDATE characters SET ${Object.keys(values).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(values), id);
-const giveItem = (id, item, count) => sql('INSERT INTO character_items VALUES (?, ?, ?)').run(id, item, count);
+const giveItem = (id, item, count) => sql('INSERT INTO items (character_id, item_id, count) VALUES (?, ?, ?)').run(id, item, count);
 
 const fighters = async (c) => readAllFighters(await c.expect(S2C.ALL_FIGHTERS));
 const formation = async (c) => readFormationInfo(await c.expect(S2C.FORMATION)).map((p) => p.id);
@@ -122,15 +122,16 @@ describe('đồng đội', () => {
     const { counts, ninjas } = await recruits(c);
     assert.deepEqual(counts, [0, 0, 0, 0]);
     assert.deepEqual(ninjas.map((n) => [n.id, n.owned]), [[1, true], [MATE, false]]);
-    assert.deepEqual(readPacket(c.history.find((m) => m.cmd === S2C.PACKET_INFO).body).map((i) => [i.type, i.id, i.count]), [[3, MATE_CARD, 3], [6, SCROLL, 1]]);
+    assert.deepEqual(readPacket(c.history.find((m) => m.cmd === S2C.PACKET_INFO).body).map((i) => [i.type, i.id, i.count]), [[6, 259001, 1], [3, MATE_CARD, 3], [6, SCROLL, 1]]);
   });
 
   it('chiêu mộ: trừ tiền và thẻ, tự vào đội, đánh cùng', async () => {
     let c = await ready();
     c.send(C2S.RECRUIT, { fightid: MATE, buytype: 0 });
+    const { item } = await c.json(S2C.ITEM_CHANGED);
+    assert.deepEqual([item.id, item.c, item.pos], [MATE_CARD, 1, -1]);
     assert.deepEqual((await fighters(c)).map((f) => [f.id, f.name]), [[1, 'naruto'], [MATE, 'Đồng đội']]);
     assert.equal(readPlayerPart(await c.expect(S2C.PLAYER_PART)).silver, '4000');
-    assert.equal(readPacket(await c.expect(S2C.PACKET_INFO)).find((i) => i.id === MATE_CARD).count, 1);
     const { counts, ninjas } = readRecruits(await c.expect(S2C.RECRUIT_LIST));
     assert.deepEqual([counts[0], ninjas.find((n) => n.id === MATE)], [1, { school: 0, id: MATE, owned: true, skills: [{ id: 1000, level: 1 }, { id: 1010, level: 1 }, { id: 900, level: 0 }], next: MATE_NEXT }]);
     const catalog = readCatalog(c.history.findLast((m) => m.cmd === S2C.NINJA_CATALOG).body);

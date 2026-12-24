@@ -13,7 +13,7 @@ const CLOSE = '@close';
 export class Story {
   constructor(session, store = questModel) {
     this.session = session;
-    this.places = session.game.places;
+    this.game = session.game;
     this.log = new QuestLog(session.character.id, store);
     this.drama = null; // phân cảnh client đang diễn: { id, onEnd }
     this.bossBeaten = false;
@@ -21,14 +21,14 @@ export class Story {
 
   /** Vật phẩm thưởng của nhiệm vụ, dạng { item, count }. */
   #items = ({ reward }) =>
-    Object.entries(reward.items ?? {}).map(([id, count]) => ({ item: this.session.game.data.items.get(Number(id)), count })).filter((i) => i.item);
+    Object.entries(reward.items ?? {}).map(([id, count]) => ({ item: this.game.data.items.get(Number(id)), count })).filter((i) => i.item);
 
   #task = (quest) => ({ quest, progress: this.log.progress(quest), goal: this.log.goal(quest), items: this.#items(quest) });
   #talkQuest = (npcId) => this.log.pending((o) => o.type === 'talk' && o.npc === npcId)[0];
   hasQuestFor = (npcId) => Boolean(this.#talkQuest(npcId));
 
   sendTasks() {
-    this.session.send(msg.taskList(this.log.active().map(this.#task), this.places));
+    this.session.send(msg.taskList(this.log.active().map(this.#task), this.game));
   }
 
   // ---- NPC ----
@@ -77,7 +77,7 @@ export class Story {
     session.reward(quest.reward, this.#items(quest));
     if (quest.objective.type === 'scene' && session.place.key !== TOWN) session.enterPlace(TOWN);
     session.send(msg.deleteTask(quest.id));
-    for (const q of added) session.send(msg.addTask(this.#task(q), this.places));
+    for (const q of added) session.send(msg.addTask(this.#task(q), this.game));
     session.refreshNpcs();
   }
 
@@ -119,7 +119,7 @@ export class Story {
     else this.#advance(quest);
   }
 
-  /** Người chơi vừa làm một việc trong bảng của client, ví dụ 'skill' hoặc 'recruit'. */
+  /** Người chơi vừa làm một việc trong bảng của client, ví dụ 'skill', 'recruit' hoặc 'equip'. */
   happened(event) {
     for (const quest of this.log.pending((o) => o.type === 'do' && o.event === event)) this.#advance(quest);
   }

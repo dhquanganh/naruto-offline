@@ -368,7 +368,7 @@ describe('nhiệm vụ', () => {
 
   it('nhiệm vụ luyện tập đếm số trận thắng và làm lại được', async () => {
     const c = await at(5);
-    assert.deepEqual(c.tasks.map((t) => [t.id, t.kind]), [[5, 0], [100, 1]]);
+    assert.deepEqual(c.tasks.map((t) => [t.id, t.kind]), [[5, 0], [103, 1], [100, 1]]);
     c.send(C2S.CALL_FUNCTION, { guide: 'quest_100' });
     await c.expect(S2C.SELF_OBJECT);
     const counts = [];

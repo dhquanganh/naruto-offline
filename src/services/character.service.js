@@ -1,6 +1,8 @@
 import { isUniqueViolation } from '../config/db.js';
 import { MAX_LEVEL, expToNext } from '../game/formulas.js';
+import { STARTER_PACK } from '../game/loot.js';
 import * as Character from '../models/character.model.js';
+import * as Item from '../models/item.model.js';
 import { HttpError } from '../utils/http-error.js';
 
 /** Mã nhân vật chính trong bảng dữ liệu: 1-2 thể thuật, 3-4 nhẫn thuật, 5-6 ảo thuật (nam, nữ). */
@@ -13,7 +15,9 @@ export const draft = (heroId, sex) => ({ id: '', name: '', heroId, sex, level: 1
 
 export function createCharacter(ownerId, { name, school, sex }) {
   try {
-    return Character.create({ ownerId, name, sex, heroId: heroIdFor(school, sex) });
+    const character = Character.create({ ownerId, name, sex, heroId: heroIdFor(school, sex) });
+    Item.insert(character.id, { itemId: STARTER_PACK });
+    return character;
   } catch (err) {
     if (isUniqueViolation(err)) throw new HttpError(409, 'NAME_TAKEN', 'Tên nhân vật đã có người dùng');
     throw err;

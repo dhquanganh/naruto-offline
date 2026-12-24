@@ -7,6 +7,7 @@ import { ArtLibrary } from './data/art.js';
 import { loadGameData } from './data/tables.js';
 import { PLACES } from './data/world.js';
 import { strengthen } from './formulas.js';
+import { createItemWriter } from './item-messages.js';
 import { Recruitable } from './recruitable.js';
 import { PlayerSession } from './player-session.js';
 import { TicketStore } from './tickets.js';
@@ -29,6 +30,7 @@ export class GameServer {
     this.data = data;
     this.art = art;
     this.recruitable = new Recruitable(data, art);
+    this.itemMsg = createItemWriter(data);
     this.places = places;
     this.allowedHosts = allowedHosts;
     this.onUnknown = onUnknown;

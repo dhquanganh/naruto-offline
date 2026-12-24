@@ -9,7 +9,7 @@ const growth = (level) => 1 + 0.12 * (level - 1);
 const HERO_HP = 17_500; // hệ số máu của nhân vật chính hệ thể thuật, dùng làm mốc
 
 /**
- * Chỉ số cuối của một nhẫn giả. bonus: chỉ số cộng thêm từ điểm kỹ năng (xem skills.js);
+ * Chỉ số cuối của một nhẫn giả. bonus: chỉ số cộng thêm từ điểm kỹ năng và trang bị (skill-book.js, equipment.js);
  * traits: thiên phú của chính người đó (xem battle/traits.js).
  */
 export function ninjaStats(ninja, level, bonus = {}, traits = {}) {
@@ -28,8 +28,8 @@ export function ninjaStats(ninja, level, bonus = {}, traits = {}) {
     defense: schools.map((v, i) => Math.round(((v / 265) * 620 * grow + add(`defense${i}`)) * rate('defense') * rate(`defense${i}`))),
     specialAttack: Math.round(((talent / 269) * 380 * grow + add('specialAttack')) * rate('specialAttack')),
     specialDefense: Math.round(((talent / 269) * 240 * grow + add('specialDefense')) * rate('specialDefense')),
-    speed: ninja.speed,
-    chakra: Math.round(ninja.chakra * rate('chakra')) + (traits.startChakra ?? 0),
+    speed: ninja.speed + add('speed'),
+    chakra: Math.round((ninja.chakra + add('chakra')) * rate('chakra')) + (traits.startChakra ?? 0),
     ...Object.fromEntries(
       ['crit', 'toughness', 'hit', 'dodge', 'block', 'pierce', 'lethal'].map((key) => [
         key,
@@ -72,9 +72,10 @@ export function strengthen(monster, power) {
   };
 }
 
-/** Thưởng mỗi trận thắng: kinh nghiệm, bạc, bí kỹ (nâng kỹ năng), số thẻ và uy danh (chiêu mộ, thăng cấp nhẫn giả). */
+/** Thưởng mỗi trận thắng: kinh nghiệm, vàng (mua ngọc), bạc, bí kỹ (nâng kỹ năng), số thẻ và uy danh (chiêu mộ, thăng cấp nhẫn giả). */
 export const monsterReward = ({ level }) => ({
   exp: Math.round(expToNext(level) / 7 + 20),
+  gold: 2 + Math.floor(level / 10),
   silver: 500 + level * 400,
   arcana: 6 + level,
   cards: 2 + Math.floor(level / 10),

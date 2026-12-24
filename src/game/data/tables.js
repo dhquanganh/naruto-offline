@@ -142,20 +142,49 @@ const parseRecruit = (r) => ({
   items: pairs(numbered(r, 'love', 4)).map(([id, count]) => ({ id, count })),
 });
 
-const ITEM_MATERIAL = 3;
-const ITEM_SCRIPT = 6;
+/** Loại vật phẩm, trùng với mã loại của client. */
+export const ITEM = { EQUIP: 1, MATERIAL: 3, SCRIPT: 6, SHARD: 10, GEM: 11 };
+
 const parseItem = (type) => (r) => ({
   id: num(r.编号),
   type,
   name: r.道具名,
   icon: num(r.Icon编号),
-  color: num(r.名字颜色),
+  color: num(r.名字颜色 ?? r.颜色),
   useLevel: num(r.使用等级),
   sellType: num(r.出售类型),
   price: num(r.道具价格),
   maxStack: num(r.可叠加上限) || 1,
   ninja: num(r.武将), // thẻ này dùng để chiêu mộ ai
 });
+
+const parseEquip = (r) => ({
+  ...parseItem(ITEM.EQUIP)(r),
+  slot: num(r.道具类型), // 0 vũ khí, 1 áo, 2 đai lưng, 3 dây chuyền, 4 băng trán, 5 bùa
+  tier: num(r.装备品质), // 1 trắng ... 5 vàng, 6 đặc biệt, 0 đồ cũ
+  suit: num(r.套装编号),
+  props: [1, 2, 3].map((i) => ({ type: num(r[`属性类型${i}`]), base: num(r[`属性值${i}`]), growth: num(r[`成长值${i}`]) })).filter((p) => p.type),
+  qualities: (r.随机品质 ?? '0').split('|').map(num),
+  costFactor: num(r.强化品质等级) || 1,
+  refineCost: num(r.洗炼消耗?.split('|')[1]),
+  sockets: num(r.镶嵌位),
+});
+
+/** Mảnh trang bị: gom đủ một chồng thì ghép thành trang bị. */
+const parseShard = (r) => ({ ...parseItem(ITEM.SHARD)(r), makes: num(r.合成装备ID) });
+
+const parseGem = (r) => ({
+  ...parseItem(ITEM.GEM)(r),
+  useLevel: num(r.需求等级),
+  family: num(r.类型), // mỗi trang bị chỉ khảm một viên mỗi loại
+  level: num(r.级别),
+  prop: { type: num(r.属性1), value: num(r.数值1) },
+  mergeCost: num(r.消耗价格),
+});
+
+/** Một dòng hàng của NPC. currency: loại tiền, xem currency.js. */
+const parseSale = (r) => ({ id: num(r.道具id), price: num(r.价格), currency: -num(r.购买货币类型) });
+const SALE_TABS = ['Gemstone', 'fcard', 'Equiplevel60', 'Equiplevel80', 'Equiplevel100'];
 
 const byId = (xml, tag, parse) => new Map([...records(xml, tag)].map(parse).map((x) => [x.id, x]));
 
@@ -179,7 +208,7 @@ export function parseGameData(tables) {
     if (!xml) throw new Error(`thiếu bảng ${name}`);
     return xml;
   };
-  const [config, skill, recruit, item] = ['config', 'skill', 'zhaomu', 'item'].map(table);
+  const [config, skill, recruit, item, npcsell] = ['config', 'skill', 'zhaomu', 'item', 'npcsell'].map(table);
   return {
     ninjas: byId(config, '主角-忍术', parseNinja),
     monsters: byId(config, '怪物属性', parseMonster),
@@ -190,7 +219,14 @@ export function parseGameData(tables) {
     talents: byId(skill, 'talent', parseTalent),
     recruits: byId(recruit, 'zhaomu', parseRecruit),
     upgrades: parseUpgrades(recruit),
-    items: new Map([...byId(item, '材料', parseItem(ITEM_MATERIAL)), ...byId(item, '脚本道具', parseItem(ITEM_SCRIPT))]),
+    items: new Map([
+      ...byId(item, '材料', parseItem(ITEM.MATERIAL)),
+      ...byId(item, '脚本道具', parseItem(ITEM.SCRIPT)),
+      ...byId(item, '碎片', parseShard),
+      ...byId(item, '宝石', parseGem),
+      ...byId(item, '装备表', parseEquip),
+    ]),
+    sales: Object.fromEntries(SALE_TABS.map((tab) => [tab, [...records(npcsell, tab)].map(parseSale)])),
   };
 }
 

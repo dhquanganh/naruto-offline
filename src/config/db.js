@@ -86,6 +86,26 @@ const MIGRATIONS = [
      count        INTEGER NOT NULL,
      PRIMARY KEY (character_id, item_id)
    ) STRICT;`,
+
+  // Mỗi dòng là một món hoặc một chồng, ở trong túi, trong kho hoặc đang mặc (wearer là mã nhẫn giả).
+  // 259001 là Gói Ninja tân thủ, tặng cả những nhân vật tạo từ trước khi có túi đồ.
+  `CREATE TABLE items (
+     id           INTEGER PRIMARY KEY AUTOINCREMENT,
+     character_id TEXT NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+     item_id      INTEGER NOT NULL,
+     count        INTEGER NOT NULL DEFAULT 1,
+     place        TEXT NOT NULL DEFAULT 'bag' CHECK (place IN ('bag', 'store', 'worn')),
+     wearer       INTEGER NOT NULL DEFAULT 0,
+     pos          INTEGER NOT NULL DEFAULT -1,
+     level        INTEGER NOT NULL DEFAULT 0,
+     quality      INTEGER NOT NULL DEFAULT 0,
+     refined      INTEGER,
+     gems         TEXT NOT NULL DEFAULT '[]'
+   ) STRICT;
+   CREATE INDEX items_character ON items (character_id);
+   INSERT INTO items (character_id, item_id, count) SELECT character_id, item_id, count FROM character_items WHERE count > 0;
+   INSERT INTO items (character_id, item_id) SELECT id, 259001 FROM characters;
+   DROP TABLE character_items;`,
 ];
 
 const UNIQUE_VIOLATION = 2067; // SQLITE_CONSTRAINT_UNIQUE

@@ -30,12 +30,29 @@ const talent = (index, tips) => xml('talent', { index, name: `Thiên phú ${inde
 const recruit = (index, extra) =>
   xml('zhaomu', { index, type: 0, C: 0, B: 0, A: 0, S: 0, require1: 0, require2: 0, dup1: 0, waste1: 0, waste2: 0, waste3: 0, level: 0, love1: 0, love2: 0, ...extra });
 const card = (编号, 武将) => xml('材料', { 编号, 道具名: `Thẻ ${编号}`, Icon编号: 编号, 名字颜色: 2, 出售类型: -22, 道具价格: 2, 可叠加上限: 999, 武将 });
-const scroll = (编号) => xml('脚本道具', { 编号, 道具名: `Cuộn ${编号}`, Icon编号: 9, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 999 });
+
+const equip = (编号, slot, extra) =>
+  xml('装备表', {
+    编号, 道具名: `Trang bị ${编号}`, Icon编号: 编号, 颜色: 1, 装备品质: 1, 道具类型: slot, 使用等级: 1, 出售类型: -2, 道具价格: 100, 随机品质: '0|5|8|12|15|20', 强化品质等级: 3,
+    属性类型1: slot ? 15 : 45, 属性值1: 100, 成长值1: 5, 属性类型2: 0, 属性值2: 0, 成长值2: 0, 属性类型3: 0, 套装编号: 0, 洗炼消耗: '-2|20000', 镶嵌位: 2, 可叠加上限: 1, ...extra,
+  });
+const gem = (编号, 类型, 级别, prop) =>
+  xml('宝石', { 编号, 道具名: `Ngọc ${编号}`, 名字颜色: 2, 类型, Icon编号: 编号, 级别, 需求等级: 级别 === 1 ? 1 : 20, 消耗价格: 500, 属性1: prop, 数值1: 50 * 级别, 出售类型: -2, 道具价格: 1000, 可叠加上限: 999 });
+const script = (编号, extra) => xml('脚本道具', { 编号, 道具名: `Hộp ${编号}`, Icon编号: 9, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 999, ...extra });
+const sale = (tab, 道具id, 价格, 购买货币类型) => xml(tab, { 道具id, 道具数量: 0, 价格, 道具折扣: 100, 购买货币类型 });
 
 export const MATE = 5029; // đồng đội chiêu mộ được trong dữ liệu giả
 export const MATE_NEXT = 25029;
 export const MATE_CARD = 90012;
 export const SCROLL = 250501;
+export const SWORD = 1;
+export const COAT = 101;
+export const GEM_ATTACK = 160000;
+export const GEM_HP = 160400;
+export const SHARD = 20020;
+export const SHARD_PRODUCT = 2;
+/** Bộ sáu món màu xanh dương, cấp 1. */
+export const SET = [100103, 100113, 100123, 100133, 100143, 100153];
 
 const TABLES = {
   config: [
@@ -57,6 +74,7 @@ const TABLES = {
     buff(101, 1103), buff(30001, 10103), buff(34, 10002), buff(100028, 31, { 属性叠加: 1 }),
     talent(305, 'Chống đỡ +300 mỗi khi kỹ năng kích hoạt, tối đa 500<br>Thuộc tính có hiệu lực cho tất cả đồng đội chiến đấu'),
     talent(2010, 'Phong ấn kỹ năng bị động của kẻ địch.'),
+    talent(100102, '3 món: Máu +1,600'), talent(100103, '4 món: Chakra +20'), talent(100104, '5 món: Sát thương kỹ năng +160'), talent(100105, '6 món: Tấn công thiên phú +160'),
     talent(4001, '<br>Máu +10%<br>Chakra +25<br>Cho toàn đội: Chính xác +2000'),
   ],
   zhaomu: [
@@ -65,7 +83,19 @@ const TABLES = {
     recruit(5030, { type: 1 }),
     xml('levelup', { fighterid: MATE, level1: MATE_NEXT }),
   ],
-  item: [card(MATE_CARD, MATE), scroll(SCROLL), scroll(291011)],
+  item: [
+    card(MATE_CARD, MATE),
+    ...[SCROLL, 291011, 250040, 250041, 250042, 250101, 259002, 250095].map((id) => script(id)),
+    script(259001),
+    script(250801, { 使用等级: 40 }),
+    ...[0, 1, 2, 3, 4, 5].map((slot) => equip(slot * 100 + 1, slot)),
+    ...[0, 1, 2, 3, 4, 5].map((slot) => equip(slot * 100 + 2, slot, { 使用等级: 20 })),
+    ...SET.map((id, slot) => equip(id, slot, { 颜色: 3, 装备品质: 3, 套装编号: 100103 })),
+    ...[2, 4, 5].map((tier) => equip(100100 + tier, 0, { 颜色: tier, 装备品质: tier })),
+    gem(GEM_ATTACK, 1, 1, 45), gem(GEM_ATTACK + 1, 1, 2, 45), gem(GEM_HP, 5, 1, 3), gem(161700, 15, 1, 1111),
+    xml('碎片', { 编号: SHARD, 名字颜色: 1, 道具名: 'Mảnh', Icon编号: 30002, 出售类型: -2, 道具价格: 10, 合成装备ID: SHARD_PRODUCT, 可叠加上限: 4 }),
+  ],
+  npcsell: [sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6)],
 };
 export const COMPRESS_XML = Object.entries(TABLES).map(([name, rows]) => `<config>${rows.join('')}</config>${name}\r\n`).join('@');
 

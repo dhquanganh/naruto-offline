@@ -30,11 +30,3 @@ export const saveSkill = (characterId, { kind, slot, level, nodes, equipped = -1
        ON CONFLICT (character_id, kind, slot)
        DO UPDATE SET level = excluded.level, nodes = excluded.nodes, equipped = excluded.equipped`)
     .run(characterId, kind, slot, level, nodes, equipped);
-
-// ---- Túi đồ ----
-
-export const listItems = (characterId) =>
-  new Map(sql('SELECT item_id, count FROM character_items WHERE character_id = ?').all(characterId).map((r) => [r.item_id, r.count]));
-export const saveItem = (characterId, itemId, count) =>
-  sql(`INSERT INTO character_items VALUES (?, ?, ?)
-       ON CONFLICT (character_id, item_id) DO UPDATE SET count = excluded.count`).run(characterId, itemId, count);

@@ -155,4 +155,40 @@ export function traitsOf(ids, talents) {
   return result;
 }
 
+// ---- Bộ trang bị ----
+
+/** Vũ khí đặc biệt: mặc một món là có tác dụng. */
+const WEAPONS = {
+  9001: { lifesteal: 0.05, regenHp: 0.05, regenHpCap: 40_000 },
+  9002: { regenChakra: 10 },
+  9006: { doubleStrike: 0.15 },
+  9012: { attackRate: 0.15, specialAttackRate: 0.15 },
+  9013: { lifesteal: 0.1 },
+  9014: { cleanse: 0.25 },
+  9016: { reflect: 0.2 },
+  9040: { specialAttackRate: 0.15 },
+  9046: { lethal: 1500 },
+  10001: { lifesteal: 0.25 },
+  10002: { regenHp: 0.02 },
+  10003: { regenChakra: 15 },
+  10004: { lifesteal: 0.05 },
+};
+const SUIT_LINE = /^(\d+)[^:]*:\s*([^+\d]+?)\s*\+\s*([\d., ]+)/;
+const SUIT_STATS = [
+  [/^(máu|hp|sinh lực)/i, ['hp']],
+  [/^chakra/i, ['chakra']],
+  [/^tốc độ/i, ['speed']],
+  [/kỹ năng/i, ['attack0', 'attack1', 'attack2']], // "tấn công kỹ năng" của bộ là công theo hệ phái
+  [/^(tấn công|công)/i, ['specialAttack']],
+];
+
+/** Hiệu ứng của bộ, viết dạng "4 món: Chakra +20". Trả về số món cần mặc và túi thuộc tính. */
+export function suitTrait({ id, tips }) {
+  if (WEAPONS[id]) return { pieces: 1, traits: WEAPONS[id] };
+  const [, pieces, word, amount] = SUIT_LINE.exec(plainText(tips).trim()) ?? [];
+  const stats = SUIT_STATS.find(([pattern]) => pattern.test(word))?.[1] ?? [];
+  const value = Number((amount ?? '').replace(/\D/g, ''));
+  return { pieces: Number(pieces ?? 1), traits: Object.fromEntries(stats.map((s) => [s, value])) };
+}
+
 export const combine = (...bags) => bags.reduce(merge, {});

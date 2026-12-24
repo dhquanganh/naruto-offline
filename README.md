@@ -2,8 +2,8 @@
 
 Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
-**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, nói chuyện với NPC, làm nhiệm vụ cốt truyện, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
-**Chưa có:** trang bị, cửa hàng, linh thú, phó bản, cốt truyện sau bài kiểm tra chuông của Kakashi. Bấm vào những chỗ này sẽ không có phản hồi.
+**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, nói chuyện với NPC, làm nhiệm vụ cốt truyện, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
+**Chưa có:** rèn vũ khí đặc biệt, vật phẩm tăng sức tạm thời, linh thú, phó bản, cốt truyện sau bài kiểm tra chuông của Kakashi. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Chơi trên Windows
 
@@ -52,7 +52,18 @@ Thêm hoặc sửa nhiệm vụ trong `src/game/data/quests.js`; khu vực, NPC 
 - **Thăng cấp nhẫn giả:** cũng trong bảng Chiêu mộ, cần *uy danh*, *số thẻ* và cuộn thăng cấp, đều có ở bãi luyện tập.
 - **Đội hình:** ba người ra trận lần lượt theo số vị trí, người trước gục thì người sau vào.
 
-Kỹ năng, buff, điều kiện chiêu mộ đọc thẳng từ bảng dữ liệu của game. Bảng đó không có công thức sát thương, giá nâng kỹ năng và tỉ lệ rơi đồ, nên các số này do bản offline tự đặt: sửa trong `formulas.js`, `skill-book.js` và `loot.js`.
+## Trang bị, cửa hàng và vật phẩm
+
+- **Mặc đồ:** mở *Role* và *Bag* rồi bấm đúp vào món đồ. Chọn đồng đội ở cột phải bảng Nhân vật để mặc cho người đó. Mặc đủ số món cùng bộ thì có thêm máu, chakra và tấn công.
+- **Cường hóa** (*Enhance*): tốn bạc, luôn thành công, tối đa bằng cấp nhân vật. Nút bên phải cường hóa một mạch tới khi hết bạc hoặc chạm trần.
+- **Tẩy luyện:** trang thứ hai của bảng Cường hóa, mở từ cấp 40. Quay lại phẩm chất C đến SSS, xem kết quả rồi mới chọn giữ hay bỏ.
+- **Ngọc** (*Gem*): khảm vào trang bị, tháo ra không mất. Ba viên cùng loại ghép thành một viên cấp cao hơn.
+- **Cửa hàng** (*Shop*): trang bị thường mua bằng bạc, hàng hiếm bằng uy danh, ngọc và rương bằng vàng, thẻ ninja bằng số thẻ. Đồ vừa bán nằm ở trang *Chuộc lại* cho tới khi thoát game.
+- **Bãi luyện tập** rơi trang bị, rương, ngọc; từ cấp 60 có thêm mảnh trang bị, gom đủ thì tự ghép.
+- **Gói Ninja** có sẵn trong túi: mỗi mốc cấp mở được một gói.
+- Túi 108 ô, kho 162 ô. Túi đầy thì đồ mới vào kho.
+
+Kỹ năng, buff, trang bị, ngọc, điều kiện chiêu mộ đọc thẳng từ bảng dữ liệu của game. Bảng đó không có công thức sát thương, giá nâng kỹ năng, giá cường hóa và tỉ lệ rơi đồ, nên các số này do bản offline tự đặt: sửa trong `formulas.js`, `skill-book.js`, `equipment.js`, `shop.js` và `loot.js`.
 
 ## Gói tin chưa hỗ trợ
 
@@ -77,10 +88,14 @@ src/
     player-session.js   xử lý từng gói của người chơi, bản đồ, trận đấu
     story.js            hội thoại NPC, nhiệm vụ, phân cảnh
     quest-log.js        tiến độ nhiệm vụ của một nhân vật
-    team.js             đồng đội, đội hình, chiêu mộ, túi đồ
+    team.js             đồng đội, đội hình, chiêu mộ
+    inventory.js        túi, kho, đồ đang mặc, bán và chuộc lại
+    equipment.js        chỉ số trang bị, bộ trang bị, phẩm chất, giá cường hóa
+    workshop.js         cường hóa, tẩy luyện, ngọc
+    shop.js             các trang hàng và giá
     skill-book.js       cấp kỹ năng, cấm thuật và chỉ số cộng thêm
     recruitable.js      ai chiêu mộ được, ai làm đối thủ luyện tập
-    loadout.js, loot.js thanh kỹ năng trong trận, đồ rơi
+    loadout.js, loot.js thanh kỹ năng trong trận; đồ rơi và hộp quà
     formulas.js         chỉ số, sát thương, kinh nghiệm (ước lượng, sửa ở đây)
     battle/             luật trận đấu: battle.js, combatant.js (một người), buffs.js, traits.js (thiên phú), encode.js
     data/               đọc bảng dữ liệu, bản đồ; world.js (khu vực, NPC, quái), quests.js (nhiệm vụ)
@@ -132,7 +147,9 @@ npm run user -- reset-password <tên>
 - Khi đổi bản đồ phải báo từng NPC và quái biến mất, client không tự dọn.
 - Trận nào cũng phải gửi gói phần thưởng trước kết quả, kể cả khi thua, nếu không client kẹt ở màn hình K.O.
 - Gói `OPENED_UIS` kèm danh sách hướng dẫn đã xem. Bỏ trống thì màn hướng dẫn của client khóa bảng vừa mở.
-- Client chỉ có những hình mà launcher từng tải. `data/art.js` lo hoạt ảnh trận, `middlewares/missing-art.js` lo icon và chân dung.
+- Client tự dời vật phẩm vào ô trống đầu tiên rồi gửi lại vị trí cả túi, nên `inventory.js` chọn ô theo đúng cách đó.
+- Bản client này thiếu một dòng khai báo ở hai chỗ trong cửa hàng (hộp xác nhận mua, trang chuộc lại). Cách tránh nằm ở hàm `shop` trong `item-messages.js`.
+- Client chỉ có những hình mà launcher từng tải. `data/art.js` lo hoạt ảnh trận, `middlewares/missing-art.js` lo icon kỹ năng, icon vật phẩm và chân dung.
 - Client chỉ đọc được gói tối đa 32.767 byte.
 - Muốn đổi cấu trúc bảng thì thêm một phần tử vào cuối `MIGRATIONS` trong `config/db.js`, không sửa phần tử cũ.
 

@@ -1,21 +1,21 @@
 import * as teamModel from '../models/team.model.js';
 import { pay } from '../services/character.service.js';
+import { CURRENCY } from './currency.js';
+import { wornEffects } from './equipment.js';
 import { battleScore, ninjaStats } from './formulas.js';
-import { packetInfo } from './item-messages.js';
+import { Inventory } from './inventory.js';
 import { loadoutOf } from './loadout.js';
 import * as msg from './messages.js';
 import { SkillBook } from './skill-book.js';
 import * as teamMsg from './team-messages.js';
-import { traitsOf } from './battle/traits.js';
+import { combine, traitsOf } from './battle/traits.js';
 
 const MAIN = msg.MAIN_FIGHTER_ID;
 const RANK_S = 6;
-/** Loại tiền trong bảng chiêu mộ -> tên trong nhân vật. */
-const CURRENCY = { 2: 'silver', 3: 'gold', 6: 'fame', 22: 'cards' };
 
 const plainName = (name) => name.replace(/<[^>]*>/g, '').trim();
 
-/** Đồng đội, đội hình, kỹ năng và túi đồ của một người chơi. session lo kết nối và trận đấu. */
+/** Đồng đội, đội hình và kỹ năng của một người chơi. session lo kết nối và trận đấu. */
 export class Team {
   constructor(session, store = teamModel) {
     this.session = session;
@@ -26,7 +26,7 @@ export class Team {
     this.book = new SkillBook(this.character, store);
     this.owned = new Set(store.listNinjas(id));
     this.formation = store.getFormation(id) ?? [MAIN, 0, 0];
-    this.items = store.listItems(id);
+    this.inventory = new Inventory(session);
   }
 
   // ---- Thông tin từng người ----
@@ -37,14 +37,18 @@ export class Team {
 
   #member(id, bonus = this.book.bonus) {
     const ninja = this.#record(id);
-    const traits = traitsOf(ninja.talents, this.game.data.talents);
+    const { self, team } = traitsOf(ninja.talents, this.game.data.talents);
+    const worn = this.inventory.wornBy(id);
+    const gear = wornEffects(worn, this.game.data);
+    const traits = { self: combine(self, gear.traits), team };
     return {
       id,
       ninja,
       name: this.#name(id, ninja),
-      stats: ninjaStats(ninja, this.character.level, bonus, traits.self),
+      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus), traits.self),
       skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),
       traits,
+      worn,
     };
   }
 
@@ -104,7 +108,7 @@ export class Team {
   // ---- Đội hình ----
 
   setFormation({ fightid, pos }) {
-    if (!(pos >= 0 && pos < this.formation.length) || !this.#has(fightid)) return;
+    if (!(pos >= 0 && pos < this.formation.length) || !this.has(fightid)) return;
     const from = this.formation.indexOf(fightid);
     const replaced = this.formation[pos];
     // Nhân vật chính luôn ở trong đội: bị thay chỗ thì chuyển sang ô trống, hết ô thì không cho thay.
@@ -126,7 +130,7 @@ export class Team {
     this.session.send(teamMsg.formationUnset());
   }
 
-  #has = (id) => id === MAIN || this.owned.has(id);
+  has = (id) => id === MAIN || this.owned.has(id);
 
   #saveFormation() {
     this.store.saveFormation(this.character.id, this.formation);
@@ -168,14 +172,14 @@ export class Team {
     if (!need || this.character.level < need.level) return false;
     if (Object.entries(need.owned).some(([rank, count]) => ranks[rank - 3] < count)) return false;
     if (!need.requires.every((r) => this.owned.has(r))) return false;
-    if (!need.items.every((i) => this.countItem(i.id) >= i.count)) return false;
+    if (!need.items.every((i) => this.inventory.count(i.id) >= i.count)) return false;
     const costs = {};
     for (const { type, amount } of need.costs) {
       if (!CURRENCY[type]) return false;
       costs[CURRENCY[type]] = (costs[CURRENCY[type]] ?? 0) + amount;
     }
     if (!pay(this.character, costs)) return false;
-    for (const i of need.items) this.#changeItem(i.id, -i.count);
+    for (const i of need.items) this.inventory.take(i.id, i.count);
     return true;
   }
 
@@ -197,6 +201,7 @@ export class Team {
     if (!next || !this.#payFor(next)) return;
     this.owned = new Set([...this.owned].map((id) => (id === fightid ? next : id)));
     this.store.replaceNinja(this.character.id, fightid, next);
+    this.inventory.changeWearer(fightid, next);
     const pos = this.formation.indexOf(fightid);
     if (pos >= 0) this.formation[pos] = next;
     this.#joined(next);
@@ -205,35 +210,31 @@ export class Team {
 
   #joined(id) {
     this.refresh();
-    this.sendItems();
     this.sendRecruits();
     this.session.send(teamMsg.recruitResult(id));
   }
 
-  // ---- Túi đồ ----
+  // ---- Cập nhật cho client ----
 
-  countItem = (id) => this.items.get(id) ?? 0;
-
-  #changeItem(id, amount) {
-    const count = Math.max(0, Math.min(this.game.data.items.get(id).maxStack, this.countItem(id) + amount));
-    if (count) this.items.set(id, count);
-    else this.items.delete(id);
-    this.store.saveItem(this.character.id, id, count);
+  sendWallet() {
+    this.session.send(msg.playerPart(this.character, this.#record(MAIN)));
   }
 
-  /** items: mảng { item, count }. */
-  addItems(items) {
-    for (const { item, count } of items) this.#changeItem(item.id, count);
-    if (items.length) this.sendItems();
-  }
+  /** Trừ tiền và báo số dư mới. Trả về false nếu thiếu. */
+  pay = (costs) => {
+    const paid = pay(this.character, costs);
+    if (paid) this.sendWallet();
+    return paid;
+  };
 
-  sendItems() {
-    this.session.send(packetInfo([...this.items].filter(([, count]) => count).map(([id, count]) => ({ item: this.game.data.items.get(id), count }))));
+  /** Chỉ số mới của một người sau khi đổi trang bị. */
+  sendMember(id) {
+    this.session.send(msg.fighterChanged(this.#member(id)));
   }
 
   /** Cập nhật chỉ số mọi người và thanh trạng thái, sau khi lên cấp hoặc nâng kỹ năng. */
   refresh() {
-    this.session.send(msg.allFighters(this.members));
-    this.session.send(msg.playerPart(this.character, this.#record(MAIN)));
+    this.session.send(msg.allFighters(this.members, this.game.itemMsg));
+    this.sendWallet();
   }
 }

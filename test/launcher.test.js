@@ -80,7 +80,7 @@ describe('chống giả mạo', () => {
       await mkdir(path.dirname(full), { recursive: true });
       await writeFile(full, file);
     };
-    await Promise.all(['icon/skill/10201.png', 'icon/skill/10206.png', 'creature/2/99003.swf', 'creature/1/99003.swf'].map(save));
+    await Promise.all(['icon/skill/10201.png', 'icon/skill/10206.png', 'creature/2/99003.swf', 'creature/1/99003.swf', 'icon/100101.png', 'icon/100214.png', 'icon/30205.png', 'icon/160003.png'].map(save));
     const got = async (file) => {
       const res = await get(`/cdn_rus/Resource/${file}?v=1`);
       return res.status === 200 ? res.text() : res.status;
@@ -91,6 +91,11 @@ describe('chống giả mạo', () => {
     assert.equal(await got('creature/4/99003.swf'), 'creature/2/99003.swf', 'cùng giới tính');
     assert.equal(await got('creature/5/99003.swf'), 'creature/1/99003.swf');
     assert.equal(await got('creature/5006/99003.swf'), 404);
+    assert.equal(await got('icon/100104.png'), 'icon/100101.png', 'cùng món, màu khác');
+    assert.equal(await got('icon/10103.png'), 'icon/100214.png', 'đồ cũ dùng hình cùng ô');
+    assert.equal(await got('icon/30207.png'), 'icon/30205.png');
+    assert.equal(await got('icon/160009.png'), 'icon/160003.png');
+    assert.equal(await got('icon/100134.png'), 404, 'không lấy nhầm ô khác');
   });
 
   it('chặn CSRF từ trang khác', async () => {

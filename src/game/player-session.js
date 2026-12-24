@@ -12,13 +12,15 @@ import { TOWN } from './data/world.js';
 import { monsterReward, sparringStats } from './formulas.js';
 import { loadoutOf } from './loadout.js';
 import * as msg from './messages.js';
-import { sparringLoot } from './loot.js';
+import { openItem, sparringLoot } from './loot.js';
+import { Shop } from './shop.js';
 import { Story } from './story.js';
 import { Team } from './team.js';
+import { Workshop } from './workshop.js';
 
 // Chỉ mở những bảng server đã phục vụ. Danh sách rỗng làm client báo lỗi.
 // Bảng Nhiệm vụ là nơi nhận thưởng nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước.
-const OPENED_UIS = [UI.FORMATION, UI.PACKET, UI.ROLE, UI.SKILL, UI.TASK, UI.RECRUIT];
+const OPENED_UIS = [UI.FORMATION, UI.PACKET, UI.ROLE, UI.SKILL, UI.TASK, UI.RECRUIT, UI.STRENGTHEN, UI.STORE, UI.SHOP, UI.GEM];
 const RESPAWN_MS = 15_000;
 const PLAYER_UID = 1;
 const FIRST_MONSTER_UID = 1000;
@@ -60,6 +62,25 @@ export class PlayerSession {
     [C2S.UPGRADE_NINJA]: (data) => this.team?.upgrade(data),
     [C2S.SET_FORMATION]: (data) => this.team?.setFormation(data),
     [C2S.UNSET_FORMATION]: (data) => this.team?.unsetFormation(data),
+    [C2S.EQUIP]: this.#equip,
+    [C2S.UNEQUIP]: this.#unequip,
+    [C2S.USE_ITEM]: this.#useItem,
+    [C2S.SELL_ITEM]: this.#sellItems,
+    [C2S.BAG_POSITIONS]: (data) => this.team?.inventory.savePositions('bag', data),
+    [C2S.STORE_POSITIONS]: (data) => this.team?.inventory.savePositions('store', data),
+    [C2S.STACK_ITEM]: (data) => this.team?.inventory.stack(data),
+    [C2S.TO_STORE]: (data) => this.team?.inventory.toStore(data),
+    [C2S.FROM_STORE]: (data) => this.team?.inventory.fromStore(data),
+    [C2S.OPEN_SHOP]: (data) => this.shop?.open(data),
+    [C2S.SHOP_BUY]: (data) => this.shop?.buy(data),
+    [C2S.STRENGTHEN_RATE]: () => this.workshop?.sendRate(),
+    [C2S.STRENGTHEN]: (data) => this.workshop?.strengthen(data),
+    [C2S.REFINE_QUERY]: (data) => this.workshop?.refineQuery(data),
+    [C2S.REFINE]: (data) => this.workshop?.refine(data),
+    [C2S.REFINE_SAVE]: (data) => this.workshop?.refineSave(data),
+    [C2S.EMBED_GEM]: (data) => this.workshop?.embed(data),
+    [C2S.REMOVE_GEM]: (data) => this.workshop?.remove(data),
+    [C2S.MERGE_GEM]: (data) => this.workshop?.merge(data),
   };
 
   constructor({ game, send, close }) {
@@ -71,6 +92,8 @@ export class PlayerSession {
     this.pendingSex = null;
     this.story = null;
     this.team = null;
+    this.shop = null;
+    this.workshop = null;
     this.place = null;
     this.position = null;
     this.townPosition = null; // chỉ vị trí trong làng được lưu lại
@@ -173,6 +196,9 @@ export class PlayerSession {
   #startPlaying() {
     this.team = new Team(this);
     this.story = new Story(this);
+    const { inventory, pay } = this.team;
+    this.shop = new Shop({ session: this, inventory, pay });
+    this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
     this.#sendRole(this.team);
     this.enterPlace(TOWN);
     this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
@@ -180,9 +206,8 @@ export class PlayerSession {
 
   #sendRole(team) {
     this.send(msg.openedUis(OPENED_UIS));
-    this.send(msg.roleInfo(this.character, this.#hero, team.members, team.formation));
-    team.sendItems();
-    this.send(msg.emptyStorage());
+    this.send(msg.roleInfo(this.character, this.#hero, team.members, team.formation, this.game.itemMsg));
+    team.inventory.send();
     this.send([S2C.BUFF_LIST, { buffs: [] }]);
   }
 
@@ -283,14 +308,66 @@ export class PlayerSession {
 
   /** Cộng thưởng và cập nhật thanh trạng thái. items: mảng { item, count }. */
   reward(reward, items = []) {
-    characterService.addReward(this.character, reward);
-    this.team.addItems(items);
+    this.#gain(reward, items);
     this.#sendProgress();
+  }
+
+  #gain(reward, items) {
+    characterService.addReward(this.character, reward);
+    const lost = items.filter(({ item, count }) => this.team.inventory.add(item, count) > 0);
+    if (lost.length) this.notify('Hết chỗ chứa', 'Túi và kho đều đầy nên một số vật phẩm đã bị mất. Hãy bán bớt đồ.');
+  }
+
+  notify(title, text) {
+    this.send(msg.messageBox(title, text));
   }
 
   #sendProgress() {
     this.send(msg.levelExp(this.character));
     this.team.refresh();
+  }
+
+  // ---- Vật phẩm (chi tiết ở inventory.js, workshop.js và shop.js) ----
+
+  /** Báo chỉ số mới của người mặc. Với món trong túi thì báo nhân vật chính, để client vẽ lại bảng Cường hóa. */
+  #gearChanged(wearer) {
+    this.team.sendMember(wearer || msg.MAIN_FIGHTER_ID);
+  }
+
+  #equip(data) {
+    if (!this.team?.inventory.equip(data)) return;
+    this.#gearChanged(data.ft);
+    this.story.happened('equip');
+  }
+
+  #unequip(data) {
+    const wearer = this.team?.inventory.unequip(data);
+    if (wearer) this.#gearChanged(wearer);
+  }
+
+  #sellItems(data) {
+    const earned = this.team?.inventory.sell(data) ?? {};
+    if (!Object.keys(earned).length) return;
+    characterService.addReward(this.character, earned);
+    this.team.sendWallet();
+  }
+
+  #useItem({ guid }) {
+    const entry = this.team?.inventory.find(guid, 'bag');
+    if (!entry || this.battle) return;
+    const { item } = entry;
+    if (item.useLevel > this.character.level) {
+      this.notify('Chưa dùng được', `Vật phẩm này cần cấp ${item.useLevel}.`);
+      return;
+    }
+    const opened = openItem(item, this.character.level, this.game.data.items);
+    if (!opened) {
+      this.notify('Chưa dùng được', 'Vật phẩm này không dùng trực tiếp, hoặc thuộc phần chưa có trong bản offline.');
+      return;
+    }
+    this.team.inventory.consume(entry);
+    this.reward(opened.reward, opened.items);
+    this.send(msg.awardHint(opened.reward, opened.items, this.game.itemMsg));
   }
 
   // ---- Trận đấu ----
@@ -369,15 +446,14 @@ export class PlayerSession {
   #battleReward() {
     const { result, monster } = this.battle;
     if (result !== RED_WIN) {
-      this.send(msg.award({ exp: 0, silver: 0 }));
+      this.send(msg.award({}, [], this.game.itemMsg));
       return;
     }
     monster.alive = false;
     const reward = monsterReward(monster.data);
     const loot = monster.card ? sparringLoot({ card: monster.card, level: monster.data.level }, this.game.data.items) : [];
-    characterService.addReward(this.character, reward);
-    this.team.addItems(loot);
-    this.send(msg.award(reward, loot));
+    this.#gain(reward, loot);
+    this.send(msg.award(reward, loot, this.game.itemMsg));
   }
 
   #endBattle() {

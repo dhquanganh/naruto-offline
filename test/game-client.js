@@ -85,7 +85,7 @@ export function readTask(r) {
   r.bool();
   r.ints(2);
   t.states = readStates(r);
-  [t.exp, , t.silver] = r.ints(11);
+  [t.exp, t.gold, t.silver] = r.ints(11);
   t.items = r.list(() => ({ ...readItem(r), total: r.int() }));
   r.bool();
   r.ints(11);
@@ -115,18 +115,22 @@ export const readObject = whole((r) => {
 /** Giống FighterProperty và PlayerFighter trong client. */
 const readNinja = (r) => {
   const f = { id: r.int(), name: r.str(), appr: r.int(), hp: r.int(), chakra: r.int(), school: r.int(), speed: r.int() };
-  r.ints(4 + 8 + 7 + 2);
+  r.ints(4);
+  [f.defense, f.attack, , , , , f.specialDefense, f.specialAttack] = r.ints(8);
+  r.ints(7 + 2);
   if (r.bool()) throw new Error('chưa hỗ trợ hồn');
   r.ints(4 + 1);
   if (r.int()) throw new Error('chưa hỗ trợ bát môn');
   Object.assign(f, { talents: r.list(() => r.int()), skills: r.list(() => r.int()), pet: r.str() });
   r.ints(3);
   if (r.int()) throw new Error('chưa hỗ trợ ràng buộc');
-  f.emptySlots = r.list(() => r.bool());
   return f;
 };
+/** Giống PlayerFighter: chỉ số rồi tới các ô trang bị (null là ô trống). */
+const readMember = (r) => ({ ...readNinja(r), equips: r.list(() => (r.bool() ? null : readItem(r))) });
 const readFormation = (r) => r.list(() => ({ pos: r.int(), id: r.int() }));
-export const readAllFighters = whole((r) => r.list(() => readNinja(r)));
+export const readAllFighters = whole((r) => r.list(() => readMember(r)));
+export const readFighterChange = whole(readNinja);
 export const readFormationInfo = whole(readFormation);
 
 /** Phần đầu chung của RoleInfoSrvPtl và PlayerPartSrvPtl. */
@@ -140,18 +144,32 @@ const readPart = (r, withGuid) => {
   role.cards = r.ints(7)[5];
   return role;
 };
-export const readRole = whole((r) => ({ ...readPart(r, true), fighters: r.list(() => readNinja(r)), formation: readFormation(r) }));
+export const readRole = whole((r) => ({ ...readPart(r, true), fighters: r.list(() => readMember(r)), formation: readFormation(r) }));
 export const readPlayerPart = whole((r) => readPart(r, false));
 
-/** Giống Item.parseBinary: chỉ có nguyên liệu và vật phẩm kịch bản. */
-const readItem = (r) => {
+/** Giống ItemFactory.CreateItemByBinary và parseBinary của từng loại vật phẩm. */
+function readItem(r) {
   const [type, pos, id] = r.ints(3);
   const item = { type, pos, id, guid: r.str() };
-  r.ints(4);
-  item.count = r.int();
-  r.ints(4);
+  [item.color, item.icon, item.price, item.sellType, item.count, item.maxStack] = r.ints(6);
+  r.list(() => r.int());
+  r.list(() => r.str());
+  if (type === 3) r.list(() => r.str());
+  else if (type === 6) item.useLevel = r.int();
+  else if (type === 10) item.product = readItem(r);
+  else if (type === 1) {
+    [item.useLevel, item.slot, item.level, item.cost, item.quality] = r.ints(5);
+    item.props = r.list(() => ({ type: r.int(), base: r.int(), count: r.int(), next: r.int() }));
+    if (r.bool()) item.suit = { name: r.str(), items: r.list(() => r.int()), tips: r.list(() => ({ count: r.int(), talent: r.int(), effect: r.int() })) };
+    item.gems = r.list(() => r.int());
+  } else if (type !== 11) throw new Error(`loại vật phẩm lạ ${type}`);
   return item;
-};
+}
+export const readGuidItem = whole((r) => ({ guid: r.str(), item: readItem(r) }));
+export const readStore = whole((r) => {
+  r.ints(2);
+  return r.list(() => readItem(r));
+});
 export const readPacket = whole((r) => {
   r.ints(2);
   r.bool();

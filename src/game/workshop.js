@@ -1,0 +1,106 @@
+import { ITEM } from './data/tables.js';
+import { rollQuality, strengthenCost } from './equipment.js';
+
+const REFINE_LEVEL = 40; // client khóa trang Tẩy luyện trước cấp này
+const GEMS_PER_MERGE = 3;
+
+/** Cường hóa, tẩy luyện và ngọc. pay trừ tiền và báo client; changed được gọi sau khi một món đã đổi. */
+export class Workshop {
+  constructor({ inventory, session, pay, changed }) {
+    Object.assign(this, { inventory, session, pay, changed });
+    this.msg = inventory.msg;
+  }
+
+  #equip(guid) {
+    const entry = this.inventory.find(guid, 'bag', 'worn');
+    return entry?.item.type === ITEM.EQUIP ? entry : null;
+  }
+
+  #save(entry) {
+    this.inventory.changed(entry);
+    this.changed(entry);
+  }
+
+  // ---- Cường hóa: luôn thành công, tối đa bằng cấp nhân vật ----
+
+  sendRate = () => this.session.send(this.msg.strengthenRate());
+
+  strengthen({ guid, fast }) {
+    const entry = this.#equip(guid);
+    const { character } = this.session;
+    if (!entry || entry.level >= character.level) return;
+    let cost = 0;
+    let steps = 0;
+    while (entry.level + steps < character.level && (fast || !steps)) {
+      const next = strengthenCost(entry.item, entry.level + steps);
+      if (cost + next > character.silver) break;
+      cost += next;
+      steps += 1;
+    }
+    if (!steps || !this.pay({ silver: cost })) return;
+    entry.level += steps;
+    this.#save(entry);
+    this.session.story?.happened('strengthen');
+  }
+
+  // ---- Tẩy luyện: thử vận may với phẩm chất, xem kết quả rồi mới chọn giữ hay bỏ ----
+
+  refineQuery({ guid }) {
+    const entry = this.#equip(guid);
+    if (entry && entry.refined !== null) this.session.send(this.msg.refinePending({ ...entry, quality: entry.refined }));
+  }
+
+  refine({ guid }) {
+    const entry = this.#equip(guid);
+    if (!entry || this.session.character.level < REFINE_LEVEL || !this.pay({ silver: entry.item.refineCost })) return;
+    const quality = rollQuality(entry.item);
+    entry.refined = quality === entry.quality ? null : quality; // không đổi thì client không cho chọn
+    this.inventory.store.update(entry);
+    this.session.send(this.msg.refined({ ...entry, quality }));
+  }
+
+  refineSave({ guid, issave }) {
+    const entry = this.#equip(guid);
+    if (!entry || entry.refined === null) return;
+    if (issave) entry.quality = entry.refined;
+    entry.refined = null;
+    this.#save(entry);
+    this.session.send(this.msg.refineSaved(entry, issave));
+  }
+
+  // ---- Ngọc ----
+
+  embed({ guid, eqguid }) {
+    const gem = this.inventory.find(guid, 'bag');
+    const entry = this.#equip(eqguid);
+    if (gem?.item.type !== ITEM.GEM || !entry || entry.gems.length >= entry.item.sockets) return;
+    const { items } = this.inventory.data;
+    if (gem.item.useLevel > this.session.character.level || entry.gems.some((id) => items.get(id).family === gem.item.family)) return;
+    entry.gems.push(gem.item.id);
+    this.inventory.consume(gem);
+    this.#save(entry);
+    this.session.send(this.msg.gemChanged());
+  }
+
+  remove({ guid, itemId }) {
+    const entry = this.#equip(guid);
+    const at = entry ? entry.gems.indexOf(itemId) : -1;
+    if (at < 0 || this.inventory.bagFull) return;
+    entry.gems.splice(at, 1);
+    this.#save(entry);
+    this.inventory.add(this.inventory.data.items.get(itemId));
+    this.session.send(this.msg.gemChanged());
+  }
+
+  /** Ba viên cùng loại ghép thành một viên cấp cao hơn. */
+  merge({ guid, count }) {
+    const gem = this.inventory.find(guid, 'bag');
+    if (gem?.item.type !== ITEM.GEM || !Number.isInteger(count) || count < 1) return;
+    const { item } = gem;
+    const next = [...this.inventory.data.items.values()].find((i) => i.type === ITEM.GEM && i.family === item.family && i.level === item.level + 1);
+    if (!next || this.inventory.count(item.id) < count * GEMS_PER_MERGE || !this.pay({ silver: count * item.mergeCost })) return;
+    this.inventory.take(item.id, count * GEMS_PER_MERGE);
+    this.inventory.add(next, count);
+    this.session.send(this.msg.gemMerged());
+  }
+}
