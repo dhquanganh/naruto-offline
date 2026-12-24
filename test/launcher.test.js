@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { after, before, beforeEach, describe, it } from 'node:test';
+import { loadConfig } from '../src/config/env.js';
+import { describeBody } from '../src/middlewares/capture-unknown.js';
+import { User } from '../src/models/user.model.js';
+import { PASSWORD, startTestServer } from './helpers.js';
+
+let env;
+let app;
+before(async () => { env = await startTestServer(); });
+beforeEach(async () => {
+  await User.deleteMany();
+  app = await env.start();
+});
+after(() => env.stop());
+
+const get = (route, headers = {}) => fetch(app.url + route, { redirect: 'manual', headers: { accept: 'text/html', ...headers } });
+const cookieOf = (res) => res.headers.getSetCookie()[0]?.split(';')[0];
+
+describe('launcher', () => {
+  it('bắt tay rồi mở trang đăng nhập', async () => {
+    for (const route of ['/launcher/auth.php?token=abc', '/launcher/auth']) assert.equal(await (await get(route)).text(), 'OK200');
+    assert.equal((await get('/startpage.php')).headers.get('location'), '/launcher/login.php');
+    assert.equal((await get('/launcher/login.php?token=abc')).status, 200);
+  });
+
+  it('không trang nào chứa chữ làm launcher tự chuyển trang', async () => {
+    const cookie = cookieOf(await app.form('/register', { username: 'FAIL_OK200', password: PASSWORD }));
+    const pages = [
+      await get('/launcher/login.php'),
+      await get('/register'),
+      await get('/play', { cookie }),
+      await get('/khong-co'),
+      await app.form('/launcher/login.php', { username: 'FAIL OK200', password: 'sai' }),
+      await app.form('/register', { username: 'FAIL_OK200', password: PASSWORD }),
+    ];
+    assert.deepEqual(pages.map((p) => p.status), [200, 200, 200, 404, 400, 409]);
+    for (const page of pages) assert.doesNotMatch(await page.text(), /FAIL|OK200/);
+  });
+
+  it('đăng ký bằng form, vào /play, đăng xuất', async () => {
+    assert.equal((await get('/play')).headers.get('location'), '/launcher/login.php');
+    const res = await app.form('/register', { username: 'naruto', password: PASSWORD });
+    assert.deepEqual([res.status, res.headers.get('location')], [303, '/play']);
+    assert.match(res.headers.getSetCookie()[0], /HttpOnly; SameSite=Lax/);
+    const cookie = cookieOf(res);
+    assert.match(await (await get('/play', { cookie })).text(), /Chào naruto/);
+    assert.equal((await app.form('/logout', {}, { cookie })).status, 303);
+    assert.equal((await get('/play', { cookie })).status, 302);
+  });
+
+  it('nhúng SWF khi đã có file, và phục vụ đúng kiểu nội dung', async () => {
+    await writeFile(path.join(app.dir, 'Main.swf'), 'FWS');
+    const { dir } = app;
+    app = await env.start({ gameSwf: 'Main.swf' });
+    const cookie = cookieOf(await app.form('/register', { username: 'naruto', password: PASSWORD }));
+    const page = await get('/play', { cookie });
+    assert.match(await page.text(), /<object[^>]+data="\/Main\.swf"/);
+    assert.match(page.headers.get('content-security-policy'), /object-src 'self'/);
+    assert.match((await get('/Main.swf?v=1')).headers.get('content-type'), /application\/(x-shockwave-flash|vnd\.adobe\.flash\.movie)/);
+    await writeFile(path.join(dir, '.env'), 'SECRET=1');
+    assert.equal((await get('/.env')).status, 404);
+    assert.notEqual((await get('/..%2f..%2fpackage.json')).status, 200);
+  });
+});
+
+describe('chống giả mạo', () => {
+  it('chặn CSRF từ trang khác', async () => {
+    const cookie = cookieOf(await app.form('/register', { username: 'naruto', password: PASSWORD }));
+    for (const origin of ['http://evil.example', 'null']) {
+      assert.equal((await app.form('/logout', {}, { cookie, origin })).status, 403);
+      assert.equal((await app.api('POST', '/auth/logout-all', { headers: { cookie, origin } })).status, 403);
+    }
+    assert.equal((await app.api('POST', '/auth/logout-all', { headers: { cookie } })).status, 403, 'có cookie mà không rõ nguồn');
+    assert.equal((await app.api('POST', '/auth/logout-all', { headers: { cookie, referer: `${app.url}/play` } })).status, 204);
+  });
+
+  it('trang có form phải cho trình duyệt gửi Origin thật', async () => {
+    for (const route of ['/launcher/login.php', '/register']) {
+      assert.equal((await get(route)).headers.get('referrer-policy'), 'same-origin');
+    }
+  });
+
+  it('chặn tên miền lạ', async () => {
+    const status = await new Promise((resolve, reject) => {
+      http.get(`${app.url}/healthz`, { headers: { host: 'evil.example' } }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject);
+    });
+    assert.equal(status, 421);
+  });
+
+  it('thoát ký tự HTML trong form', async () => {
+    const res = await app.form('/launcher/login.php', { username: '"><script>', password: 'x' });
+    const html = await res.text();
+    assert.ok(!html.includes('"><script>') && html.includes('&lt;script&gt;'));
+  });
+});
+
+describe('ghi lại yêu cầu lạ', () => {
+  it('ghi đủ thông tin nhưng ẩn bí mật', async () => {
+    const captureDir = path.join(app.dir, 'captures-1');
+    await mkdir(captureDir);
+    app = await env.start({ captureDir });
+    const res = await fetch(`${app.url}/api/role.php?act=info&token=BIMAT1`, { method: 'POST', body: new URLSearchParams({ uid: '7', password: 'BIMAT2' }) });
+    assert.equal(res.status, 404);
+    await fetch(`${app.url}/gateway`, { method: 'POST', headers: { 'content-type': 'application/x-amf' }, body: Buffer.from([0, 3, 0, 255]) });
+    const raw = await readFile(path.join(captureDir, (await readdir(captureDir))[0]), 'utf8');
+    const [form, amf] = raw.trim().split('\n').map((line) => JSON.parse(line));
+    assert.doesNotMatch(raw, /BIMAT/);
+    assert.deepEqual([form.method, form.path, form.query.act, form.body.data.uid], ['POST', '/api/role.php', 'info', '7']);
+    assert.deepEqual(amf.body, { type: 'binary', size: 4, base64: 'AAMA/w==' });
+  });
+
+  it('nhận dạng các kiểu nội dung', () => {
+    assert.equal(describeBody(Buffer.alloc(0)), null);
+    assert.deepEqual(describeBody(Buffer.from('{"a":{"sessionId":1,"hp":5}}')), { type: 'json', data: { a: { sessionId: '[đã ẩn]', hp: 5 } } });
+    assert.equal(describeBody(Buffer.from('<xml/>')).type, 'text');
+  });
+});
+
+describe('cấu hình', () => {
+  it('báo lỗi rõ ràng khi .env sai', () => {
+    assert.throws(() => loadConfig({ PORT: 'abc', GAME_SWF: '../x.swf' }), /PORT[\s\S]*GAME_SWF/);
+    assert.equal(loadConfig({ COOKIE_SECURE: 'false' }).cookieSecure, false);
+  });
+});

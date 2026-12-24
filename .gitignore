@@ -1,0 +1,11 @@
+node_modules/
+.env
+captures/
+game-files/*
+!game-files/.gitkeep
+
+# File game và cache của launcher: có bản quyền, có thể chứa token đăng nhập
+*.swf
+*.har
+*.zip
+[Cc]ache/

@@ -1,0 +1,14 @@
+<%- include('partials/head') %>
+<main class="card">
+  <h1>Đăng nhập</h1>
+  <% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
+  <form method="post" action="/launcher/login.php">
+    <label for="username">Tên đăng nhập</label>
+    <input id="username" name="username" value="<%= username %>" autocomplete="username" maxlength="20" required autofocus>
+    <label for="password">Mật khẩu</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+    <button type="submit">Đăng nhập</button>
+  </form>
+  <p class="hint">Chưa có tài khoản? <a href="/register">Đăng ký</a></p>
+</main>
+<%- include('partials/foot') %>

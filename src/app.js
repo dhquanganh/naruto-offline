@@ -1,0 +1,42 @@
+import path from 'node:path';
+import cookieParser from 'cookie-parser';
+import express from 'express';
+import { pingDb } from './config/db.js';
+import { ROOT } from './config/env.js';
+import { loadSession } from './middlewares/auth.js';
+import { captureUnknown } from './middlewares/capture-unknown.js';
+import { errorHandler, notFound } from './middlewares/errors.js';
+import { createLimiters } from './middlewares/rate-limit.js';
+import { requestLog } from './middlewares/request-log.js';
+import { checkHost, securityHeaders } from './middlewares/security.js';
+import { apiRoutes } from './routes/api.routes.js';
+import { webRoutes } from './routes/web.routes.js';
+
+export function createApp(config) {
+  const app = express();
+  const limiters = createLimiters();
+  app.set('config', config);
+  app.set('view engine', 'ejs');
+  app.set('views', path.join(ROOT, 'src/views'));
+  app.disable('x-powered-by');
+
+  app.use(requestLog, securityHeaders, checkHost(config.allowedHosts));
+
+  // File tĩnh đứng trước phần đăng nhập và giới hạn tốc độ, vì game tải hàng trăm file một lúc.
+  app.use('/_app', express.static(path.join(ROOT, 'src/public')));
+  app.use(express.static(config.gameFilesDir, { index: false }));
+
+  app.get('/healthz', async (req, res) => {
+    const db = await pingDb();
+    res.status(db ? 200 : 503).json({ ok: db });
+  });
+
+  app.use(cookieParser(), loadSession);
+  app.use('/api/v1', apiRoutes(limiters));
+  app.use(webRoutes(limiters));
+
+  if (config.captureUnknown) app.use(limiters.general, captureUnknown(config.captureDir));
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+}
