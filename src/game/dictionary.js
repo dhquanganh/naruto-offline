@@ -100,6 +100,21 @@ const withOkLabel = (notice) => notice.replace(new RegExp(`(<index>${OK_LABEL}</
 const STAT_LABELS = { 43: 'Kỹ năng', 45: 'Công', 47: 'Thủ' };
 const withStatLabels = (notice) => Object.entries(STAT_LABELS).reduce((text, [index, label]) => text.replace(new RegExp(`(<attribute>\\s*<index>${index}</index>(?:(?!</attribute>)[\\s\\S])*?<notice>)[^<]*(</notice>)`), `$1${escape(`<font face="Tahoma" color="#00FF00">${label}</font>+`)}$2`), notice);
 
+/**
+ * Vài câu mô tả thiên phú bị dịch lẫn tên chỉ số hoặc tối nghĩa. Luật trong trận theo mã chức năng của game (battle/traits.js) nên chữ phải khớp với luật.
+ * [mã thiên phú, các dòng buff hiện trong trận, chữ cũ (null là thay cả câu), chữ mới].
+ */
+const TALENT_TEXTS = [
+  [1201, [], 'Kháng tính', 'Dẻo dai'], [2060, [1004, 1010, 1011, 22], 'Chống đỡ', 'Dẻo dai'], [null, [100_022], 'kháng tính', 'dẻo dai'],
+  [2018, [3018], 'kháng của', 'dẻo dai của'], [2027, [3027], 'Kháng của', 'Dẻo dai của'], [2020, [3020], 'Kháng > Tấn công của', 'Chống đỡ > Phá kích của'],
+  [2005, [3005], null, 'Khi sắp trúng một đòn chí mạng, tiêu hết chakra để đỡ đòn đó và không mất HP. Cần ít nhất 50 chakra, tối đa hai lần mỗi trận.'],
+  [2029, [3029], null, 'Khi đối thủ dùng kỹ năng, cứ 30 chakra tiêu hao thì mất 1% HP.'],
+];
+function withTalentTexts(xml) {
+  const change = (text, tag, key, id, from, to) => text.replace(new RegExp(`(<${tag}>\\s*<${key}>${id}</${key}>(?:(?!</${tag}>)[\\s\\S])*?<tips>)([^<]*)`), (_, head, tips) => head + (from ? tips.replace(from, to) : escape(to)));
+  return TALENT_TEXTS.reduce((text, [talent, rows, from, to]) => rows.reduce((t, row) => change(t, 'Buff', '编号', row, from, to), talent ? change(text, 'talent', 'index', talent, from, to) : text), xml);
+}
+
 const closing = (xml) => xml.lastIndexOf('</');
 const append = (xml, rows) => xml.slice(0, closing(xml)) + rows + xml.slice(closing(xml));
 
@@ -155,7 +170,7 @@ export class Dictionary {
     if (tables.has('notice')) tables.set('notice', this.#withEventNumbers(withOkLabel(withStatLabels(withDiceRules(this.#withReloadText(tables.get('notice')))))));
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     const { buffs } = this.game;
-    if (tables.has('skill')) tables.set('skill', append(tables.get('skill'), buffs.all.map((b) => buffRow(buffs.boostOf(b), buffs.noteOf(b))).join('')));
+    if (tables.has('skill')) tables.set('skill', append(withTalentTexts(tables.get('skill')), buffs.all.map((b) => buffRow(buffs.boostOf(b), buffs.noteOf(b))).join('')));
     if (tables.has('item')) tables.set('item', append(withIcons(tables.get('item'), this.game.pictures.icons), buffs.all.map((b) => itemRow(buffs.itemOf(b))).join('')));
     const text = [...tables].map(([name, xml]) => `${xml}${name}@`).join('') + others.slice(0, closing(others)) + known.join('');
     const buffer = Buffer.from(text);

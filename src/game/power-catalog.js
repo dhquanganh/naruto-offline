@@ -12,7 +12,7 @@ const percent = (n) => `${Number((n * 100).toFixed(2)).toLocaleString('vi')}%`;
 
 export const STAT_NAMES = {
   hp: 'Máu', attack0: 'Công thể thuật', attack1: 'Công nhẫn thuật', attack2: 'Công ảo thuật', defense0: 'Thủ thể thuật', defense1: 'Thủ nhẫn thuật', defense2: 'Thủ ảo thuật',
-  specialAttack: 'Công đặc biệt', specialDefense: 'Thủ đặc biệt', speed: 'Tốc độ', chakra: 'Chakra', hit: 'Chính xác', dodge: 'Né tránh', crit: 'Bạo kích', toughness: 'Kháng bạo', block: 'Đỡ đòn', pierce: 'Xuyên phá', lethal: 'Sát thương bạo kích',
+  specialAttack: 'Công đặc biệt', specialDefense: 'Thủ đặc biệt', speed: 'Tốc độ', chakra: 'Chakra', hit: 'Chính xác', dodge: 'Né tránh', crit: 'Bạo kích', toughness: 'Dẻo dai', block: 'Đỡ đòn', pierce: 'Xuyên phá', lethal: 'Sát thương bạo kích',
   body: 'Thể', ninjutsu: 'Nhẫn', genjutsu: 'Ảo', special: 'Kỹ năng',
 };
 const TRAIT_NAMES = { controlHit: 'Khống chế', resistControl: 'Kháng khống chế', silenceHit: 'Câm lặng', resistSilence: 'Kháng câm lặng', passiveChance: 'Kỹ năng bị động', resistBleed: 'Kháng mất máu' };

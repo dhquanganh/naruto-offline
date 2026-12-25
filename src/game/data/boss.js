@@ -5,7 +5,7 @@
  */
 /**
  * Máu và sức mặc định, sửa được ở trang quản lý. hp: máu mỗi con, như nhau với mọi server. Công và thủ tính theo người mạnh nhất server (bossStats
- * trong formulas.js) rồi nhân thêm chừng này; rate: cộng thẳng vào chính xác, bạo kích, kháng bạo và xuyên phá.
+ * trong formulas.js) rồi nhân thêm chừng này; rate: cộng thẳng vào chính xác, bạo kích, dẻo dai và xuyên phá.
  * Đo với các số này: đội nâng hết mức và đủ mọi bùa mất chừng năm chục trận mỗi con, đội hết mức mà không bùa thì chừng hai trăm rưỡi.
  */
 export const BOSS_TUNING = { hp: 10_000_000_000, attack: 2.5, defense: 1.5, rate: 0.2 };

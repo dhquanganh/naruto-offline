@@ -186,10 +186,10 @@ export class NinjaWar {
     return this.#hasCleared(point) ? this.#seize(point) : this.#clear(point);
   }
 
-  #fight(point, foes, done) {
+  #fight(point, foes, done, pvp = false) {
     const { session } = this;
     session.fight({
-      foes, background: BACKGROUNDS[point.village - 1],
+      foes, pvp, background: BACKGROUNDS[point.village - 1],
       spoils: () => ({ reward: session.battleSpoils({ level: point.level }), items: [] }),
       won: (battle) => { done(battle, true); this.#update(point); },
       lost: (battle) => { done(battle, false); this.#update(point); },
@@ -230,7 +230,7 @@ export class NinjaWar {
       if (!won) {
         if (occupant) map.wear(point, occupant, leftOf(battle.teams.blue));
       } else if (!map.take(point, occupant?.key, character)) session.notifyLater('Chậm một bước', 'Trong lúc bạn đánh, người khác đã chiếm mỏ này.');
-    });
+    }, Boolean(occupant));
   }
 
   // ---- Giữ mỏ ----

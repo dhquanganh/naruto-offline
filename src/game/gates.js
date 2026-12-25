@@ -9,7 +9,7 @@ export const MAX_RANK = 11; // client hiện hạng + 1, cao nhất là 12
 const TRAIN_STEP = 1000; // mỗi lần tu luyện đổi 1000 năng lượng lấy 1000 kinh nghiệm
 
 /*
- * Cổng theo thứ tự của client, cùng thuộc tính ghi trong lời mô tả: Khai (phòng thủ), Thương (kháng bạo), Sinh (né), Đỗ (bạo kích),
+ * Cổng theo thứ tự của client, cùng thuộc tính ghi trong lời mô tả: Khai (phòng thủ), Thương (dẻo dai), Sinh (né), Đỗ (bạo kích),
  * Cảnh (đỡ), Kinh (chính xác), Kỳ (xuyên phá), Tử (chakra). type: mã thuộc tính của client.
  * ƯỚC LƯỢNG: lượng thuộc tính, kinh nghiệm mỗi hạng và số mảnh lõi, vì chỉ server gốc có.
  */

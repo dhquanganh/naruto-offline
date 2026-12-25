@@ -8,6 +8,9 @@ import { traitsOf } from './traits.js';
 const STACK_ROWS = [100_000, 100_051]; // các dòng "Cộng dồn ..."
 const LASTS = /(?:hiệu lực|duy trì|kéo dài)[^.\d]*(\d+) lượt/i;
 
+/** Tỉ lệ khống chế, câm lặng... cũng có dòng cộng dồn riêng. */
+const WARD_STATS = { 1101: 'controlHit', 1103: 'resistControl', 1105: 'silenceHit', 1107: 'resistSilence', 1123: 'resistBleed' };
+
 const words = (tips) => new Set(tips.replace(/<[^>]*>/g, ' ').toLowerCase().match(/[\p{L}\d]+/gu) ?? []);
 const likeness = (a, b) => [...a].filter((w) => b.has(w)).length / Math.max(1, a.size, b.size);
 
@@ -19,6 +22,7 @@ function indexOf(buffs) {
     indexes.set(buffs, {
       byIcon: Map.groupBy(real.filter((b) => !inStack(b)), (b) => b.icon),
       stacks: new Map(real.filter(inStack).flatMap((b) => {
+        if (WARD_STATS[b.func]) return [[WARD_STATS[b.func], b]];
         const effect = STAT_FUNCS.get(b.func);
         return effect?.sign === 1 && effect.stats.length === 1 ? [[effect.stats[0], b]] : [];
       })),
@@ -42,12 +46,12 @@ function talentRow(talent, { buffs }) {
 }
 
 /** Icon của các thiên phú đang bật. aura: tác dụng cho cả đội nên ai trong đội cũng hiện. Thiên phú cộng dồn thì đợi có rồi mới hiện. */
-export function talentBadges(ids, data) {
+export function talentBadges(ids, data, pvp = false) {
   return (ids ?? []).flatMap((id) => {
     const talent = data.talents.get(id);
     const row = talent && talentRow(talent, data);
     if (!row) return [];
-    const { self, team } = traitsOf([id], data.talents);
+    const { self, team } = traitsOf([id], data.talents, pvp);
     const isAura = Object.keys(team).some((key) => key !== 'onSkill');
     if (!isAura && !Object.keys(self).length) return []; // chưa có tác dụng gì thì đừng khoe
     return [badge(row, { aura: isAura, rounds: Number(LASTS.exec(talent.tips)?.[1] ?? 0) })];

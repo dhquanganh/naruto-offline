@@ -10,7 +10,7 @@ const rate = (n) => `${Number((n / 100).toFixed(1)).toLocaleString('vi')}%`;
 /** Chỉ số ra trận viết thành một câu. */
 export const statLine = ({ hp, attack, specialAttack, defense, specialDefense, speed, hit, dodge, crit, toughness, block, pierce }) => [
   `máu ${say(hp)}`, `công ${say(Math.max(...attack))}`, `công đặc biệt ${say(specialAttack)}`, `thủ ${say(Math.max(...defense))}`, `thủ đặc biệt ${say(specialDefense)}`, `tốc độ ${say(speed)}`,
-  `chính xác ${rate(hit)}`, `né ${rate(dodge)}`, `bạo kích ${rate(crit)}`, `kháng bạo ${rate(toughness)}`, `đỡ ${rate(block)}`, `xuyên phá ${rate(pierce)}`,
+  `chính xác ${rate(hit)}`, `né ${rate(dodge)}`, `bạo kích ${rate(crit)}`, `dẻo dai ${rate(toughness)}`, `đỡ ${rate(block)}`, `xuyên phá ${rate(pierce)}`,
 ].join(', ');
 
 /** Máu và sức của boss thế giới, mỗi sự kiện một trang. */
@@ -23,7 +23,7 @@ export const BOSS_SETTINGS = {
       hp: number('Máu mỗi con', { min: 1000, max: 1_000_000_000_000, hint: 'Client chỉ hiện được số tới 2,1 tỷ. Nhiều hơn thì thanh máu ghi số chia 10, 100... và tên boss có chữ (máu x10).' }),
       attack: percent('Công', { min: 0.01, max: 100, hint: '100% là ngang sức đội mạnh nhất server.' }),
       defense: percent('Thủ', { min: 0.01, max: 100 }),
-      rate: percent('Cộng thêm vào các tỉ lệ', { max: 5, hint: 'Chính xác, bạo kích, kháng bạo và xuyên phá.' }),
+      rate: percent('Cộng thêm vào các tỉ lệ', { max: 5, hint: 'Chính xác, bạo kích, dẻo dai và xuyên phá.' }),
     }, { names: KEYS.map((key) => BOSS_EVENTS[key].name), paged: true, preview: true }),
   } }],
   preview: ({ events }, game) => {

@@ -26,7 +26,7 @@ const both = { flat: true, percent: true };
 export const BUFF_STATS = [
   { type: 3, name: 'Máu', ...both }, { type: 45, name: 'Công', ...both }, { type: 47, name: 'Thủ', ...both },
   { type: 13, name: 'Công đặc biệt', ...both }, { type: 21, name: 'Thủ đặc biệt', ...both }, { type: 1, name: 'Tốc độ', ...both }, { type: 5, name: 'Chakra', ...both },
-  { type: 23, name: 'Bạo kích', ...both }, { type: 27, name: 'Sát thương bạo kích', ...both }, { type: 25, name: 'Kháng bạo', ...both }, { type: 31, name: 'Chính xác', ...both },
+  { type: 23, name: 'Bạo kích', ...both }, { type: 27, name: 'Sát thương bạo kích', ...both }, { type: 25, name: 'Dẻo dai', ...both }, { type: 31, name: 'Chính xác', ...both },
   { type: 29, name: 'Né tránh', ...both }, { type: 33, name: 'Đỡ đòn', ...both }, { type: 35, name: 'Xuyên phá', ...both },
   { type: 37, name: 'Thể', ...both }, { type: 39, name: 'Nhẫn', ...both }, { type: 41, name: 'Ảo', ...both }, { type: 43, name: 'Kỹ năng', ...both },
   { type: 7, name: 'Công thể thuật', flat: true }, { type: 9, name: 'Công nhẫn thuật', flat: true }, { type: 11, name: 'Công ảo thuật', flat: true },

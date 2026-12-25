@@ -108,7 +108,7 @@ export function wornEffects(worn, data) {
     for (const id of gems) {
       const { prop } = data.items.get(id);
       for (const stat of statsOfProp(prop.type)) add(bonus, stat, prop.value);
-      if (GEM_TRAITS[prop.type]) add(traits, GEM_TRAITS[prop.type][0], (GEM_TRAITS[prop.type][1] * prop.value) / 10_000);
+      if (GEM_TRAITS[prop.type]) traits = combine(traits, { [GEM_TRAITS[prop.type][0]]: (GEM_TRAITS[prop.type][1] * prop.value) / 10_000 });
     }
     if (item.suit) slotsBySuit.set(item.suit, [...(slotsBySuit.get(item.suit) ?? []), item]);
   }

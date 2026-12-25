@@ -1,6 +1,6 @@
 import { BinaryWriter, hpUnit } from '../codec.js';
 import { ACTION_ATTACK } from '../data/art.js';
-import { EFFECT } from './battle.js';
+import { EFFECT, isQteBonus } from './battle.js';
 
 // Loại sự kiện trong gói BATTLE_DATA.
 const START = 0;
@@ -13,7 +13,7 @@ const LAUNCH_ART = 5;
 const ACTION_INJURE = 14;
 const SKILL_CAPACITY = 4;
 
-const hasQte = (skill) => skill.effects.some((e) => e.type === EFFECT.QTE);
+const hasQte = (skill) => skill.effects.some((e) => e.type === EFFECT.QTE || isQteBonus(e));
 
 // ---- Mở trận ----
 

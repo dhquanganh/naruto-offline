@@ -190,8 +190,9 @@ export const CHAKRA_PER_TURN = 15;
 export const chance = (value, random) => random() * 10_000 < value;
 
 /** attacker, defender: hàm trả về chỉ số hiện tại theo tên. */
-export function rollHit(attacker, defender, random, { sure = false, crit: sureCrit = false } = {}) {
+export function rollHit(attacker, defender, random, { sure = false, crit: sureCrit = false, blocked: sureBlock = false } = {}) {
   if (!sure && !chance(attacker('hit') - defender('dodge'), random)) return { missed: true };
+  if (sureBlock) return { missed: false, crit: false, blocked: true };
   const crit = sureCrit || chance(attacker('crit') - defender('toughness'), random);
   const blocked = !crit && chance(defender('block') - attacker('pierce'), random);
   return { missed: false, crit, blocked };

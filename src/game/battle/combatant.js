@@ -23,8 +23,13 @@ export class Combatant {
     this.badges = spec.badges ?? []; // icon của thiên phú, đồ đỏ, huyết kế; không ảnh hưởng gì tới tính toán
     this.shown = new Set(); // mã những icon loại này client đang hiện
     this.stacks = {}; // chỉ số tích lũy dần từ thiên phú
+    this.gains = new Map(); // từng thiên phú loại đó -> đã tích lũy bao nhiêu
+    this.arriving = []; // buff cộng dồn của đồng đội, đợi vào sân mới hiện icon
     this.poison = 0; // phần máu tối đa sẽ mất ở đầu lượt tới, vì vừa đánh vào người có da độc
     this.marks = 0; // số lần bị đánh dấu, mỗi lần nhận thêm sát thương
+    this.markedAt = 0; // lượt bị đánh dấu gần nhất
+    this.stance = null; // trạng thái ngẫu nhiên lúc vào sân: { stat, value, until }
+    this.shields = this.traits.fatalShields ?? 0; // còn đỡ được mấy đòn chí mạng
     this.base = {
       speed: spec.speed,
       attack0: spec.attack[0],
@@ -70,6 +75,23 @@ export class Combatant {
     }
     return Math.max(0, value);
   };
+
+  /** Một thiên phú tích lũy thêm một nấc. Trả về false nếu đã tới mức tối đa. Mỗi thiên phú có mức tối đa riêng, cùng cộng vào một chỉ số thì cộng dồn với nhau. */
+  gain(rule) {
+    const before = this.gains.get(rule) ?? 0;
+    const next = Math.min(rule.max, before + rule.per);
+    if (next <= before) return false;
+    this.gains.set(rule, next);
+    this.addStack(rule.stat, next - before);
+    return true;
+  }
+
+  addStack(stat, amount) {
+    this.stacks[stat] = (this.stacks[stat] ?? 0) + amount;
+  }
+
+  /** Khống chế, kháng khống chế... gồm cả phần tích lũy trong trận. */
+  ward = (key) => (this.traits[key] ?? 0) + (this.stacks[key] ?? 0);
 
   has = (func) => this.buffs.some((b) => b.func === func);
   hasBuff = (id) => this.buffs.some((b) => b.id === id);

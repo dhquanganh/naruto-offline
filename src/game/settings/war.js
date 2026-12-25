@@ -13,7 +13,7 @@ const FOE = {
   who: fighter('Quái'),
   power: percent('Sức', { min: 0.01, max: 100, hint: 'Nhân với máu và công tự tính. Không đụng tới số bạn tự nhập.' }),
   hp: stat('Máu', { min: 1, max: MOST_HP }), attack: stat('Công'), special: stat('Công đặc biệt'), defense: stat('Thủ'), specialDefense: stat('Thủ đặc biệt'), speed: stat('Tốc độ'),
-  hit: stat('Chính xác', RATE), dodge: stat('Né tránh', RATE), crit: stat('Bạo kích', RATE), toughness: stat('Kháng bạo', RATE), block: stat('Đỡ đòn', RATE), pierce: stat('Xuyên phá', RATE),
+  hit: stat('Chính xác', RATE), dodge: stat('Né tránh', RATE), crit: stat('Bạo kích', RATE), toughness: stat('Dẻo dai', RATE), block: stat('Đỡ đòn', RATE), pierce: stat('Xuyên phá', RATE),
 };
 const PRIZE = { max: 9 }; // bảng của client vẽ được mười ô, một ô dành cho tiền sự kiện
 const MINE = {

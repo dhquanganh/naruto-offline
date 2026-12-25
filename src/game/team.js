@@ -46,7 +46,7 @@ export class Team {
   #sourcesOf(id, { active, gear, skills, boost, pvp }) {
     const { gates, kekkei, transform, foster, pets, bonds, arena } = this.session;
     return {
-      talents: { traits: [traitsOf(active, this.game.data.talents).self] },
+      talents: { traits: [traitsOf(active, this.game.data.talents, pvp).self] },
       gear: { bonus: gear.bonus, traits: [gear.traits] },
       skills: { bonus: skills },
       boosts: { bonus: boost.bonus, traits: [boost.traits] },
@@ -86,9 +86,9 @@ export class Team {
       name: this.#name(id, ninja),
       stats,
       skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),
-      traits: { self: traits, team: traitsOf(active, this.game.data.talents).team },
+      traits: { self: traits, team: traitsOf(active, this.game.data.talents, options.pvp).team },
       // Chỉ cần khi ra trận nên để thành hàm.
-      badges: () => [...talentBadges(active, this.game.data), ...gearBadges(gear.effects, this.game.data), ...(kekkei?.rowsOf(id, options.pvp) ?? []).flatMap((row) => rowBadge(row, this.game.data))],
+      badges: () => [...talentBadges(active, this.game.data, options.pvp), ...gearBadges(gear.effects, this.game.data), ...(kekkei?.rowsOf(id, options.pvp) ?? []).flatMap((row) => rowBadge(row, this.game.data))],
       worn,
       gates: this.session.gates?.describe(id),
       pet: this.session.pets?.describe(id),
