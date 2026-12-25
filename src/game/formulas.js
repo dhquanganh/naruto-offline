@@ -85,23 +85,40 @@ export function stageStats(monster, { level, tough = 1, power = 1, boss = false 
   };
 }
 
+/** Đội mạnh hơn mức dự kiến x lần thì máu, công, thủ của boss thế giới tăng thêm x mũ chừng này lần. Máu tăng nhanh hơn vì đội mạnh còn có thêm đủ loại hiệu ứng. */
+const BOSS_GROWTH = { hp: 1.3, attack: 1, defense: 0.8 };
+const BOSS_SURPLUS_MAX = 50; // client giữ máu bằng số 32 bit
+/** Đòn trừ theo phần trăm máu tối đa chỉ tính trên chừng này máu của boss, nếu không thì máu dày bao nhiêu cũng vô nghĩa. */
+const BOSS_RATE_HP = 0.05;
+/** Từ lượt 30 boss nổi giận: mỗi lượt đòn mạnh thêm 5% và khó né thêm 5%. */
+const BOSS_RAGE = { from: 30, each: 0.05 };
+
 /**
- * Boss thế giới: giữ các tỉ lệ (né, đỡ...) trong bảng của game, máu và công tính lại cho một người chơi. Máu đủ để một đội trang bị
- * vừa phải đánh chừng mười trận; bạo kích giảm nửa vì người chơi chưa có đủ nguồn chống bạo kích như bản gốc.
+ * Boss thế giới: giữ các tỉ lệ (né, đỡ...) trong bảng của game, máu và công tính lại cho một người chơi. Khác quái thường, boss mạnh theo
+ * đội không có trần: đội vừa phải mất chừng mười trận, đội tối đa vẫn phải ba bốn trận. Bạo kích giảm nửa vì người chơi chưa có đủ nguồn
+ * chống bạo kích như bản gốc.
  */
 export function bossStats(boss, strength) {
   const { level } = boss;
   const stats = stageStats(boss, { level, boss: true }, strength);
   const rage = 0.65 + level / 300;
+  const surplus = Math.min(BOSS_SURPLUS_MAX, Math.max(1, strength / expectedStrength(level)));
+  const [hp, attack, defense] = [BOSS_GROWTH.hp, BOSS_GROWTH.attack, BOSS_GROWTH.defense].map((power) => surplus ** power);
   return {
     ...stats,
-    hp: Math.round(stats.hp * (7 + level * 0.23)),
-    attack: stats.attack.map((v) => Math.round(v * rage)),
-    specialAttack: Math.round(stats.specialAttack * rage),
+    hp: Math.round(stats.hp * (7 + level * 0.23) * hp),
+    attack: stats.attack.map((v) => Math.round(v * rage * attack)),
+    specialAttack: Math.round(stats.specialAttack * rage * attack),
+    defense: stats.defense.map((v) => Math.round(v * defense)),
+    specialDefense: Math.round(stats.specialDefense * defense),
     crit: Math.round(stats.crit / 2),
     lethal: Math.round(stats.lethal / 2),
+    rage: BOSS_RAGE,
   };
 }
+
+/** Phần máu của boss mà các đòn trừ theo phần trăm tính trên đó. */
+export const bossRateHp = (maxHp) => Math.round(maxHp * BOSS_RATE_HP);
 
 /**
  * Quái trong Tháp Lãng Quên. Khác các nơi khác, sức quái chỉ theo tầng chứ không theo người chơi, nên ai mạnh hơn thì leo cao hơn.

@@ -203,10 +203,12 @@ export class Battle {
     };
 
     for (const b of self.all(FUNC.DAMAGE_OVER_TIME)) {
-      const loss = cut(applyRate(self.maxHp, b.value), b.cap);
+      const loss = cut(applyRate(self.rateHp, b.value), b.cap);
       hp(traits.bleedHeals ? this.#healing(self, enemy, loss) : -loss);
     }
-    if (enemy.traits.auraHp) hp(-self.maxHp * enemy.traits.auraHp);
+    if (self.poison) hp(-self.rateHp * self.poison);
+    self.poison = 0;
+    if (enemy.traits.auraHp) hp(-self.rateHp * enemy.traits.auraHp);
     if (!self.alive) return;
 
     for (const b of self.all(FUNC.HEAL_OVER_TIME)) hp(this.#healing(self, enemy, cut(applyRate(self.maxHp, b.value), b.cap)));
@@ -314,7 +316,7 @@ export class Battle {
     if (plan.landed) this.#afterAttack(turn, self, enemy, skill);
     if (skill && enemy.traits.skillBurn && enemy.energy >= enemy.traits.skillBurnChakra && self.alive) {
       enemy.changeEnergy(-enemy.traits.skillBurnChakra);
-      this.#changeHp(turn, self, -self.maxHp * enemy.traits.skillBurn);
+      this.#changeHp(turn, self, -self.rateHp * enemy.traits.skillBurn);
     }
   }
 
@@ -370,7 +372,7 @@ export class Battle {
     const { traits } = self;
     const effects = skill?.effects ?? [];
     const combo = find(effects, EFFECT.COMBO);
-    let power = skill ? skill.power : 1;
+    let power = (skill ? skill.power : 1) * (1 + self.fury(this.turns));
     if (poweredUp) power *= find(effects, EFFECT.QTE)?.value || 1;
     if (skill && traits.secondStrike && this.strikes[side] === 2) power *= 2;
     if (enemy.stunned && traits.vsStunned) power *= 1 + traits.vsStunned;
@@ -402,10 +404,11 @@ export class Battle {
     const { action } = turn;
     if (plan.combo) action.combo = plan.times;
     const guard = plan.combo || self.traits.ignoreGuard ? null : this.#guard(self, enemy);
+    const fury = self.fury(this.turns);
     for (let i = 0; i < plan.times && enemy.alive; i += 1) {
       const suite = [];
       action.suites.push(suite);
-      const roll = rollHit(self.stat, (key) => (plan.ignored.has(key) ? 0 : enemy.stat(key)), this.random, plan);
+      const roll = rollHit((key) => self.stat(key) + (key === 'hit' ? fury * 10_000 : 0), (key) => (plan.ignored.has(key) ? 0 : enemy.stat(key)), this.random, plan);
       if (roll.missed || this.#evades(self, enemy, plan)) {
         suite.push({ red: enemy.isRed, kind: 'avoid' });
         continue;
@@ -499,7 +502,7 @@ export class Battle {
     for (const b of enemy.all(FUNC.REFLECT)) reflected += cut(dealt * b.value, b.cap);
     if (reflected >= 1) suite.push({ red: self.isRed, kind: 'reflect', value: self.changeHp(-reflected) });
     if (enemy.traits.igniteChance && self.alive && this.random() < enemy.traits.igniteChance) this.#afflict(turn, self, IGNITE_ROW, IGNITE_MAX * this.random());
-    if (enemy.traits.toxicSkin) this.#changeHp(turn, self, -self.maxHp * enemy.traits.toxicSkin);
+    if (enemy.traits.toxicSkin) self.poison = enemy.traits.toxicSkin; // dù trúng bao nhiêu nhịp cũng chỉ mất một lần
     if (self.traits.markDamage) enemy.marks = Math.min(self.traits.markMax, enemy.marks + 1);
     if (self.traits.weakenChance && this.random() < self.traits.weakenChance) {
       this.#applyBuff(turn, enemy, self, { buff: 10_011, onEnemy: true, chance: 10_000, value: 0.6, rounds: 2, effectId: 0, cap: 0, proc: 0 });
@@ -520,7 +523,7 @@ export class Battle {
   #effect(turn, self, enemy, target, e) {
     if (e.type === EFFECT.BUFF) this.#applyBuff(turn, target, target === self ? enemy : self, e);
     else if (e.type === EFFECT.HP && e.value && chance(e.chance, this.random)) {
-      const amount = applyRate(target.maxHp, e.value);
+      const amount = applyRate(e.value < 0 ? target.rateHp : target.maxHp, e.value);
       const size = cut(Math.abs(amount), e.cap);
       this.#changeHp(turn, target, amount > 0 ? this.#healing(self, enemy, size) : -size);
     } else if (e.type === EFFECT.CHAKRA && chance(e.chance, this.random)) {

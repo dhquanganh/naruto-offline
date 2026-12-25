@@ -14,6 +14,7 @@ export class Combatant {
     this.school = spec.school;
     this.traits = spec.traits ?? {};
     this.maxHp = spec.hp;
+    this.rateHp = spec.rateHp ?? spec.hp; // đòn trừ theo phần trăm máu tối đa thì tính trên số này; boss thế giới máu quá dày nên để thấp hơn
     this.hp = spec.startHp ?? spec.hp; // boss thế giới và đội đang đánh nó mang máu từ trận trước sang
     this.energy = Math.min(CHAKRA_MAX, spec.chakra);
     this.slots = spec.loadout.map((entry) => ({ ...entry, readyIn: 0 })); // đúng thứ tự trên thanh kỹ năng
@@ -23,6 +24,7 @@ export class Combatant {
     this.badges = spec.badges ?? []; // icon của thiên phú, đồ đỏ, huyết kế; không ảnh hưởng gì tới tính toán
     this.shown = new Set(); // mã những icon loại này client đang hiện
     this.stacks = {}; // chỉ số tích lũy dần từ thiên phú
+    this.poison = 0; // phần máu tối đa sẽ mất ở đầu lượt tới, vì vừa đánh vào người có da độc
     this.marks = 0; // số lần bị đánh dấu, mỗi lần nhận thêm sát thương
     this.base = {
       speed: spec.speed,
@@ -42,6 +44,15 @@ export class Combatant {
       pierce: spec.pierce,
       lethal: spec.lethal,
     };
+  }
+
+  /**
+   * Boss thế giới nổi giận khi trận kéo dài: đòn mạnh dần và khó né dần, để đội né giỏi hay hồi máu giỏi không đánh mãi được.
+   * rage: { from: từ lượt nào, each: mỗi lượt sau đó tăng thêm bao nhiêu phần }. Trả về phần tăng thêm ở lượt này.
+   */
+  fury(turns) {
+    const { rage } = this.spec;
+    return rage ? Math.max(0, turns - rage.from) * rage.each : 0;
   }
 
   get alive() {

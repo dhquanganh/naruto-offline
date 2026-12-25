@@ -201,11 +201,13 @@ describe('boss thế giới', () => {
     await c.expect(S2C.BATTLE_DATA);
     const { battle } = server.game.sessionOf(sql('SELECT id FROM users').get().id);
     const everyone = [...battle.teams.red, ...battle.teams.blue];
+    for (const f of everyone) f.maxHp = 1e9; // đủ dày để boss đang nổi giận cũng không hạ được trong một đòn
     for (let i = 0; i < 400; i += 1) {
       for (const f of everyone) f.hp = f.maxHp;
       battle.nextTurn();
       assert.equal(battle.result, null, `dừng ở lượt ${battle.turns}`);
     }
+    for (const f of everyone) f.hp = 1000;
     battle.finish();
     assert.ok([battle.teams.red, battle.teams.blue].some((team) => team.every((f) => f.hp <= 0)));
   });

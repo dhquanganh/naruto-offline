@@ -4,7 +4,7 @@ import { BOSS_EVENTS, BOSS_LEVELS, FLEE_AT, OPEN_LEVEL, PRICE, SUMMON_MINUTES } 
 import { COINS, JADES } from './data/festival.js';
 import { TOWN } from './data/world.js';
 import { today } from './features.js';
-import { bossStats, monsterReward } from './formulas.js';
+import { bossRateHp, bossStats, monsterReward } from './formulas.js';
 import * as sceneMsg from './messages.js';
 
 const MINUTE = 60_000;
@@ -193,7 +193,7 @@ export class BossEvent {
     const before = boss.hp;
     let spoils;
     return session.fight({
-      foes: [{ data: { ...bossStats(this.#data(boss), session.team.strength), hp: boss.maxHp, startHp: boss.hp } }],
+      foes: [{ data: { ...bossStats(this.#data(boss), session.team.strength), hp: boss.maxHp, startHp: boss.hp, rateHp: bossRateHp(boss.maxHp) } }],
       background: session.place.map.background,
       red: (spec) => startHp[spec.battleId] > 0 && {
         ...spec, startHp: startHp[spec.battleId], attack: spec.attack.map((v) => v + CHEER.attack * state.cheers), specialAttack: spec.specialAttack + CHEER.specialAttack * state.cheers,
