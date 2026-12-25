@@ -8,6 +8,9 @@ const nearest = (ids, id) => ids.sort((a, b) => Math.abs(a - id) - Math.abs(b - 
 /** Đồ cũ đánh số theo 10 bậc, bộ mới có 8 bậc. */
 const NEW_TIER = [1, 2, 4, 4, 5, 6, 6, 7, 7, 8];
 
+/** Tăng công, thủ thể thuật, thủ ảo thuật, giảm sát thương. */
+const SAME_KIND = { 2003: [2013], 2023: [2033], 2043: [2053], 19001: [19_002] };
+
 /** Các cấp của một kỹ năng có mã liền nhau theo nhóm 10. */
 export function skillIcons(id) {
   const first = id - ((id - 1) % 10);
@@ -20,9 +23,12 @@ export function skillIcons(id) {
  *   10SNN   đồ cũ, ô S, bậc NN      -> món cùng ô, bậc gần nhất
  *   30SNN   mảnh trang bị           -> mảnh cùng ô
  * Ngọc 16LLCC: cùng loại, cấp gần nhất.
+ * Icon buff 2106SL: huyết kế, kỹ năng S, cấp L. Vài icon tăng chỉ số thì dùng icon của chỉ số họ hàng.
  */
 export function itemIcons(id) {
   const name = String(id);
+  if (SAME_KIND[id]) return SAME_KIND[id];
+  if (id > 210_600 && id <= 210_680) return skillIcons(id);
   const [, tier, slot] = /^100([1-8])([0-5])[1-5]$/.exec(name) ?? [];
   const old = /^10([0-5])(\d\d)$/.exec(name);
   if (tier) return nearest(digits(1, 5).map((color) => Number(`100${tier}${slot}${color}`)), id);

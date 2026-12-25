@@ -101,6 +101,8 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 | Nông trại | *Social* > *Farm* |
 | Ngọc, cường hóa, kỹ năng, linh thú, bát môn, ràng buộc | hàng dưới cùng; từ cấp 80 gom vào nút *Ability* |
 
+**Icon trong trận:** hàng trên cùng là bùa đang dùng. Các hàng dưới là thiên phú đang bật, đồ đỏ, huyết kế, và buff hay debuff do kỹ năng gây ra. Rê chuột để xem tên, tác dụng và số hiệp; con số trên icon là số lần cộng dồn. Thiên phú chỉ cộng chỉ số và vài thanh kiếm (Kubikiribocho, Kabutowari, Kiba, Hiramekarei) không có icon vì bảng của game không có dòng nào cho chúng.
+
 ## Tiền, VIP và tinh lực
 
 - **Nguyên bảo** chỉ có khi nạp: bấm *Top up* cạnh ảnh nhân vật, hoặc mở `http://localhost/nap`. Bản offline không thu tiền, chọn bao nhiêu được bấy nhiêu.
@@ -163,6 +165,26 @@ Trang *Sự kiện* của Cửa hàng, giống bản gốc: 24 sự kiện nối
 ## Trang bị, cửa hàng và vật phẩm
 
 - **Mặc đồ:** mở *Role* và *Bag* rồi bấm đúp vào món đồ. Chọn đồng đội ở cột phải bảng Nhân vật để mặc cho người đó. Mặc đủ số món cùng bộ thì có thêm máu, chakra và tấn công.
+- **Đồ đỏ** có luật riêng từng món, theo mô tả của game:
+
+  | Món | Tác dụng |
+  | --- | --- |
+  | Kubikiribocho | mỗi nhịp đánh 25% hồi 20% sát thương (tối đa 100.000); mỗi hiệp hồi 5% máu hiện tại (tối đa 40.000) |
+  | Samehada | mỗi hiệp hồi 10 chakra, 25% hút 10% chakra đối thủ (tối đa 75) |
+  | Nuibari | 35% bỏ qua mọi phòng thủ, trừ chống đỡ và né tránh |
+  | Kabutowari | bỏ qua kỹ năng bị động chặn đòn và buff giảm sát thương |
+  | Shibuki | chậm hơn đối thủ thì né đòn mở màn; 5% sống sót với 1 máu |
+  | Kiba | 15% đánh thêm một lần |
+  | Hiramekarei | mỗi nhịp của kỹ năng 40% tăng 25% công tuyệt kỹ |
+  | Thất Tinh Kiếm | tỉ lệ khống chế +15% |
+  | Quạt Ba Tiêu | mọi đòn tấn công +15% |
+  | Hồ Lô Son | hút 10% sát thương (tối đa 10.000 mỗi nhịp) |
+  | Sợi Chỉ Vàng | mỗi hiệp 25% xóa một trạng thái xấu; đánh kỹ năng thì lượt sau đối thủ mất 5% máu |
+  | Bình Hổ Phách | phản 20% sát thương, 25% đốt người đánh tới 10% máu (tỉ lệ đốt là ước lượng) |
+  | Manda, Cóc, Katsuyu | độc 2% máu khi đánh kỹ năng; sát thương kỹ năng +15%; sát thương bạo kích +15% |
+  | Lưỡi Kiếm Kage, Kusanagi, Kiếm Lửa, Kiếm Hoàng Gia | hút 25% (tối đa 25.000); 10% hồi 20% máu; +30 chakra khi đánh thường; hút 5% |
+
+  Mặc đủ bộ thì cộng thêm máu, chakra và công như các bộ khác.
 - **Cường hóa** (*Enhance*): tốn bạc, luôn thành công, tối đa bằng cấp nhân vật. Nút bên phải cường hóa một mạch tới khi hết bạc hoặc chạm trần.
 - **Tẩy luyện:** trang thứ hai của bảng Cường hóa, mở từ cấp 40. Quay lại phẩm chất C đến SSS, xem kết quả rồi mới chọn giữ hay bỏ.
 - **Ngọc** (*Gem*): khảm vào trang bị, tháo ra không mất. Ba viên cùng loại ghép thành một viên cấp cao hơn.
@@ -232,7 +254,7 @@ src/
     art/                dựng lại hình chiến đấu còn thiếu, tách chân dung từ SWF, chọn hình thay thế
     loadout.js, loot.js thanh kỹ năng trong trận; đồ rơi và hộp quà
     formulas.js         chỉ số, sát thương, kinh nghiệm (ước lượng, sửa ở đây)
-    battle/             luật trận đấu: battle.js, combatant.js (một người), buffs.js, traits.js (thiên phú), encode.js
+    battle/             luật trận đấu: battle.js, combatant.js (một người), buffs.js, traits.js (thiên phú, đồ đỏ), badges.js (icon nội tại), encode.js
     data/               đọc bảng dữ liệu, bản đồ; chapters.js (chương, ải), elites.js (phó bản tinh anh), expeditions.js (chiến dịch), boss.js, quests.js (nhiệm vụ), world.js (làng, NPC)
   utils/        mật khẩu, kiểm tra dữ liệu, lớp lỗi
 ```
@@ -310,6 +332,7 @@ npm run user -- full-ninja <tên>
 - Giá huyết kế nằm trong bảng của client và tính cho mức thu nhập ở server gốc. Server giữ nguyên bảng nhưng đổi đơn vị: trong bảng Huyết kế, số kinh nghiệm đang có hiện gấp 1000 lần và bí kỹ gấp 100 lần so với thanh tiền (`EXP_UNIT`, `ARCANA_UNIT` trong `kekkei.js`).
 - Bot đấu trường và quái luôn bật mọi thiên phú, bot cũng gắn ràng buộc mà không cần đủ người.
 - Trang Ràng buộc trong bảng Thuộc tính chỉ vẽ lại khi nhận gói đổi một người (`sendMember`), gói cả đội thì nó bỏ qua.
+- Client không tự dọn icon buff khi đổi người, nên người gục phải được gỡ hết icon trước gói đổi người. Icon nội tại (`battle/badges.js`) gửi trong phần phản hồi đầu lượt.
 - Mười bốn nhân vật (Konan, Killer Bee, Tobirama...) thiếu `fight.swf` và `d04.swf` trong cache của launcher. `art/battle-art.js` dựng hai file này từ dáng đứng và dáng chạy trên bản đồ của chính người đó. Có file gốc thì server tự dùng file gốc.
 - Điều kiện chiêu mộ nằm trong bảng mà client tự kiểm tra, nên không giảm được từ server. Muốn nhanh hay chậm hơn thì chỉnh phần thưởng: `monsterReward` trong `formulas.js`, `SUPPLIES` trong `loot.js`.
 - Client chỉ có những hình mà launcher từng tải. `data/art.js` lo hoạt ảnh trận, `middlewares/missing-art.js` lo icon kỹ năng, icon vật phẩm và chân dung.

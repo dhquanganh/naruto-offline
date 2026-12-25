@@ -9,6 +9,7 @@ import { loadoutOf } from './loadout.js';
 import * as msg from './messages.js';
 import { SkillBook } from './skill-book.js';
 import * as teamMsg from './team-messages.js';
+import { gearBadges, rowBadge, talentBadges } from './battle/badges.js';
 import { combine, traitsOf } from './battle/traits.js';
 
 const MAIN = msg.MAIN_FIGHTER_ID;
@@ -46,7 +47,8 @@ export class Team {
   #member(id, bonus = this.book.bonus, boost = this.boosts.effects(), pvp = false) {
     const ninja = this.#record(id);
     const { talents, kekkei } = this.session; // bot không có hai phần này, thiên phú của bot luôn bật
-    const { self, team } = traitsOf(talents?.activeOf(id, ninja) ?? ninja.talents, this.game.data.talents);
+    const active = talents?.activeOf(id, ninja) ?? ninja.talents;
+    const { self, team } = traitsOf(active, this.game.data.talents);
     const worn = this.inventory.wornBy(id);
     const gear = wornEffects(worn, this.game.data);
     const traits = { self: combine(self, gear.traits, boost.traits, ...(kekkei?.traitsOf(id, pvp) ?? []), ...(this.session.bonds?.traitsOf(id) ?? [])), team };
@@ -57,6 +59,8 @@ export class Team {
       stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}, kekkei?.bonusOf(id) ?? {}, this.session.transform?.bonusOf(id) ?? {}, this.session.foster?.bonusOf(id) ?? {}, this.session.pets?.bonusOf(id) ?? {}, this.session.bonds?.bonusOf(id) ?? {}, this.session.arena?.bonusOf() ?? {}), traits.self),
       skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),
       traits,
+      // Chỉ cần khi ra trận nên để thành hàm.
+      badges: () => [...talentBadges(active, this.game.data), ...gearBadges(gear.effects, this.game.data), ...(kekkei?.rowsOf(id, pvp) ?? []).flatMap((row) => rowBadge(row, this.game.data))],
       worn,
       gates: this.session.gates?.describe(id),
       pet: this.session.pets?.guidOf(id),
@@ -75,9 +79,9 @@ export class Team {
   battleSpecs({ pvp = false } = {}) {
     const { levels } = this.book;
     return this.formation.filter(Boolean).map((id) => {
-      const { ninja, name, stats, traits } = this.#member(id, undefined, undefined, pvp);
+      const { ninja, name, stats, traits, badges } = this.#member(id, undefined, undefined, pvp);
       const fighter = { ...ninja, ...(id === MAIN && this.session.transform?.fighter(ninja)) };
-      return { ...fighter, ...stats, battleId: id, name, level: this.character.level, traits, loadout: loadoutOf(fighter, this.game, levels) };
+      return { ...fighter, ...stats, battleId: id, name, level: this.character.level, traits, badges: badges(), loadout: loadoutOf(fighter, this.game, levels) };
     });
   }
 

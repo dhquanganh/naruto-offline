@@ -1,5 +1,5 @@
 import { STAT_FUNCS } from './battle/buffs.js';
-import { suitTrait } from './battle/traits.js';
+import { combine, suitTrait } from './battle/traits.js';
 
 export const EQUIP_SLOTS = 6;
 
@@ -72,11 +72,12 @@ const FLAT = new Set(['hp', 'speed', 'specialAttack', 'attack0', 'attack1', 'att
 
 /**
  * Tổng tác dụng của những món một người đang mặc.
- * bonus: chỉ số cộng thẳng; traits: thiên phú (hút máu, tỉ lệ phần trăm...).
+ * bonus: chỉ số cộng thẳng; traits: thiên phú (hút máu, tỉ lệ phần trăm...); effects: hiệu ứng đủ món đang bật.
  */
 export function wornEffects(worn, data) {
   const bonus = {};
-  const traits = {};
+  let traits = {};
+  const effects = [];
   const add = (bag, key, value) => { bag[key] = (bag[key] ?? 0) + value; };
   const slotsBySuit = new Map();
   for (const { item, level, quality, gems } of worn) {
@@ -92,10 +93,14 @@ export function wornEffects(worn, data) {
     if (item.suit) slotsBySuit.set(item.suit, [...(slotsBySuit.get(item.suit) ?? []), item]);
   }
   for (const items of slotsBySuit.values()) {
-    for (const { pieces, traits: effect } of suitOf(items[0], data)?.effects ?? []) {
-      if (items.length < pieces) continue;
-      for (const [key, value] of Object.entries(effect)) add(FLAT.has(key) ? bonus : traits, key, value);
+    for (const effect of suitOf(items[0], data)?.effects ?? []) {
+      if (items.length < effect.pieces) continue;
+      effects.push(effect);
+      for (const [key, value] of Object.entries(effect.traits)) {
+        if (FLAT.has(key)) add(bonus, key, value);
+        else traits = combine(traits, { [key]: value });
+      }
     }
   }
-  return { bonus, traits };
+  return { bonus, traits, effects };
 }

@@ -1,4 +1,5 @@
 import { CHAKRA_PER_TURN, chance, damage, rollHit } from '../formulas.js';
+import { stackBadge } from './badges.js';
 import { FUNC, RESISTED_BY, SAMEHADA, SEAL_ARTS, applyRate, ignoredStats } from './buffs.js';
 import { Combatant } from './combatant.js';
 import { combine } from './traits.js';
@@ -9,6 +10,9 @@ export const BLUE_WIN = 1;
 export const DRAW = 2;
 
 const MAX_TURNS = 300;
+const DEFENSES = ['defense0', 'defense1', 'defense2', 'specialDefense'];
+const IGNITE_ROW = 9015; // Bình Hổ Phách: "gây mất lên đến 10% HP"
+const IGNITE_MAX = 0.1;
 
 /** Loại hiệu ứng trong bảng kỹ năng. */
 export const EFFECT = {
@@ -59,7 +63,11 @@ export class Battle {
 
   #team(specs, isRed) {
     const team = combine(...specs.map((s) => s.traits?.team));
-    return specs.map((spec) => new Combatant({ ...spec, ...this.#auraStats(spec, team), traits: combine(spec.traits?.self, team) }, isRed));
+    const auras = specs.flatMap((s) => s.badges ?? []).filter((b) => b.aura);
+    return specs.map((spec) => {
+      const badges = [...new Map([...(spec.badges ?? []), ...auras].map((b) => [b.id, b])).values()];
+      return new Combatant({ ...spec, ...this.#auraStats(spec, team), traits: combine(spec.traits?.self, team), badges }, isRed);
+    });
   }
 
   /** Phần chỉ số mà thiên phú của đồng đội cộng cho cả đội. */
@@ -146,8 +154,10 @@ export class Battle {
     this.redActs = !isRed;
     this.turns += 1;
 
-    // ticks: máu và chakra thay đổi đầu lượt của người ra đòn; end: phản hồi cuối lượt.
-    const turn = { isRed, ticks: [], art: null, action: null, end: [], change: null };
+    // begin: icon mới hiện hoặc hết hạn; ticks: máu và chakra thay đổi đầu lượt của người ra đòn; end: phản hồi cuối lượt.
+    // prior: phần trước của lượt, khi người ra đòn được đánh thêm một lần.
+    const turn = { isRed, begin: [], ticks: [], art: null, action: null, end: [], change: null, prior: null };
+    this.#syncBadges(turn);
     this.#startOfTurn(turn, self, enemy);
     if (self.alive) {
       if (isRed) this.#useArt(turn, self, enemy);
@@ -156,6 +166,28 @@ export class Battle {
     this.#endOfTurn(turn, self, enemy);
     this.#settle(turn, self, enemy);
     return turn;
+  }
+
+  /** Icon của thiên phú, đồ đỏ và huyết kế: hiện khi vào sân, gỡ khi hết thời hạn. Người mới vào còn hiện cả phần đã cộng dồn. */
+  #syncBadges(turn) {
+    for (const f of [this.red, this.blue]) {
+      const show = (buff) => {
+        if (!buff || f.shown.has(buff.id)) return;
+        f.shown.add(buff.id);
+        turn.begin.push({ red: f.isRed, kind: 'buffAdd', buff });
+      };
+      for (const badge of f.badges) {
+        if (!badge.rounds || this.round <= badge.rounds) show(badge);
+        else if (f.shown.delete(badge.id)) turn.begin.push({ red: f.isRed, kind: 'buffRemove', id: badge.id });
+      }
+      for (const [stat, value] of Object.entries(f.stacks)) show(stackBadge(stat, value, this.data));
+    }
+  }
+
+  /** Client không tự dọn icon khi đổi người, để nguyên thì người vào sau trông như bị dính hết. */
+  #clearIcons(turn, fighter) {
+    for (const id of new Set([...fighter.shown, ...fighter.buffs.map((b) => b.id)])) turn.end.push({ red: fighter.isRed, kind: 'buffRemove', id });
+    fighter.shown.clear();
   }
 
   #startOfTurn(turn, self, enemy) {
@@ -178,6 +210,7 @@ export class Battle {
 
     for (const b of self.all(FUNC.HEAL_OVER_TIME)) hp(this.#healing(self, enemy, cut(applyRate(self.maxHp, b.value), b.cap)));
     if (traits.regenHp) hp(this.#healing(self, enemy, cut(self.maxHp * traits.regenHp, traits.regenHpCap)));
+    if (traits.regenNow) hp(this.#healing(self, enemy, cut(self.hp * traits.regenNow, traits.regenNowCap)));
     if (traits.regenLost) hp(this.#healing(self, enemy, (self.maxHp - self.hp) * traits.regenLost));
     if (traits.regenPerChakra) hp(this.#healing(self, enemy, self.energy * traits.regenPerChakra));
 
@@ -186,7 +219,7 @@ export class Battle {
     if (this.#canGainChakra(self, enemy)) {
       const samehada = self.hasBuff(SAMEHADA) ? 10 : 0;
       chakra(self.sum(FUNC.CHAKRA_REGEN) + (traits.regenChakra ?? 0) + samehada);
-      if (samehada && this.random() < 0.25) chakra(Math.min(75, -enemy.changeEnergy(-Math.min(75, enemy.energy * 0.1))));
+      if ((samehada || traits.siphon) && this.random() < 0.25) chakra(Math.min(75, -enemy.changeEnergy(-Math.min(75, enemy.energy * 0.1))));
     }
     if (traits.cleanse && this.random() < traits.cleanse) {
       const bad = self.buffs.find((b) => b.fromEnemy);
@@ -268,7 +301,7 @@ export class Battle {
       choice.slot.readyIn = skill.cooldown;
       this.#cutCooldown(self, choice.slot);
       if (skill.cost) turn.end.push({ red: self.isRed, kind: 'energy', value: -skill.cost });
-      this.#gainStacks(self);
+      this.#gainStacks(turn, self);
     }
 
     const plan = this.#plan(self, enemy, skill, action.poweredUp, side);
@@ -277,17 +310,56 @@ export class Battle {
     if (!skill && plan.landed && enemy.alive && self.traits.doubleStrike && this.random() < self.traits.doubleStrike) {
       this.#strike(turn, self, enemy, { ...plan, landed: 0, total: 0 });
     }
+    if (plan.landed) this.#afterAttack(turn, self, enemy, skill);
     if (skill && enemy.traits.skillBurn && enemy.energy >= enemy.traits.skillBurnChakra && self.alive) {
       enemy.changeEnergy(-enemy.traits.skillBurnChakra);
       this.#changeHp(turn, self, -self.maxHp * enemy.traits.skillBurn);
     }
   }
 
-  #gainStacks(self) {
+  /** Tác dụng của đồ đỏ sau cả đòn đánh. */
+  #afterAttack(turn, self, enemy, skill) {
+    const { traits } = self;
+    if (skill && enemy.alive) for (const { row, value } of traits.venoms ?? []) this.#afflict(turn, enemy, row, value);
+    if (!self.alive) return;
+    if (!skill && traits.chakraOnNormal && this.#canGainChakra(self, enemy)) {
+      const gained = self.changeEnergy(traits.chakraOnNormal);
+      if (gained) turn.end.push({ red: self.isRed, kind: 'energy', value: gained });
+    }
+    for (const mend of traits.mends ?? []) if (this.random() < mend.chance) this.#changeHp(turn, self, this.#healing(self, enemy, self.maxHp * mend.rate));
+    if (!turn.prior && enemy.alive && traits.extraStrike && this.random() < traits.extraStrike) this.#strikeAgain(turn, self, enemy);
+  }
+
+  /** Đánh thêm một đòn thường. Client diễn thành một động tác riêng, nên phần trước của lượt được cất vào prior. */
+  #strikeAgain(turn, self, enemy) {
+    this.#report(turn);
+    const { begin, ticks, art, action, end, red, blue } = turn;
+    turn.prior = { isRed: turn.isRed, begin, ticks, art, action, end, red, blue };
+    Object.assign(turn, { begin: [], ticks: [], art: null, action: { skill: null, poweredUp: false, suites: [], combo: 0 }, end: [] });
+    const side = turn.isRed ? 'red' : 'blue';
+    this.strikes[side] += 1;
+    this.#strike(turn, self, enemy, this.#plan(self, enemy, null, false, side));
+  }
+
+  /** Mất một phần máu ở lượt sau. row: dòng buff để hiện icon. */
+  #afflict(turn, target, row, value) {
+    const info = { icon: row, ...this.data.buffs.get(row), id: row, func: FUNC.DAMAGE_OVER_TIME, location: 1 };
+    const buff = target.addBuff(info, { value, rounds: 1, chance: 0, cap: 0, effectId: 0 });
+    buff.fromEnemy = true;
+    turn.end.push({ red: target.isRed, kind: 'buffAdd', buff });
+  }
+
+  #gainStacks(turn, self) {
     for (const { stat, per, max } of self.traits.onSkill ?? []) {
       // Thiên phú loại này cộng cho mọi người trong đội.
       for (const mate of self.isRed ? this.teams.red : this.teams.blue) {
-        mate.stacks[stat] = Math.min(max, (mate.stacks[stat] ?? 0) + per);
+        const before = mate.stacks[stat] ?? 0;
+        mate.stacks[stat] = Math.min(max, before + per);
+        if (mate !== self || mate.stacks[stat] === before) continue;
+        const buff = stackBadge(stat, mate.stacks[stat], this.data);
+        if (!buff) continue;
+        self.shown.add(buff.id); // gửi lại cái đang hiện thì client tăng số trên icon
+        turn.end.push({ red: self.isRed, kind: 'buffAdd', buff });
       }
     }
   }
@@ -311,6 +383,7 @@ export class Battle {
     }
     if (this.#during(self, 'ignoreDodge')) ignored.add('dodge');
     if (this.#during(self, 'ignoreBlock')) ignored.add('block');
+    if (traits.pierceAll && this.random() < traits.pierceAll) for (const stat of DEFENSES) ignored.add(stat);
     return {
       skill,
       power: combo ? power * combo.value : power,
@@ -327,12 +400,12 @@ export class Battle {
   #strike(turn, self, enemy, plan) {
     const { action } = turn;
     if (plan.combo) action.combo = plan.times;
-    const guard = plan.combo ? null : this.#guard(self, enemy);
+    const guard = plan.combo || self.traits.ignoreGuard ? null : this.#guard(self, enemy);
     for (let i = 0; i < plan.times && enemy.alive; i += 1) {
       const suite = [];
       action.suites.push(suite);
       const roll = rollHit(self.stat, (key) => (plan.ignored.has(key) ? 0 : enemy.stat(key)), this.random, plan);
-      if (roll.missed || this.#evades(enemy, plan)) {
+      if (roll.missed || this.#evades(self, enemy, plan)) {
         suite.push({ red: enemy.isRed, kind: 'avoid' });
         continue;
       }
@@ -349,8 +422,9 @@ export class Battle {
     }
   }
 
-  #evades(enemy, { skill }) {
+  #evades(self, enemy, { skill }) {
     const { traits } = enemy;
+    if (traits.dodgeOpening && this.strikes[self.isRed ? 'red' : 'blue'] === 1 && enemy.stat('speed') < self.stat('speed')) return true;
     if (!skill && traits.avoidNormal) return true;
     const ready = (traits.evadeForChakra && enemy.energy >= traits.evadeForChakra) || (traits.evadeAtChakra && enemy.energy >= traits.evadeAtChakra);
     return Boolean(ready) && this.random() < traits.evadeChance;
@@ -358,11 +432,15 @@ export class Battle {
 
   #amount(self, enemy, plan, roll) {
     const guard = (key) => (plan.ignored.has(key) ? 0 : enemy.stat(key));
-    let amount = damage(self.stat, guard, self.school, { power: plan.power, special: Boolean(plan.skill), ...roll }, this.random);
+    const surge = plan.skill && self.traits.surgeChance && this.random() < self.traits.surgeChance ? 1 + self.traits.surgeRate : 1;
+    const stat = surge > 1 ? (key) => self.stat(key) * (key === 'specialAttack' ? surge : 1) : self.stat;
+    let amount = damage(stat, guard, self.school, { power: plan.power, special: Boolean(plan.skill), ...roll }, this.random);
     if (self.traits.bodyAtHighChakra && self.energy >= self.traits.bodyAtHighChakra && self.school === 0) amount *= 2;
+    if (roll.crit) amount *= 1 + (self.traits.critDamage ?? 0);
+    if (plan.skill) amount *= 1 + (self.traits.skillDamage ?? 0);
     const { traits } = enemy;
     amount *= 1 + enemy.sum(FUNC.MORE_DAMAGE_TAKEN) + enemy.marks * (self.traits.markDamage ?? 0);
-    let less = enemy.sum(FUNC.LESS_DAMAGE_TAKEN) - (traits.damageTaken ?? 0) - (plan.skill ? traits.skillTaken ?? 0 : 0);
+    let less = (self.traits.ignoreGuard ? 0 : enemy.sum(FUNC.LESS_DAMAGE_TAKEN)) - (traits.damageTaken ?? 0) - (plan.skill ? traits.skillTaken ?? 0 : 0);
     if (traits.chakraShield) less += Math.min(traits.chakraShieldMax, (enemy.energy * traits.chakraShield) / 100);
     amount *= Math.max(0.1, 1 - less);
     if (plan.skill && traits.chakraWard && this.round <= 5 && enemy.energy > self.energy && this.random() < traits.chakraWard) amount = 1;
@@ -405,6 +483,11 @@ export class Battle {
       const healed = self.changeHp(this.#healing(self, enemy, cut(dealt * rate, steal?.cap)));
       if (healed) suite.push({ red: self.isRed, kind: 'suck', value: healed });
     }
+    for (const { chance: odds = 1, rate: share, cap } of self.traits.steals ?? []) {
+      if (odds < 1 && this.random() >= odds) continue;
+      const healed = self.changeHp(this.#healing(self, enemy, cut(dealt * share, cap)));
+      if (healed) suite.push({ red: self.isRed, kind: 'suck', value: healed });
+    }
     const drained = find(plan.skill?.effects ?? [], EFFECT.STEAL_CHAKRA)?.value ?? 0;
     const taken = -enemy.changeEnergy(-(drained + enemy.energy * (self.traits.drainOnHit ?? 0)));
     if (taken) {
@@ -414,6 +497,7 @@ export class Battle {
     let reflected = dealt * (enemy.traits.reflect ?? 0);
     for (const b of enemy.all(FUNC.REFLECT)) reflected += cut(dealt * b.value, b.cap);
     if (reflected >= 1) suite.push({ red: self.isRed, kind: 'reflect', value: self.changeHp(-reflected) });
+    if (enemy.traits.igniteChance && self.alive && this.random() < enemy.traits.igniteChance) this.#afflict(turn, self, IGNITE_ROW, IGNITE_MAX * this.random());
     if (enemy.traits.toxicSkin) this.#changeHp(turn, self, -self.maxHp * enemy.traits.toxicSkin);
     if (self.traits.markDamage) enemy.marks = Math.min(self.traits.markMax, enemy.marks + 1);
     if (self.traits.weakenChance && this.random() < self.traits.weakenChance) {
@@ -527,6 +611,8 @@ export class Battle {
     else if (blueOut) this.result = RED_WIN;
     else if (this.turns >= this.maxTurns) this.result = DRAW;
     else if (redDead || blueDead) {
+      if (redDead) this.#clearIcons(turn, this.red);
+      if (blueDead) this.#clearIcons(turn, this.blue);
       if (redDead) this.current.red += 1;
       if (blueDead) this.current.blue += 1;
       this.#startDuel();
@@ -545,7 +631,7 @@ export class Battle {
     const { traits } = fighter;
     let hp = 0;
     const buff = fighter.all(FUNC.REVIVE)[0];
-    if (isNormalKill && traits.surviveNormal) hp = 1;
+    if ((isNormalKill && traits.surviveNormal) || (traits.lastStand && this.random() < traits.lastStand)) hp = 1;
     else if (buff && chance(buff.chance, this.random)) {
       hp = applyRate(fighter.maxHp, buff.value);
       fighter.removeBuff(buff.id);

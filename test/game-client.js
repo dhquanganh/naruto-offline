@@ -325,7 +325,7 @@ const readRound = (r) => {
   if (r.int() || r.int()) throw new Error('không mong đợi vật phẩm');
   return r.list(() => {
     const t = { isRed: r.bool() };
-    if (r.int()) throw new Error('không mong đợi phản hồi đầu lượt');
+    t.begin = r.list(() => ({ isRed: r.bool(), ...readFeedback(r) }));
     t.ticks = r.list(() => ({ type: r.int(), value: r.int() }));
     if (r.bool()) t.art = { id: r.int(), name: r.str(), effect: r.int(), feedback: r.list(() => ({ isRed: r.bool(), ...readFeedback(r) })) };
     if (r.bool()) {
@@ -341,7 +341,15 @@ const readRound = (r) => {
 
 const readPlayer = (r) => {
   const p = { guid: r.str(), name: r.str(), appr: r.int(), level: r.int() };
-  if (r.int()) throw new Error('chưa hỗ trợ buff ngoài trận');
+  p.boosts = r.list(() => {
+    const [id, kind, icon, at] = r.ints(4);
+    r.ints(5);
+    r.bool();
+    r.ints(2);
+    r.str();
+    r.bool();
+    return { id, kind, icon, at, effects: r.list(() => [r.int(), r.float()]) };
+  });
   p.arts = r.list(() => ({ id: r.int(), name: r.str(), icon: r.int(), tips: r.str(), cooldown: r.int() }));
   return p;
 };

@@ -56,15 +56,18 @@ export class Kekkei {
     return life ? { hp: this.data.life[life - 1].hp } : {};
   }
 
-  /** Tác dụng trong trận, pvp: trận với bot. Trả về một mảng túi thuộc tính. */
-  traitsOf(id, pvp = false) {
+  /** Các kỹ năng phụ có tác dụng trong trận này, pvp: trận với bot. */
+  #inBattle(id, pvp) {
     return this.#entry(id).skills.flatMap((level, type) => {
       const effect = EFFECTS[type];
-      if (!level || !effect || (effect.pvp && !pvp)) return [];
-      const { values, times } = this.data.skills.get(type)[level - 1];
-      return [effect.traits(values, times)];
+      return !level || !effect || (effect.pvp && !pvp) ? [] : [{ effect, ...this.data.skills.get(type)[level - 1] }];
     });
   }
+
+  /** Trả về một mảng túi thuộc tính. */
+  traitsOf = (id, pvp = false) => this.#inBattle(id, pvp).map(({ effect, values, times }) => effect.traits(values, times));
+  /** Mã các dòng buff để hiện icon trong trận. */
+  rowsOf = (id, pvp = false) => this.#inBattle(id, pvp).map(({ row }) => row);
 
   // ---- Gửi cho client ----
 

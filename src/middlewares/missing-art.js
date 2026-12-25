@@ -6,6 +6,12 @@ import { itemIcons, renameClass, sameHero, skillIcons } from '../game/art/substi
 /** Icon tiền sự kiện tự vẽ (bằng phông Noto Color Emoji, giấy phép OFL), cho những loại không có hình trong file game. */
 const DRAWN_ICONS = fileURLToPath(new URL('../public/icons', import.meta.url));
 
+/** Mười cấp của kỹ năng huyết kế Tân Luân Hồi dùng chung một hình. */
+const SHARED_DRAWING = /^2106(4[1-9]|50)$/;
+
+/** Bùa, danh hiệu, biến thân: thiếu hình thì dùng một hình chung, còn hơn là dấu hỏi. */
+const BOOST_ICON = /^(180|20[0-2]|210)\d{3}$/;
+
 const SKILL_ICON = /^(\/[\w-]+\/Resource\/icon\/skill)\/(\d{1,7})\.png$/;
 const ITEM_ICON = /^(\/[\w-]+\/Resource\/icon)\/(\d{1,7})\.png$/;
 const BATTLE_ART = /^\/[\w-]+\/Resource\/creature\/(\d{1,6})\/(fight|d04)\.swf$/;
@@ -45,9 +51,11 @@ export function missingArt(gameFilesDir, art) {
       const near = [1, 2, 3, 4].map((step) => Number(crystal) - step).find((n) => n > 0 && existsSync(file(n)));
       return near ? fresh(res).type('swf').send(renameClass(readFileSync(file(near)), `skill${near}`, `skill${crystal}`)) : next();
     }
-    const [, , icon] = ITEM_ICON.exec(req.path) ?? [];
+    const [, , wanted] = ITEM_ICON.exec(req.path) ?? [];
+    const icon = SHARED_DRAWING.test(wanted) ? '210641' : wanted;
     if (icon && existsSync(path.join(DRAWN_ICONS, `${icon}.png`))) return fresh(res).sendFile(`${icon}.png`, { root: DRAWN_ICONS });
     const found = substitutes(req.path).find((file) => existsSync(path.join(gameFilesDir, file)));
-    return found ? fresh(res).sendFile(found, { root: gameFilesDir }) : next();
+    if (found) return fresh(res).sendFile(found, { root: gameFilesDir });
+    return BOOST_ICON.test(wanted) ? fresh(res).sendFile('boost.png', { root: DRAWN_ICONS }) : next();
   };
 }

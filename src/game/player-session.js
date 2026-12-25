@@ -4,6 +4,7 @@ import { HttpError } from '../utils/http-error.js';
 import { createCharacterSchema, parse } from '../utils/validators.js';
 import { Battle, RED_WIN, ENEMY_BATTLE_ID } from './battle/battle.js';
 import { encodeArtAck, encodeResult, encodeSkillAck, encodeStart, encodeTurn } from './battle/encode.js';
+import { talentBadges } from './battle/badges.js';
 import { traitsOf } from './battle/traits.js';
 import { BattleTest } from './battle-test.js';
 import { C2S, S2C } from './commands.js';
@@ -885,6 +886,7 @@ export class PlayerSession {
         battleId: ENEMY_BATTLE_ID + (uid ?? i),
         loadout: loadoutOf(data, this.game, Array(4).fill(skillLevel)),
         traits: traitsOf(data.talents, this.game.data.talents),
+        badges: talentBadges(data.talents, this.game.data),
       };
     });
     this.battle = new Battle({ red: this.team.battleSpecs({ pvp }).map(red).filter(Boolean), blue, arts: this.team.battleArts(), data: this.game.data, maxTurns });
@@ -893,7 +895,7 @@ export class PlayerSession {
     const { id, name, level } = this.character;
     this.send([
       S2C.BATTLE_DATA,
-      encodeStart(this.battle, { guid: id, playerName: name, playerAppr: this.look, playerLevel: level, background }),
+      encodeStart(this.battle, { guid: id, playerName: name, playerAppr: this.look, playerLevel: level, boosts: this.team.boosts.list(), background }),
     ]);
   }
 

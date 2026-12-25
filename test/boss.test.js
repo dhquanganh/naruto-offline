@@ -104,6 +104,8 @@ describe('boss thế giới', () => {
 
   it('căn cứ Akatsuki có hai boss, máu riêng; tới giờ thì hiện nút', async () => {
     const c = await player();
+    c.send(C2S.SKILL_INFO); // chờ server gửi xong mọi gói lúc vào game
+    await c.expect(S2C.SKILL_INFO);
     assert.equal(c.history.find((m) => m.cmd === S2C.HIDEOUT_OPEN).body.length, 1);
     await ask(c);
     const { uid } = c.npcs[NPC.IBIKI];

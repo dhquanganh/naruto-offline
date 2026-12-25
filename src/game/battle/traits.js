@@ -157,21 +157,36 @@ export function traitsOf(ids, talents) {
 
 // ---- Bộ trang bị ----
 
-/** Vũ khí đặc biệt: mặc một món là có tác dụng. */
+/**
+ * Đồ đỏ: mỗi món một luật riêng, theo mô tả của món đồ, của thiên phú và của dòng buff cùng mã. Mặc một món là có tác dụng.
+ *   steals    hút máu, tính trên từng nhịp đánh: { chance, rate, cap }
+ *   mends     đánh trúng thì có thể hồi một phần máu tối đa: { chance, rate }
+ *   venoms    đánh trúng bằng kỹ năng thì lượt sau đối thủ mất một phần máu: { row: dòng buff để hiện icon, value }
+ */
 const WEAPONS = {
-  9001: { lifesteal: 0.05, regenHp: 0.05, regenHpCap: 40_000 },
-  9002: { regenChakra: 10 },
-  9006: { doubleStrike: 0.15 },
-  9012: { attackRate: 0.15, specialAttackRate: 0.15 },
-  9013: { lifesteal: 0.1 },
-  9014: { cleanse: 0.25 },
-  9016: { reflect: 0.2 },
-  9040: { specialAttackRate: 0.15 },
-  9046: { lethal: 1500 },
-  10001: { lifesteal: 0.25 },
-  10002: { regenHp: 0.02 },
-  10003: { regenChakra: 15 },
-  10004: { lifesteal: 0.05 },
+  // Bảy thanh đao của Làng Sương Mù
+  9001: { steals: [{ chance: 0.25, rate: 0.2, cap: 100_000 }], regenNow: 0.05, regenNowCap: 40_000 }, // Kubikiribocho
+  9002: { regenChakra: 10, siphon: true }, // Samehada: 25% hút 10% chakra, tối đa 75
+  9003: { pierceAll: 0.35 }, // Nuibari: bỏ qua phòng thủ, không bỏ qua chống đỡ và né tránh
+  9004: { ignoreGuard: true }, // Kabutowari: bỏ qua kỹ năng chặn và giảm sát thương
+  9005: { dodgeOpening: true, lastStand: 0.05 }, // Shibuki: né đòn mở màn nếu chậm hơn; 5% sống sót với 1 máu
+  9006: { extraStrike: 0.15 }, // Kiba: đánh thêm một lần
+  9007: { surgeChance: 0.4, surgeRate: 0.25 }, // Hiramekarei: tăng công tuyệt kỹ, tính trên từng nhịp
+  // Năm bảo cụ của Lục Đạo Tiên Nhân
+  9011: { controlHit: 0.15 }, // Thất Tinh Kiếm
+  9012: { attackRate: 0.15, specialAttackRate: 0.15 }, // Quạt Ba Tiêu
+  9013: { steals: [{ rate: 0.1, cap: 10_000 }] }, // Hồ Lô Son
+  9014: { cleanse: 0.25, venoms: [{ row: 9014, value: 0.05 }] }, // Sợi Chỉ Vàng
+  9016: { reflect: 0.2, igniteChance: 0.25 }, // Bình Hổ Phách. Tỉ lệ đốt không ghi ở đâu cả: ƯỚC LƯỢNG
+  // Đồ của ba linh thú
+  9034: { venoms: [{ row: 9034, value: 0.02 }] }, // Manda
+  9040: { skillDamage: 0.15 }, // Cóc
+  9046: { critDamage: 0.15 }, // Katsuyu
+  // Kiếm của Kage và bản sao
+  10001: { steals: [{ rate: 0.25, cap: 25_000 }] },
+  10002: { mends: [{ chance: 0.1, rate: 0.2 }] },
+  10003: { chakraOnNormal: 30 },
+  10004: { steals: [{ rate: 0.05 }] },
 };
 const SUIT_LINE = /^(\d+)[^:]*:\s*([^+\d]+?)\s*\+\s*([\d., ]+)/;
 const SUIT_STATS = [

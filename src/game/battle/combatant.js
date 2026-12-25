@@ -20,6 +20,8 @@ export class Combatant {
     this.skills = this.slots.filter((s) => s.skill);
     this.passives = this.slots.filter((s) => s.passive);
     this.buffs = [];
+    this.badges = spec.badges ?? []; // icon của thiên phú, đồ đỏ, huyết kế; không ảnh hưởng gì tới tính toán
+    this.shown = new Set(); // mã những icon loại này client đang hiện
     this.stacks = {}; // chỉ số tích lũy dần từ thiên phú
     this.marks = 0; // số lần bị đánh dấu, mỗi lần nhận thêm sát thương
     this.base = {

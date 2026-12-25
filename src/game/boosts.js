@@ -42,10 +42,11 @@ export class Boosts {
     this.store.remove(this.characterId, id);
   }
 
+  /** Các bùa đang dùng, left: số giây còn lại. */
+  list = () => this.active.map((b) => ({ boost: this.data.get(b.id), left: Math.max(0, Math.round((b.endsAt - this.now()) / 1000)) }));
+
   send() {
-    this.session.send(this.session.game.itemMsg.boosts(
-      this.active.map((b) => ({ boost: this.data.get(b.id), left: Math.max(0, Math.round((b.endsAt - this.now()) / 1000)) })),
-    ));
+    this.session.send(this.session.game.itemMsg.boosts(this.list()));
   }
 
   /** Dùng một bùa. Trả về lý do nếu không dùng được. force: thay cả bùa mạnh hơn. */
