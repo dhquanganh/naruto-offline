@@ -193,6 +193,23 @@ describe('boss thế giới', () => {
     assert.equal(start.red[0].hp, start.red[0].maxHp);
   });
 
+  it('trận boss đánh tới khi một bên gục, không bị cắt giữa chừng', async () => {
+    const c = await player();
+    const { info } = await arrive(c);
+    c.send(C2S.MOVE_END, { x: info.x, y: info.y, at: '0', pet: false });
+    c.send(C2S.BATTLE_REQUEST, { id: 1000, drama: 0 });
+    await c.expect(S2C.BATTLE_DATA);
+    const { battle } = server.game.sessionOf(sql('SELECT id FROM users').get().id);
+    const everyone = [...battle.teams.red, ...battle.teams.blue];
+    for (let i = 0; i < 400; i += 1) {
+      for (const f of everyone) f.hp = f.maxHp;
+      battle.nextTurn();
+      assert.equal(battle.result, null, `dừng ở lượt ${battle.turns}`);
+    }
+    battle.finish();
+    assert.ok([battle.teams.red, battle.teams.blue].some((team) => team.every((f) => f.hp <= 0)));
+  });
+
   it('dịch chuyển không rơi trúng chỗ boss, và chỗ đứng cũ client báo trễ thì bỏ qua', async () => {
     const c = await player({ gold: 20 });
     const { info } = await arrive(c);

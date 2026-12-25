@@ -16,7 +16,7 @@ const JUMP_BESIDE = 4; // ô; dịch chuyển tới cạnh chỗ boss hay đứn
 const CHEER_ARCANA = 25;
 const CHEER = { specialAttack: 500, attack: 300 }; // ghi trong lời mô tả nút cổ vũ
 const CHEER_MAX = 10;
-const MAX_TURNS = 30; // hết từng này hiệp thì hai bên tạm lui, máu giữ nguyên
+const MAX_TURNS = 2000; // đánh tới khi một bên gục; chỉ để chặn trận hai bên cùng hồi máu mãi không xong
 const WATCH_MS = 20_000;
 const clock = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 
