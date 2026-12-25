@@ -172,6 +172,16 @@ describe('trận đấu', () => {
     assert.ok(Math.abs(strike(true) / strike(false) - 2) < 0.02);
   });
 
+  it('số nhịp báo cho client luôn bằng số nhịp thật: báo sai thì trận đứng', () => {
+    const flurry = custom([{ type: 5, value: 1, rounds: 3 }], { power: 1 });
+    const b = fight({ reds: [red({ ...TOUGH, ...flurry })], blues: [blue({ hp: 1, dodge: 0 }), blue(TOUGH)] });
+    const { action: killing, change } = useSkill(b);
+    assert.deepEqual([killing.suites.length, killing.combo, change.blueDead], [1, 0, true], 'gục ở nhịp đầu thì chỉ còn một nhịp');
+    const twice = fight({ reds: [red({ ...TOUGH, traits: { self: { doubleStrike: 1 }, team: {} } })], blues: [blue(TOUGH)] });
+    const { action } = twice.nextTurn();
+    assert.deepEqual([action.suites.length, action.combo], [2, 2], 'thiên phú đánh hai lần là hai nhịp');
+  });
+
   it('auto: máy tự chọn kỹ năng, máu thấp thì hồi máu', () => {
     const b = fight({ reds: [red(TOUGH)], blues: [blue({ ...TOUGH, attack: [0, 0, 0] })] });
     assert.equal(b.nextTurn().action.skill, null);

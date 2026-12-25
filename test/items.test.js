@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
+import { ITEM } from '../src/game/data/tables.js';
 import { Inventory } from '../src/game/inventory.js';
 import { BOOST_FLAT, BOOST_OTHER, BOOST_RATE, COAT, FORGED, GEM_ATTACK, GEM_HP, GIFT, MATE, MATE_CARD, MATE_PLUS, RECIPE, SCROLL, SET, SHARD, SHARD_PRODUCT, SWORD, TSU } from './fixtures.js';
 import { readAllFighters, readFighterChange, readForge, readGuidItem, readPacket, readPlayerPart, readRole, readStore } from './game-client.js';
@@ -304,6 +305,15 @@ describe('cửa hàng', () => {
 });
 
 describe('mọi loại vật phẩm trong bảng của game', () => {
+  it('chỉ trang bị mới có màu phẩm, để client không vẽ lấp lánh lên món khác', () => {
+    const { data, itemMsg } = server.game;
+    const items = [...data.items.values()];
+    const colorOf = (item) => itemMsg.itemObject({ item, count: 1 }).color;
+    const equips = items.filter((i) => i.type === ITEM.EQUIP);
+    assert.deepEqual(equips.map(colorOf), equips.map((i) => i.color));
+    assert.deepEqual([...new Set(items.filter((i) => i.type !== ITEM.EQUIP).map(colorOf))], [1]);
+  });
+
   it('đều gửi được cho client, cả dạng nhị phân lẫn JSON', async () => {
     const { data, itemMsg } = server.game;
     const types = new Set();

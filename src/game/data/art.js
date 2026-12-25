@@ -1,12 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildBattleArt, buildMapArt } from '../art/battle-art.js';
+import { TAG, parseSwf, symbolsOf, timelineOf } from '../art/swf.js';
 
 export const ACTION_ATTACK = 13;
 
 const BATTLE_FILES = ['fight.swf', 'd04.swf'];
 const MAP_FILES = ['01.swf', '02.swf'];
 const STANCE = 'd04.swf';
+const HIT_LABEL = 'A'; // khung hình mà đòn đánh chạm vào đối thủ
 /** Hướng đứng trên bản đồ. */
 export const FACING = { RIGHT: 2, FRONT: 4, LEFT: 6 };
 // Khuôn để dựng hình. Naruto luôn có, vì client tải sẵn trước mọi trận.
@@ -94,6 +96,29 @@ export class ArtLibrary {
     }
   }
 
-  /** Thiếu hoạt ảnh của kỹ năng thì dùng hoạt ảnh đánh thường, để trận đấu không bị treo. */
-  withAction = (appr, skill) => (this.#has(appr, `d${String(skill.action).padStart(2, '0')}.swf`) ? skill : { ...skill, action: ACTION_ATTACK });
+  /**
+   * Hoạt ảnh của chiêu này có khung trúng đòn không. Client đợi tới khung đó mới diễn đối thủ bị thương, nên chiêu có sát thương mà hoạt ảnh không
+   * có thì trận đứng luôn. File không đọc được thì cứ coi là có, vì client tự có đoạn thay thế.
+   */
+  #lands(appr, file, action) {
+    const key = `hit ${appr}/${file}`;
+    if (!this.#known.has(key)) {
+      let lands = true;
+      try {
+        const { tags } = parseSwf(readFileSync(path.join(this.dir, String(appr), file)));
+        const id = symbolsOf(tags).get(`d${action}`);
+        const clip = tags.find((t) => t.code === TAG.SPRITE && t.body.readUInt16LE(0) === id);
+        lands = !clip || timelineOf(clip).labels.some((l) => l.name === HIT_LABEL);
+      } catch { /* xem trên */ }
+      this.#known.set(key, lands);
+    }
+    return this.#known.get(key);
+  }
+
+  /** Thiếu hoạt ảnh của kỹ năng, hoặc hoạt ảnh không có khung trúng đòn, thì dùng hoạt ảnh đánh thường, để trận đấu không bị treo. */
+  withAction = (appr, skill) => {
+    const action = String(skill.action).padStart(2, '0');
+    const file = `d${action}.swf`;
+    return this.#has(appr, file) && (!(skill.power > 0) || this.#lands(appr, file, action)) ? skill : { ...skill, action: ACTION_ATTACK };
+  };
 }

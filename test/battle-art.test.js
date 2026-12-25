@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { buildBattleArt, buildMapArt } from '../src/game/art/battle-art.js';
+import { ACTION_ATTACK, ArtLibrary } from '../src/game/data/art.js';
 import { TAG, bitmapShape, buildSwf, parseSwf, symbolsOf, timelineOf } from '../src/game/art/swf.js';
 
 const u16 = (v) => Buffer.from([v & 0xff, v >> 8]);
@@ -88,4 +92,19 @@ describe('dựng hình trên bản đồ từ dáng đứng trong trận', () =>
   });
 
   it('dáng đứng không có ảnh thì báo lỗi', () => assert.throws(() => buildMapArt(sheet(1), swf([])), /không có ảnh/));
+});
+
+describe('chiêu có hoạt ảnh thiếu khung trúng đòn', () => {
+  it('chiêu có sát thương thì đánh bằng động tác thường, chiêu hồi máu thì giữ nguyên', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'art-'));
+    await mkdir(path.join(dir, 'creature/7'), { recursive: true });
+    const clip = (name, labels) => swf([sprite(5, [frame, ...labels.map((l) => inner(TAG.FRAME_LABEL, text(l))), frame]), symbols([[5, name]])]);
+    await writeFile(path.join(dir, 'creature/7/d51.swf'), clip('d51', ['A']));
+    await writeFile(path.join(dir, 'creature/7/d52.swf'), clip('d52', ['S|x']));
+    await writeFile(path.join(dir, 'creature/7/d53.swf'), 'file hỏng');
+    const art = new ArtLibrary(dir);
+    const actionOf = (action, power) => art.withAction(7, { action, power }).action;
+    assert.deepEqual([actionOf(51, 1), actionOf(52, 1), actionOf(52, 0), actionOf(53, 1), actionOf(54, 1)], [51, ACTION_ATTACK, 52, 53, ACTION_ATTACK]);
+    await rm(dir, { recursive: true });
+  });
 });

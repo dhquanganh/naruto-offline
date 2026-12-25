@@ -23,6 +23,10 @@ const boostObject = (b, left = b.seconds) => ({
   ep: b.effects.map((e) => ({ t: e.type, c: e.value })), t: b.kind, level: b.level, isshow: true, af: 0, afn: '', name: b.name, tips: '',
 });
 
+/** Client vẽ viền lấp lánh theo số này. Chỉ trang bị mới có, đúng màu phẩm của nó; món khác gửi màu trắng để không lấp lánh. */
+const WHITE = 1;
+const glowOf = (item) => (item.type === ITEM.EQUIP ? item.color : WHITE);
+
 const suitTips = (suit) => suit.effects.map((e) => ({ count: e.pieces, talent: e.talent.id, effect: 0 }));
 
 /**
@@ -37,7 +41,7 @@ export function createItemWriter(data) {
 
   function writeItem(w, entry) {
     const { item, count = 1, pos = -1, level = 0, quality = 0, gems = [] } = entry;
-    w.ints(item.type, pos, item.id).str(guidOf(entry)).ints(item.color, item.icon);
+    w.ints(item.type, pos, item.id).str(guidOf(entry)).ints(glowOf(item), item.icon);
     w.ints(resalePrice(item, level), item.sellType, count, item.maxStack).ints(0, 0);
     if (item.type === ITEM.MATERIAL) return w.int(0);
     if (item.type === ITEM.SCRIPT) return w.int(item.useLevel);
@@ -70,7 +74,7 @@ export function createItemWriter(data) {
   function itemObject(entry) {
     const { item, count = 1, pos = -1, level = 0, quality = 0, gems = [] } = entry;
     const base = {
-      type: item.type, pos, id: item.id, guid: guidOf(entry), color: item.color, icon: item.icon,
+      type: item.type, pos, id: item.id, guid: guidOf(entry), color: glowOf(item), icon: item.icon,
       sm: resalePrice(item, level), stype: item.sellType, c: count, mc: item.maxStack, di: [], dn: [],
     };
     if (item.type === ITEM.MATERIAL) return { ...base, st: { pd: [] } };

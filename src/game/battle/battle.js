@@ -46,6 +46,13 @@ const cut = (amount, cap) => (cap > 0 ? Math.min(amount, cap) : amount);
 const controlOf = (arts) => ({ auto: false, skill: null, art: null, arts: arts.map((art) => ({ art, readyIn: 0 })) });
 
 /**
+ * Một động tác ra đòn. suites: phản hồi của từng nhịp đánh.
+ * Số nhịp báo cho client phải đúng bằng số nhịp thật có: đối thủ gục giữa chừng thì dừng ở đó, thiên phú đánh hai lần thì là hai. Client ghép từng
+ * nhịp với một nhãn trong hoạt ảnh; báo thừa thì nó diễn cảnh đổi người hai lần rồi hết hình "Trận thứ mấy", báo thiếu thì chờ mãi, kiểu nào trận cũng đứng.
+ */
+const createAction = (skill, poweredUp = false) => ({ skill, poweredUp, suites: [], get combo() { return this.suites.length > 1 ? this.suites.length : 0; } });
+
+/**
  * Một trận đấu giữa hai đội, mỗi bên lần lượt đưa từng người ra. Đỏ là người chơi, xanh là máy hoặc một người chơi khác.
  * Client xin từng lượt; mỗi lượt là hành động của một bên. Lớp này chỉ tính toán và ghi lại diễn biến,
  * việc đóng gói nằm ở encode.js.
@@ -307,8 +314,7 @@ export class Battle {
     const side = turn.isRed ? 'red' : 'blue';
     this.strikes[side] += 1;
 
-    // suites: mỗi phần tử là phản hồi của một nhịp đánh.
-    const action = { skill, poweredUp: choice?.poweredUp ?? false, suites: [], combo: 0 };
+    const action = createAction(skill, choice?.poweredUp);
     turn.action = action;
     if (skill) {
       self.changeEnergy(-skill.cost);
@@ -349,7 +355,7 @@ export class Battle {
     this.#report(turn);
     const { begin, ticks, art, action, end, red, blue } = turn;
     turn.prior = { isRed: turn.isRed, begin, ticks, art, action, end, red, blue };
-    Object.assign(turn, { begin: [], ticks: [], art: null, action: { skill: null, poweredUp: false, suites: [], combo: 0 }, end: [] });
+    Object.assign(turn, { begin: [], ticks: [], art: null, action: createAction(null), end: [] });
     const side = turn.isRed ? 'red' : 'blue';
     this.strikes[side] += 1;
     this.#strike(turn, self, enemy, this.#plan(self, enemy, null, false, side));
@@ -413,7 +419,6 @@ export class Battle {
 
   #strike(turn, self, enemy, plan) {
     const { action } = turn;
-    if (plan.combo) action.combo = plan.times;
     const guard = plan.combo || self.traits.ignoreGuard ? null : this.#guard(self, enemy);
     const fury = self.fury(this.turns);
     for (let i = 0; i < plan.times && enemy.alive; i += 1) {
