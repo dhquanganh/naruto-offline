@@ -1,5 +1,5 @@
 import * as worldModel from '../models/world.model.js';
-import { BOSS_EVENTS, BOSS_LEVELS, FLEE_AT, SUMMON_MINUTES } from './data/boss.js';
+import { BOSS_EVENTS, BOSS_HP, BOSS_LEVELS, FLEE_AT, SUMMON_MINUTES } from './data/boss.js';
 import { bossRateHp, bossStats } from './formulas.js';
 import { roster } from './roster.js';
 
@@ -68,10 +68,7 @@ export class WorldBoss {
     const open = this.window(state);
     if (!open || state.key === open.key) return open && state;
     const champion = this.strongest() ?? powerOf(visitor);
-    const bosses = this.#bossesOf(open.names, champion.level).map((data, spot) => {
-      const hp = Math.round(bossStats(data, champion.strength).hp * this.rules.toughness);
-      return { id: data.id, hp, maxHp: hp, spot, killer: '' };
-    });
+    const bosses = this.#bossesOf(open.names, champion.level).map(({ id }, spot) => ({ id, hp: BOSS_HP, maxHp: BOSS_HP, spot, killer: '' }));
     const owed = { ...state.owed };
     for (const id of Object.keys(state.hunters)) owed[id] = [...(owed[id] ?? []), ...this.#unpaid(state, id).map((i) => this.#prize(state, id, i))];
     const next = { ...state, key: open.key, bosses, champion, hunters: {}, owed: Object.fromEntries(Object.entries(owed).filter(([, list]) => list.length)) };
@@ -80,7 +77,10 @@ export class WorldBoss {
   }
 
   /** Chỉ số ra trận của một boss, ai vào đánh cũng gặp đúng như nhau. */
-  statsOf = (boss, { champion }) => ({ ...bossStats(this.dataOf(boss), champion.strength), hp: boss.maxHp, startHp: boss.hp, rateHp: bossRateHp(boss.maxHp) });
+  statsOf(boss, { champion }) {
+    const stats = bossStats(this.dataOf(boss), champion.strength);
+    return { ...stats, hp: boss.maxHp, startHp: boss.hp, rateHp: bossRateHp(stats.hp * this.rules.toughness) };
+  }
 
   /** Trừ máu boss sau một trận. Trong lúc đánh có thể người khác cũng vừa trừ, nên chỉ tính phần máu còn lại. Trả về null nếu lượt đó đã qua. */
   hit({ key, index, character, damage }) {

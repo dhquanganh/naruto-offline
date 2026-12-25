@@ -1,6 +1,9 @@
-import { fold, h, openDialog, toast } from '../dom.js';
+import { fold, h, openDialog, toast } from './dom.js';
 
-const SIZE = 40; // cỡ hình bùa trong game
+/* Chọn hình cho buff và vật phẩm: hình có sẵn của game, hình vẽ sẵn, hoặc ảnh tải lên. */
+
+const SIZE = 40; // cỡ icon trong game
+const FIRST_UPLOAD = 890_001; // từ mã này trở đi là ảnh đã tải lên cho một món khác, có thể bị gỡ bất cứ lúc nào
 const GAME_ICON = /\/Resource\/icon\/(\d+)\.png$/;
 
 /** Hình có sẵn của game: mỗi hình một lần, kèm tên những món dùng nó để tìm. */
@@ -8,13 +11,13 @@ function gameIcons(catalog) {
   const icons = new Map();
   for (const { name, icon } of [...catalog.power.boosts, ...catalog.items]) {
     const code = Number(GAME_ICON.exec(icon)?.[1]);
-    if (code) icons.set(code, { code, url: icon, names: `${icons.get(code)?.names ?? ''} ${fold(name)}`, title: icons.get(code)?.title ?? name });
+    if (code && code < FIRST_UPLOAD) icons.set(code, { code, url: icon, names: `${icons.get(code)?.names ?? ''} ${fold(name)}`, title: icons.get(code)?.title ?? name });
   }
   return [...icons.values()];
 }
 
 /** Mở hộp chọn hình. onpick({ picture, url }). */
-export function pickPicture({ catalog, drawings, onpick }) {
+export function pickPicture({ catalog, onpick }) {
   const icons = gameIcons(catalog);
   const grid = h('div', { className: 'bag' });
   const result = h('p', { className: 'hint', role: 'status' });
@@ -27,7 +30,7 @@ export function pickPicture({ catalog, drawings, onpick }) {
   const draw = () => {
     const words = fold(search.value).split(/\s+/).filter(Boolean);
     const found = source.value === 'game' ? icons.filter((i) => words.every((w) => i.names.includes(w))).map((i) => [i.title, i.url, { icon: i.code }])
-      : drawings.filter((name) => words.every((w) => name.includes(w))).map((name) => [name, `/_app/icons/${name}.png`, { drawing: name }]);
+      : catalog.drawings.filter((name) => words.every((w) => name.includes(w))).map((name) => [name, `/_app/icons/${name}.png`, { drawing: name }]);
     result.textContent = found.length ? `${found.length} hình. Bấm vào để chọn.` : 'Không có hình nào khớp.';
     grid.replaceChildren(...found.map(([title, url, picture]) => h('button', { type: 'button', className: 'slot', title, 'aria-label': title, onclick: () => choose(picture, url) }, h('img', { src: url, alt: '', loading: 'lazy' }))));
   };
@@ -35,7 +38,7 @@ export function pickPicture({ catalog, drawings, onpick }) {
   source.addEventListener('change', draw);
   draw();
   const dialog = openDialog((close) => [
-    h('h2', {}, 'Chọn hình cho buff'),
+    h('h2', {}, 'Chọn hình'),
     h('div', { className: 'filters' }, search, source),
     result, grid, h('div', { className: 'row end' }, h('button', { type: 'button', onclick: close }, 'Đóng')),
   ], async () => {}, { wide: true });

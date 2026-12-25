@@ -97,11 +97,14 @@ export class Team {
     };
   }
 
-  /** Lực chiến của một người nếu mặc những món này. */
-  scoreWith = (id, worn) => {
-    const { ninja, sources } = this.#parts(id, { worn });
-    return battleScore(this.#total(ninja, sources).stats);
-  };
+  /** Hàm tính lực chiến của một người nếu mặc những món truyền vào. Dùng để thử nhiều bộ đồ, nên những phần không đổi chỉ tính một lần. */
+  scorerOf(id) {
+    const { ninja, sources } = this.#parts(id);
+    return (worn) => {
+      const gear = wornEffects(worn, this.game.data);
+      return battleScore(this.#total(ninja, { ...sources, gear: { bonus: gear.bonus, traits: [gear.traits] } }).stats);
+    };
+  }
 
   /** Sức của mọi người cho trang quản lý. shares: bỏ riêng một hệ thống thì mất chừng nào lực chiến; active: thiên phú đang bật. */
   powers() {

@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { selfId } from '../self.js';
 import { confirmDanger, field, h, number, numberInput, toast } from '../dom.js';
-import { pickPicture, uploadButton } from './picture.js';
+import { pickPicture, uploadButton } from '../picture.js';
 
 const NEW = 'moi';
 const COLOR_NAMES = { 1: 'Trắng', 2: 'Xanh lá', 3: 'Xanh dương', 4: 'Tím', 5: 'Vàng', 6: 'Đỏ' };
@@ -91,7 +91,7 @@ export class BuffsPage {
     };
     draw();
     return h('div', { className: 'field' }, h('span', {}, 'Hình'), h('div', { className: 'row' }, shown,
-      h('button', { type: 'button', onclick: () => pickPicture({ catalog: this.items, drawings: this.data.drawings, onpick: pick }) }, 'Chọn hình có sẵn'), uploadButton(pick)));
+      h('button', { type: 'button', onclick: () => pickPicture({ catalog: this.items, onpick: pick }) }, 'Chọn hình có sẵn'), uploadButton(pick)));
   }
 
   #nameField() {

@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import * as worldModel from '../src/models/world.model.js';
+import { bossDamage } from '../src/game/boss-messages.js';
 import { BossEvent } from '../src/game/boss.js';
 import { C2S, S2C } from '../src/game/commands.js';
+import { BOSS_HP } from '../src/game/data/boss.js';
 import { COINS } from '../src/game/data/festival.js';
 import { NPC } from '../src/game/data/npcs.js';
 import { festivalAt } from '../src/game/festival.js';
@@ -127,7 +129,7 @@ describe('boss thế giới', () => {
     c.send(C2S.MOVE_END, { x: both[1].x, y: both[1].y, at: '0', pet: false });
     c.send(C2S.BATTLE_REQUEST, { id: 1001, drama: 0 });
     const { start } = readBattle(await c.expect(S2C.BATTLE_DATA));
-    assert.equal(start.blue[0].name, 'Sasori');
+    assert.equal(start.blue[0].name, 'Sasori (máu x10)');
     c.send(C2S.BATTLE_SKIP);
     await c.json(S2C.AWARD);
     const after = await poll(c);
@@ -143,7 +145,8 @@ describe('boss thế giới', () => {
     assert.equal(start.blue[0].hp, first.info.maxhp);
     const after = await poll(c);
     assert.ok(after.info.hp < first.info.hp);
-    assert.equal(after.damage.damage, first.info.hp - after.info.hp);
+    const [boss] = world().bosses;
+    assert.equal(after.damage.damage, boss.maxHp - boss.hp);
     assert.ok(!Number(award.silver) && !Number(award.exp) && !award.awards.length);
     assert.equal(server.game.players()[0].desert.prizes, 0);
     assert.ok(after.team[0].hp < after.team[0].maxHp);
@@ -297,6 +300,20 @@ describe('boss chung của cả server', () => {
     assert.equal(server.game.data.bossById.get(bosses[0].id).level, 90);
   });
 
+  it('mười tỷ máu: client chỉ giữ được số 32 bit nên nhận máu chia mười, còn sát thương là số thật', async () => {
+    const c = await join('naruto');
+    const { info } = await poll(c);
+    assert.deepEqual([world().bosses[0].maxHp, info.maxhp, info.hp], [BOSS_HP, BOSS_HP / 10, BOSS_HP / 10]);
+    changeBoss({ hp: 7_000_000_000 });
+    const { start } = await fight(c, (await poll(c)).info);
+    assert.deepEqual([start.blue[0].hp, start.blue[0].maxHp], [700_000_000, 1_000_000_000]);
+    const [boss] = world().bosses;
+    const board = bossDamage(6e9, BOSS_HP, [{ name: 'naruto', damage: 6e9 }])[1];
+    assert.deepEqual([boss.hp < 7e9 && boss.hp > 6.9e9, board.damage, board.billboard[0].damage], [true, 2 ** 31 - 1, 6e9]);
+    const { rateHp } = server.game.worldBoss('desert').statsOf(boss, world());
+    assert.ok(rateHp < BOSS_HP / 1000, 'đòn trừ theo phần trăm không tính trên mười tỷ');
+  });
+
   it('hai người đánh chung một lượng máu, bảng sát thương có cả hai, người kia thấy ngay', async () => {
     const [a, b] = [await join('naruto'), await join('sasuke')];
     const first = await poll(a);
@@ -311,7 +328,9 @@ describe('boss chung của cả server', () => {
     assert.equal(start.blue[0].hp, seen.hp, 'đánh tiếp từ chỗ người trước để lại');
     const { info, damage } = await poll(a);
     assert.deepEqual(damage.billboard.map((h) => h.name).sort(), ['naruto', 'sasuke']);
-    assert.equal(info.maxhp - info.hp, damage.billboard.reduce((sum, h) => sum + h.damage, 0));
+    const [boss] = world().bosses;
+    assert.equal(boss.maxHp - boss.hp, damage.billboard.reduce((sum, h) => sum + h.damage, 0));
+    assert.equal(info.hp, Math.ceil(boss.hp / 10));
     assert.ok(damage.billboard[0].damage >= damage.billboard[1].damage);
   });
 

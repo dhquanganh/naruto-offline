@@ -1,8 +1,8 @@
-import { readFileSync, readdirSync } from 'node:fs';
 import * as worldModel from '../models/world.model.js';
 import { HttpError } from '../utils/http-error.js';
 import { BATTLE_EXP, PERMANENT, QUEST_EXP } from './boosts.js';
 import { ITEM } from './data/tables.js';
+import { checkPicture, pictureFile } from './pictures.js';
 
 /*
  * Buff do người quản lý tự tạo. Mỗi buff là một bùa như trong bảng của game, kèm một món đồ cùng mã để bỏ vào túi, bán hay làm quà sự kiện.
@@ -35,19 +35,6 @@ export const BUFF_STATS = [
   { type: 1111, name: 'Kỹ năng bị động', percent: true }, { type: 1123, name: 'Kháng mất máu', percent: true },
   { type: BATTLE_EXP, name: 'Kinh nghiệm trận đấu', percent: true }, { type: QUEST_EXP, name: 'Kinh nghiệm nhiệm vụ', percent: true },
 ];
-
-const DRAWN = new URL('../public/icons/', import.meta.url);
-/** Hình vẽ sẵn của server, trừ những hình mang mã số của một món cụ thể. */
-export const drawings = () => readdirSync(DRAWN).map((f) => f.replace(/\.png$/, '')).filter((name) => !/^\d+$/.test(name)).sort();
-
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const WIDEST = 128;
-/** Ảnh tải lên phải là PNG nhỏ thật, vì client Flash và trình duyệt đều đọc nó. */
-function isPng(file) {
-  if (!file.subarray(0, PNG.length).equals(PNG) || file.length < 33 || file.toString('latin1', 12, 16) !== 'IHDR') return false;
-  const [width, height] = [file.readUInt32BE(16), file.readUInt32BE(20)];
-  return width > 0 && height > 0 && width <= WIDEST && height <= WIDEST;
-}
 
 const escapeHtml = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const refuse = (status, code, message) => { throw new HttpError(status, code, message); };
@@ -85,7 +72,8 @@ export class CustomBuffs {
 
   #install(buff) {
     this.game.data.boosts.set(buff.id, this.boostOf(buff));
-    this.game.data.items.set(buff.id, this.itemOf(buff));
+    // Túi của người đang chơi giữ chính món này, nên sửa tại chỗ.
+    this.game.data.items.set(buff.id, Object.assign(this.game.data.items.get(buff.id) ?? {}, this.itemOf(buff)));
   }
 
   #changed(buff) {
@@ -107,24 +95,14 @@ export class CustomBuffs {
   // ---- Hình ----
 
   /** Hình của một mã, null nếu mã đó không phải của buff nào hoặc buff dùng hình có sẵn của game. */
-  picture(id) {
-    const { picture } = this.all.find((b) => b.id === id) ?? {};
-    if (picture?.png) return Buffer.from(picture.png, 'base64');
-    return picture?.drawing ? readFileSync(new URL(`${picture.drawing}.png`, DRAWN)) : null;
-  }
-
-  #checked(picture) {
-    if (picture.png && !isPng(Buffer.from(picture.png, 'base64'))) refuse(400, 'BAD_PICTURE', `Ảnh phải là PNG, mỗi cạnh tối đa ${WIDEST} điểm ảnh`);
-    if (picture.drawing && !drawings().includes(picture.drawing)) refuse(400, 'BAD_PICTURE', 'Không có hình vẽ này');
-    return picture;
-  }
+  picture = (id) => pictureFile(this.all.find((b) => b.id === id)?.picture);
 
   // ---- Sửa ----
 
   create({ picture, shop = null, ...input }) {
     if (!picture) refuse(400, 'BAD_PICTURE', 'Hãy chọn hình cho buff');
     if (this.list.length >= MOST_BUFFS) refuse(409, 'TOO_MANY', `Tối đa ${MOST_BUFFS} buff, hãy xóa bớt`);
-    const buff = { id: FIRST_BUFF + this.state.serial, ...input, picture: this.#checked(picture) };
+    const buff = { id: FIRST_BUFF + this.state.serial, ...input, picture: checkPicture(picture) };
     this.state.serial += 1;
     this.state.list.push(buff);
     this.#changed(buff);
@@ -148,7 +126,7 @@ export class CustomBuffs {
   /** Người đang dùng buff này nhận chỉ số mới ngay. picture bỏ trống thì giữ hình cũ. */
   update(id, { picture, shop, ...input }) {
     const buff = this.#find(id);
-    Object.assign(buff, input, picture && { picture: this.#checked(picture) });
+    Object.assign(buff, input, picture && { picture: checkPicture(picture) });
     this.#changed(buff);
     if (shop !== undefined) this.#sell(id, shop);
     for (const player of this.game.players()) if (player.team.boosts.active.some((b) => b.id === id)) player.boostsChanged();

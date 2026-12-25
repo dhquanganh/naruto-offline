@@ -3,9 +3,13 @@ import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { Arena, pointsLost, pointsWon, refreshPrice } from '../src/game/arena.js';
 import { pointsOf, profileOf, titleOf } from '../src/game/arena-bots.js';
+import { LOOK, boostWorks } from '../src/game/boosts.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { BOT_COUNT, ELITE_BOTS, START_POINTS } from '../src/game/data/arena.js';
 import { today } from '../src/game/features.js';
+import { MAX_LEVEL } from '../src/game/formulas.js';
+import { fosterCap } from '../src/game/foster.js';
+import { MAX_RANK } from '../src/game/gates.js';
 import { Reader, readBattle } from './game-client.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
 
@@ -56,6 +60,25 @@ describe('bot của đấu trường', () => {
     assert.ok(pointsOf(BOT_COUNT) > START_POINTS);
   });
 
+  it('mười người đầu nâng hết mức mọi thứ và có bùa mạnh nhất của từng loại', () => {
+    const { arenaBots, data, recruitable } = server.game;
+    const { session } = arenaBots.get(ELITE_BOTS);
+    const { team, kekkei, gates, foster } = session;
+    for (const id of team.formation.filter(Boolean)) {
+      if (id !== 1) assert.equal(id, recruitable.stepsFrom(id).findLast(recruitable.canUse), 'bậc cao nhất');
+      assert.equal(kekkei.levelOf(id), kekkei.maxLevel);
+      assert.ok(gates.ranksOf(id).every((rank) => rank === MAX_RANK + 1), 'bát môn');
+      assert.deepEqual(foster.pointsOf(id), Array(4).fill(fosterCap(MAX_LEVEL)));
+      for (const { item, level, quality } of team.inventory.wornBy(id)) assert.deepEqual([level, quality], [MAX_LEVEL, Math.max(...item.qualities)]);
+    }
+    const ids = team.inventory.in('worn').map((e) => e.id);
+    assert.equal(new Set(ids).size, ids.length, 'mỗi món một mã');
+    const active = team.boosts.active.map((b) => data.boosts.get(b.id));
+    const usable = [...data.boosts.values()].filter((b) => boostWorks(b) && !b.effects.some((e) => e.type === LOOK));
+    for (const b of usable) assert.ok(active.some((own) => own.kind === b.kind && own.level >= b.level), b.name);
+    assert.ok(!arenaBots.get(ELITE_BOTS + 1).session.kekkei, 'hạng 11 trở xuống giữ như cũ');
+  });
+
   it('mỗi hạng một người cố định, tên không trùng, ra trận bằng đúng đồ và chỉ số của mình', () => {
     const { arenaBots } = server.game;
     const names = Array.from({ length: BOT_COUNT }, (_, i) => arenaBots.get(i + 1).name);
@@ -63,7 +86,7 @@ describe('bot của đấu trường', () => {
     assert.equal(arenaBots.rankOfName(names[41]), 42);
     assert.deepEqual([arenaBots.rankOfGuid('bot-7'), arenaBots.rankOfGuid('bot-0'), arenaBots.rankOfGuid('bot-501'), arenaBots.rankOfGuid('x')], [7, 0, 0, 0]);
     const [fighter] = arenaBots.fighters(1);
-    const own = arenaBots.get(1).session.team.battleSpecs()[0];
+    const own = arenaBots.get(1).session.team.battleSpecs({ pvp: true })[0];
     assert.equal(fighter.hp, Math.round(own.hp * profileOf(1).might));
     assert.ok(arenaBots.get(1).session.team.inventory.in('worn').length > 0);
   });

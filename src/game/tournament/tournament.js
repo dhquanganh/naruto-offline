@@ -1,7 +1,7 @@
 import * as characterModel from '../../models/character.model.js';
 import * as worldModel from '../../models/world.model.js';
 import { Battle, RED_WIN } from '../battle/battle.js';
-import { BOT_COUNT } from '../data/arena.js';
+import { BOT_COUNT, ELITE_BOTS } from '../data/arena.js';
 import { QUALIFIER, TIMES, WINS_NEEDED, ZONES } from '../data/tournament.js';
 import { sessionFor } from '../roster.js';
 import { WEEK_MS, midnight, weekStart } from '../calendar.js';
@@ -121,7 +121,8 @@ export class Tournament {
     const players = signed.map((id) => this.#entry(id)).filter(Boolean).slice(0, QUALIFIER.field);
     const needed = QUALIFIER.field - players.length;
     const gap = Math.floor((BOT_COUNT * 0.6) / Math.max(1, needed));
-    const bots = Array.from({ length: needed }, (_, i) => this.#entry(`bot-${1 + i * gap + Math.floor(this.random() * gap)}`));
+    // Mười người đầu đấu trường không dự giải, có họ thì không ai khác vô địch được.
+    const bots = Array.from({ length: needed }, (_, i) => this.#entry(`bot-${ELITE_BOTS + 1 + i * gap + Math.floor(this.random() * gap)}`));
     const field = shuffled([...players, ...bots], this.random);
     const lost = field.map(() => 0);
     const won = field.map(() => 0);

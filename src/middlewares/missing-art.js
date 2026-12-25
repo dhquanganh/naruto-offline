@@ -46,7 +46,7 @@ const fresh = (res) => res.set('Cache-Control', 'no-store');
  * Người chơi chỉ có những hình mà launcher từng tải về, nên hay thiếu icon của các cấp kỹ năng cao và chân dung
  * của hệ phái chưa chơi, icon của trang bị chưa gặp, hai file chiến đấu của vài nhân vật (dựng lại từ hình bản đồ). Đứng sau phần file tĩnh: thiếu hình nào thì trả hình gần giống nhất.
  */
-export function missingArt(gameFilesDir, { art, icons, portraits, data, buffs } = {}) {
+export function missingArt(gameFilesDir, { art, icons, portraits, data, buffs, pictures } = {}) {
   const petSkills = new Map([...(data?.pets.skills.values() ?? [])].map((s) => [s.icon, PET_SKILL_DRAWINGS[s.prop.type]]));
   const boosts = new Set([...(data?.boosts?.values() ?? [])].map((b) => String(b.icon)));
   return (req, res, next) => {
@@ -69,7 +69,7 @@ export function missingArt(gameFilesDir, { art, icons, portraits, data, buffs } 
       return near ? fresh(res).type('swf').send(renameClass(readFileSync(file(near)), `skill${near}`, `skill${crystal}`)) : next();
     }
     const [, itemDir, wanted] = ITEM_ICON.exec(req.path) ?? [];
-    const custom = wanted && buffs?.picture(Number(wanted));
+    const custom = wanted && (buffs?.picture(Number(wanted)) ?? pictures?.picture(Number(wanted)));
     if (custom) return fresh(res).type('png').send(custom);
     const icon = SHARED_DRAWING.test(wanted) ? '210641' : wanted;
     if (icon && existsSync(path.join(DRAWN_ICONS, `${icon}.png`))) return fresh(res).sendFile(`${icon}.png`, { root: DRAWN_ICONS });

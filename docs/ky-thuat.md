@@ -57,6 +57,7 @@ Gốc là `/api/v1`. Gửi token qua header `Authorization: Bearer <token>`, ho�
 | GET | `/characters` | đăng nhập |
 | DELETE | `/characters/:id` | đăng nhập, nhân vật của mình (xóa để tạo lại) |
 | GET | `/admin/catalog` | admin, mọi vật phẩm và nhẫn giả |
+| PUT, DELETE | `/admin/items/:mã món/picture` với `{"icon": 500}`, `{"drawing": "heart"}` hoặc `{"png": "<base64>"}` | admin, đổi icon của món đó cho cả server; DELETE trả hình gốc |
 | GET, POST | `/admin/users?search=&page=&limit=` | admin |
 | GET, PATCH, DELETE | `/admin/users/:id` với `{"disabled": true}` hoặc `{"role": "admin"}` | admin |
 | PUT, POST | `/admin/users/:id/password`, `/kick` | admin |
@@ -120,7 +121,7 @@ Mật khẩu và token được ẩn, nhưng dữ liệu nhị phân và chữ t
 - Trang Ràng buộc trong bảng Thuộc tính chỉ vẽ lại khi nhận gói đổi một người (`sendMember`), gói cả đội thì nó bỏ qua.
 - Client không tự dọn icon buff khi đổi người, nên người gục phải được gỡ hết icon trước gói đổi người. Icon nội tại (`battle/badges.js`) gửi trong phần phản hồi đầu lượt.
 - Client đọc tên, chỉ số và giá từng bậc nhẫn giả trong `CompressXML.swf`, và dò bảng này rất chậm khi nó dài ra, nên không thể thêm cả chín nghìn bậc. `dictionary.js` dựng cho mỗi tài khoản một bản riêng khi mở trang vào game, gửi qua địa chỉ `/cdn_rus/u-<mã tài khoản>/Resource/...`; mọi file khác ở địa chỉ đó vẫn lấy từ thư mục game chung. File gốc trên đĩa không bị sửa.
-- Cache của launcher thiếu hơn 500 icon vật phẩm. Lớp `Icons` trong `catalog.js` tìm hình thay thế, dùng chung cho client và trang quản lý: hình thật của món cùng loại, chân dung thật của nhẫn giả hay linh thú, rồi tới hình vẽ sẵn trong `src/public/icons` (phông Noto Color Emoji, giấy phép OFL; riêng `9004.png` là Kabutowari tự vẽ). Tên nào dùng hình nào thì sửa ở `data/icon-kinds.js`.
+- Cache của launcher thiếu hơn 500 icon vật phẩm. Lớp `Icons` trong `catalog.js` tìm hình thay thế, dùng chung cho client và trang quản lý: hình thật của món cùng loại, chân dung thật của nhẫn giả hay linh thú, rồi tới hình vẽ sẵn trong `src/public/icons` (phông Noto Color Emoji, giấy phép OFL; riêng `9004.png` là Kabutowari tự vẽ). Tên nào dùng hình nào thì sửa ở `data/icon-kinds.js`. Icon đổi ở trang quản lý thì `item-pictures.js` giữ: nó sửa thẳng bảng vật phẩm, còn `dictionary.js` ghi mã icon mới vào `CompressXML.swf`; mỗi ảnh tải lên có một mã riêng từ 890001 vì client nhớ hình theo mã.
 - Mười bốn nhân vật (Konan, Killer Bee, Tobirama...) thiếu `fight.swf` và `d04.swf` trong cache của launcher. `art/battle-art.js` dựng hai file này từ dáng đứng và dáng chạy trên bản đồ của chính người đó. Có file gốc thì server tự dùng file gốc.
 - Buff tự tạo (`custom-buffs.js`) lưu trong bảng `world_state`. Mỗi buff là một bùa kèm một món đồ cùng mã, bắt đầu từ 880001. Client lấy tên và mô tả trong `CompressXML.swf` nên `dictionary.js` ghép thêm hai dòng cho mỗi buff; client nào tải bảng trước khi buff ra đời thì `game-master.js` cho game tải lại trước khi trao. Client tách file đó thành từng bảng bằng dấu `@`, nên chữ nào ghép vào cũng phải qua hàm `escape`. Hàng bán thêm ở Cửa hàng nằm trong cài đặt `shop` của `settings/events.js`, trang tạo buff cũng ghi vào đó. Buff đã xóa chỉ bị ẩn, để chỗ nào còn nhắc tới nó vẫn đọc được.
 - Bùa ghi giá trị từ 1 trở xuống là phần trăm, trên 1 là cộng thẳng; client cũng hiện theo đúng cách đó.

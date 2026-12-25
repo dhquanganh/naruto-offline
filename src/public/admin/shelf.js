@@ -7,7 +7,7 @@ const BATCH = 120; // vẽ dần khi cuộn, danh mục có hơn hai nghìn món
 
 export const isEquip = (item) => item.slot !== undefined;
 export const picture = (item, { count = 1, level = 0 } = {}) => [
-  h('img', { src: item.icon, alt: '', loading: 'lazy' }),
+  h('img', { src: item.icon, alt: '', loading: 'lazy', 'data-item': item.id }),
   level > 0 && h('span', { className: 'plus' }, `+${level}`),
   count > 1 && h('span', { className: 'num' }, short(count)),
 ];

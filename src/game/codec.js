@@ -42,6 +42,15 @@ export class FrameReader {
   }
 }
 
+/** Client giữ mọi số nguyên bằng 32 bit. */
+export const INT_MAX = 2 ** 31 - 1;
+/** Máu nhiều hơn mức đó thì gửi máu đã chia cho 10, 100...: trả về số phải chia. */
+export function hpUnit(maxHp) {
+  let unit = 1;
+  while (maxHp / unit > INT_MAX) unit *= 10;
+  return unit;
+}
+
 /** Ghi dữ liệu nhị phân theo đúng kiểu mà client đọc. */
 export class BinaryWriter {
   #parts = [];
@@ -53,7 +62,8 @@ export class BinaryWriter {
     return this;
   }
 
-  int(v) { return this.#fixed(4, (b) => b.writeInt32LE(Math.trunc(v))); }
+  /** Số quá lớn thì gửi số lớn nhất mà client đọc được. */
+  int(v) { return this.#fixed(4, (b) => b.writeInt32LE(Math.max(-INT_MAX, Math.min(INT_MAX, Math.trunc(v))))); }
   ushort(v) { return this.#fixed(2, (b) => b.writeUInt16LE(v)); }
   byte(v) { return this.#fixed(1, (b) => b.writeInt8(v)); }
   bool(v) { return this.byte(v ? 1 : 0); }

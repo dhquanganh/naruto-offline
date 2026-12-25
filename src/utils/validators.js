@@ -100,6 +100,9 @@ const buffEffect = z.object({ type: z.number().refine(statOf, 'Không có chỉ 
     error: ({ input }) => (input.percent ? 'Phần trăm phải từ 1 tới 100. Muốn hơn thì thêm một dòng nữa cùng chỉ số.' : `Số cộng thẳng phải từ 2 tới ${COIN_MAX.toLocaleString('vi')}`), path: ['value'],
   });
 const text = (max, name) => z.string().trim().normalize('NFC').max(max, `${name} tối đa ${max} ký tự`).refine((s) => !/[\u0000-\u0009\u000b-\u001f]/.test(s), `${name} có ký tự lạ`);
+/** Hình cho buff hoặc vật phẩm, xem game/pictures.js. */
+export const pictureSchema = z.union([z.object({ icon: z.number().int().min(1).max(9_999_999) }), z.object({ drawing: z.string().regex(/^[\w-]{1,40}$/) }), z.object({ png: z.base64().max(60_000, 'Ảnh quá nặng') })], { error: 'Hình không hợp lệ' });
+export const itemParamSchema = z.object({ item: z.coerce.number().int().min(1) });
 export const buffSchema = z.object({
   name: text(40, 'Tên').min(1, 'Chưa đặt tên cho buff').refine((s) => !s.includes('\n'), 'Tên chỉ có một dòng'),
   note: text(300, 'Mô tả').default(''),
@@ -110,7 +113,7 @@ export const buffSchema = z.object({
   seconds: z.number({ error: 'Chưa nhập thời hạn' }).int().min(60, 'Thời hạn ít nhất một phút').max(LONGEST, 'Thời hạn dài nhất là mười năm, lâu hơn thì chọn vĩnh viễn'),
   effects: z.array(buffEffect).min(1, 'Hãy thêm ít nhất một chỉ số').max(MOST_EFFECTS, `Tối đa ${MOST_EFFECTS} dòng chỉ số`),
   shop: z.object({ price: z.number({ error: 'Chưa nhập giá bán' }).int().min(1, 'Giá bán ít nhất là 1').max(COIN_MAX), currency: z.enum(Object.keys(SHOP_MONEY), 'Không trả bằng loại tiền này được') }).nullable().optional(),
-  picture: z.union([z.object({ icon: z.number().int().min(1).max(9_999_999) }), z.object({ drawing: z.string().regex(/^[\w-]{1,40}$/) }), z.object({ png: z.base64().max(60_000, 'Ảnh quá nặng') })], { error: 'Hình không hợp lệ' }).optional(),
+  picture: pictureSchema.optional(),
 });
 export const giveBuffSchema = z.object({ to: z.array(id).min(1, 'Chưa chọn ai').max(1000).optional(), asItem: z.boolean(), count: z.number().int().min(1, 'Số lượng ít nhất là 1').max(9999).default(1) });
 export const buffParamSchema = z.object({ buff: z.coerce.number().int().min(1) });

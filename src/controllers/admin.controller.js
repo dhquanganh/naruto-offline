@@ -1,12 +1,12 @@
-import { BUFF_STATS, COLORS, MOST_EFFECTS, drawings } from '../game/custom-buffs.js';
+import { BUFF_STATS, COLORS, MOST_EFFECTS } from '../game/custom-buffs.js';
 import { MONEY, MOST_THINGS, SHOP_MONEY } from '../game/settings/fields.js';
 import { register, setPassword } from '../services/auth.service.js';
 import * as characterService from '../services/character.service.js';
 import * as userService from '../services/user.service.js';
 import { HttpError } from '../utils/http-error.js';
 import {
-  addItemSchema, addNinjasSchema, addPetSchema, allPowerSchema, boostSchema, buffParamSchema, buffSchema, changeNinjaSchema, elitesSchema, entryParamSchema, fighterPowerSchema, formationSchema, giveBuffSchema, heroProgressSchema, idParamSchema,
-  newHeroSchema, pageQuerySchema, parse, questSchema, registerSchema, resetPasswordSchema, sharedPowerSchema, skillsSchema, updateItemSchema, updatePetSchema, updateUserSchema,
+  addItemSchema, addNinjasSchema, addPetSchema, allPowerSchema, boostSchema, buffParamSchema, buffSchema, changeNinjaSchema, elitesSchema, entryParamSchema, fighterPowerSchema, formationSchema, giveBuffSchema, heroProgressSchema, idParamSchema, itemParamSchema,
+  newHeroSchema, pageQuerySchema, parse, pictureSchema, questSchema, registerSchema, resetPasswordSchema, sharedPowerSchema, skillsSchema, updateItemSchema, updatePetSchema, updateUserSchema,
 } from '../utils/validators.js';
 
 const gameOf = (req) => req.app.get('game');
@@ -94,6 +94,13 @@ export function catalog(req, res) {
   masterOf(req);
   res.json(gameOf(req).catalog);
 }
+const picturesOf = (req) => {
+  masterOf(req);
+  return gameOf(req).pictures;
+};
+const itemIdOf = (req) => parse(itemParamSchema, req.params).item;
+export const changePicture = (req, res) => res.json({ item: picturesOf(req).change(itemIdOf(req), parse(pictureSchema, req.body)) });
+export const resetPicture = (req, res) => res.json({ item: picturesOf(req).reset(itemIdOf(req)) });
 
 // ---- Sự kiện ----
 
@@ -115,7 +122,7 @@ const buffIdOf = (req) => parse(buffParamSchema, req.params).buff;
 
 export const listBuffs = (req, res) => {
   const buffs = buffsOf(req);
-  res.json({ buffs: buffs.list.map(buffs.describe), stats: BUFF_STATS, colors: COLORS, drawings: drawings(), mostEffects: MOST_EFFECTS, shopMoney: SHOP_MONEY, events: settingsOf(req).list().map(({ key, name }) => ({ key, name })) });
+  res.json({ buffs: buffs.list.map(buffs.describe), stats: BUFF_STATS, colors: COLORS, mostEffects: MOST_EFFECTS, shopMoney: SHOP_MONEY, events: settingsOf(req).list().map(({ key, name }) => ({ key, name })) });
 };
 export const createBuff = (req, res) => {
   const buffs = buffsOf(req);

@@ -24,7 +24,8 @@ export function bestSet(team, fighterId, level, data) {
   const usable = [...data.items.values()].filter((i) => i.type === ITEM.EQUIP && i.useLevel <= level && i.slot < EQUIP_SLOTS);
   const gems = new Map([...new Set(usable.map((i) => i.sockets ?? 0))].map((sockets) => [sockets, bestGems(sockets, data)]));
   const piece = (item) => ({ item, level, quality: Math.max(...item.qualities), gems: gems.get(item.sockets ?? 0) });
-  const score = (set) => team.scoreWith(fighterId, set.filter(Boolean).map(piece));
+  const scoreOf = team.scorerOf(fighterId);
+  const score = (set) => scoreOf(set.filter(Boolean).map(piece));
   const ranked = Array.from({ length: EQUIP_SLOTS }, (_, slot) => usable.filter((i) => i.slot === slot).map((item) => ({ item, score: score([item]) })).sort((a, b) => b.score - a.score).map((r) => r.item));
   const single = ranked.map(([first]) => first);
   const suits = [...Map.groupBy(usable.filter((i) => i.suit), (i) => i.suit).values()].map((items) => single.map((own, slot) => items.find((i) => i.slot === slot) ?? own));

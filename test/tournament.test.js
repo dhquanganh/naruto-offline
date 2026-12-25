@@ -53,6 +53,7 @@ describe('giải đấu liên server', () => {
       await settle(c);
       const results = server.game.tournament.results();
       assert.equal(results.field.length, QUALIFIER.field);
+      assert.ok(results.field.every(({ guid }) => !/^bot-([1-9]|10)$/.test(guid)), 'mười người đầu đấu trường không dự giải');
       const losses = results.field.map((_, i) => results.rounds.flat().filter(([a, b, w]) => (a === i || b === i) && w !== i).length);
       assert.ok(losses.every((n) => n <= QUALIFIER.losses) && results.rounds.length <= QUALIFIER.rounds);
       const r = last(c, S2C.TOURNAMENT_QUALIFIER);

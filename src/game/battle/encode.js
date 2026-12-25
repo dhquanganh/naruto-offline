@@ -1,4 +1,4 @@
-import { BinaryWriter } from '../codec.js';
+import { BinaryWriter, hpUnit } from '../codec.js';
 import { ACTION_ATTACK } from '../data/art.js';
 import { EFFECT } from './battle.js';
 
@@ -23,8 +23,13 @@ function writeSlot(w, { skill, passive }, index) {
   w.bool(Boolean(skill)).bool(Boolean(skill) && hasQte(skill));
 }
 
-function writeFighter(w, { spec, base, hp, maxHp, energy, slots, id }, guid) {
-  w.ints(id, spec.school, 0).str(spec.name).ints(spec.appr, hp, maxHp, spec.level, base.speed, energy);
+/** Máu để hiện trên thanh máu. Chỉ thanh máu bị chia, số sát thương vẫn là số thật. */
+const shownHp = ({ hp, maxHp }) => Math.ceil(hp / hpUnit(maxHp));
+
+function writeFighter(w, fighter, guid) {
+  const { spec, base, maxHp, energy, slots, id } = fighter;
+  const unit = hpUnit(maxHp);
+  w.ints(id, spec.school, 0).str(unit > 1 ? `${spec.name} (máu x${unit})` : spec.name).ints(spec.appr, shownHp(fighter), Math.round(maxHp / unit), spec.level, base.speed, energy);
   for (let i = 0; i < 3; i += 1) w.ints(base[`attack${i}`], base[`defense${i}`]);
   w.ints(base.specialAttack, base.specialDefense, base.crit, base.toughness, base.hit, base.dodge, base.block, base.pierce, base.lethal);
   w.str(guid).ints(guid ? slots.length : SKILL_CAPACITY, slots.length);
@@ -109,7 +114,7 @@ function writePart(w, turn, attacker) {
 
   w.list(turn.end, (_, f) => feedback(f));
   w.int(2);
-  for (const [red, s] of [[true, turn.red], [false, turn.blue]]) w.bool(red).ints(s.hp, s.energy).bool(s.silenced);
+  for (const [red, s] of [[true, turn.red], [false, turn.blue]]) w.bool(red).ints(shownHp(s), s.energy).bool(s.silenced);
 }
 
 /** Một lượt có hai phần khi người ra đòn được đánh thêm một lần. */

@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { inflateSync } from 'node:zlib';
 import { BLUE_WIN, Battle, DRAW, RED_WIN } from '../src/game/battle/battle.js';
 import { starsFor } from '../src/game/campaign.js';
-import { FrameReader, encodeFrame } from '../src/game/codec.js';
+import { BinaryWriter, FrameReader, INT_MAX, encodeFrame, hpUnit } from '../src/game/codec.js';
 import { CHAPTERS, STAGES } from '../src/game/data/chapters.js';
 import { QUESTS } from '../src/game/data/quests.js';
 import { parseWalkable } from '../src/game/data/maps.js';
@@ -45,6 +45,12 @@ describe('gói tin', () => {
       b.writeInt16LE(length, 2);
       assert.throws(() => new FrameReader().push(b), /Độ dài/);
     }
+  });
+
+  it('số vượt 32 bit thì gửi số lớn nhất client đọc được, máu thì chia mười cho vừa', () => {
+    const body = new BinaryWriter().ints(5e9, -5e9, 7.9).end();
+    assert.deepEqual([0, 4, 8].map((at) => body.readInt32LE(at)), [INT_MAX, -INT_MAX, 7]);
+    assert.deepEqual([1000, INT_MAX, INT_MAX + 1, 1e10, 3e10].map(hpUnit), [1, 1, 10, 10, 100]);
   });
 
   it('nén gói lớn, giữ nguyên gói nhỏ, từ chối gói vượt giới hạn', () => {

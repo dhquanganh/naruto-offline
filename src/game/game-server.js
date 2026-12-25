@@ -21,6 +21,7 @@ import { Herald } from './herald.js';
 import { Dictionary } from './dictionary.js';
 import { GameMaster } from './game-master.js';
 import { createItemWriter } from './item-messages.js';
+import { ItemPictures } from './item-pictures.js';
 import { rankItems, starItems } from './loot.js';
 import { planPace } from './pace.js';
 import { FlowerBoard } from './events/flowers.js';
@@ -95,6 +96,7 @@ export class GameServer {
     this.master = new GameMaster(this);
     this.itemMsg = createItemWriter(data);
     this.buffs = new CustomBuffs(this);
+    this.pictures = new ItemPictures(this);
     this.foeOf = createFoes(data, this.recruitable);
     this.places = this.#withStages(places);
     // foes ghi trong nhiệm vụ được ưu tiên hơn quái có sẵn của ải.

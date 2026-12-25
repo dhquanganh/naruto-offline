@@ -1,8 +1,10 @@
 /*
  * Hai sự kiện boss trong bảng mở bằng icon đồng hồ. Giờ mở và cặp boss của từng lượt nằm ở bảng dingshihuodong.xml, chỉ số từng
  * cấp ở bảng 世界boss trong config.xml; giá thuốc, hồi sinh, dịch chuyển và thưởng hạ boss lấy từ lời thoại của game (notice.xml).
- * Phần tự đặt: mỗi ngày được tự triệu hồi thêm một lần, và lượng máu (bản gốc chia cho cả server cùng đánh).
+ * Phần tự đặt: mỗi ngày được tự triệu hồi thêm một lần, và lượng máu.
  */
+/** Máu mỗi con boss, như nhau với mọi server. Công và thủ thì theo người mạnh nhất server, xem bossStats trong formulas.js. */
+export const BOSS_HP = 10_000_000_000;
 export const SUMMON_MINUTES = 30;
 export const BOSS_LEVELS = [30, 120];
 export const OPEN_LEVEL = 30;
@@ -15,8 +17,8 @@ const HIDEOUT_UI = 9;
 const TAILED_SHARDS = Array.from({ length: 9 }, (_, i) => 21_609 + i * 100); // tinh linh Nhất Vĩ tới Cửu Vĩ, 30 cái ghép thành khế ước
 
 /**
- * mapId: cột mapid trong dingshihuodong.xml. spots: những chỗ boss có thể đứng, tính bằng ô. toughness: máu mỗi boss so với boss
- * hoang mạc. reward: thưởng khi hạ mỗi con. transformRanks: sức mạnh biến hình theo hạng sát thương, từ hạng cuối trong danh sách trở đi thì như nhau.
+ * mapId: cột mapid trong dingshihuodong.xml. spots: những chỗ boss có thể đứng, tính bằng ô. toughness: sức chịu đòn trừ theo
+ * phần trăm máu, và phần bạc với uy danh, so với boss hoang mạc. reward: thưởng khi hạ mỗi con. transformRanks: sức mạnh biến hình theo hạng sát thương, từ hạng cuối trong danh sách trở đi thì như nhau.
  * loot: { fixed: [[mã, số lượng]], pick: rơi ngẫu nhiên một trong những mã này }.
  * Boss nào ra trong lượt nào thì tìm theo tên ghi trong bảng; tự triệu hồi thì mỗi ngày một cặp khác nhau.
  */

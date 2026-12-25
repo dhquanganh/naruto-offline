@@ -2,7 +2,7 @@ import * as characterModel from '../models/character.model.js';
 import * as worldModel from '../models/world.model.js';
 import { profileOf } from './arena-bots.js';
 import { Battle, BLUE_WIN, ENEMY_BATTLE_ID } from './battle/battle.js';
-import { BOT_COUNT } from './data/arena.js';
+import { BOT_COUNT, ELITE_BOTS } from './data/arena.js';
 import { JADE } from './data/festival.js';
 import { isNewStep } from './data/ladder.js';
 import { HOLD_HOURS, HOUR, KIND, PROTECT_MS, SCROLLS, TOKEN_MAX, WAR_POINTS } from './data/ninja-war.js';
@@ -96,11 +96,11 @@ export class WarMap {
   #turnOf = (point, time) => Math.floor((time - dice(point.id, 0) * HOLD_MS) / HOLD_MS);
   #turnStart = (point, turn) => turn * HOLD_MS + Math.round(dice(point.id, 0) * HOLD_MS);
 
-  /** Những bot có cấp hợp với mỏ. Hạng càng nhỏ càng mạnh. */
+  /** Những bot có cấp hợp với mỏ. Hạng càng nhỏ càng mạnh. Mười người đầu chỉ ở đấu trường vì mạnh vượt hẳn mọi người. */
   #ranksFor(level) {
     if (!this.#ranks.has(level)) {
       const [below, above] = BOT_LEVELS;
-      this.#ranks.set(level, Array.from({ length: BOT_COUNT }, (_, i) => i + 1).filter((rank) => { const own = profileOf(rank).level; return own >= level - below && own <= level + above; }));
+      this.#ranks.set(level, Array.from({ length: BOT_COUNT - ELITE_BOTS }, (_, i) => ELITE_BOTS + 1 + i).filter((rank) => { const own = profileOf(rank).level; return own >= level - below && own <= level + above; }));
     }
     return this.#ranks.get(level);
   }

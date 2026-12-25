@@ -643,7 +643,7 @@ export class Battle {
 
   /** Chốt máu và chakra của hai bên sau lượt này, trước khi đổi người. */
   #report(turn) {
-    const state = (f) => ({ hp: f.hp, energy: f.energy, silenced: f.silenced });
+    const state = (f) => ({ hp: f.hp, maxHp: f.maxHp, energy: f.energy, silenced: f.silenced });
     turn.red = state(this.red);
     turn.blue = state(this.blue);
   }

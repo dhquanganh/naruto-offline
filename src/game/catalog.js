@@ -23,6 +23,7 @@ import { BOUQUETS } from './data/fun.js';
 import { TOKEN, ZONE } from './data/guilds.js';
 import { HORN } from './friends.js';
 import { FRUIT, isContract } from './pets.js';
+import { drawings } from './pictures.js';
 import { powerCatalog } from './power-catalog.js';
 import { plainText as plain } from './text.js';
 import { POTION as TOWER_POTION } from './tower.js';
@@ -187,11 +188,11 @@ export class Icons {
   /** Hình cho client, theo mã icon mà nó hỏi. undefined nếu không phải icon vật phẩm. */
   forGame(icon) {
     const [item] = this.byIcon.get(icon) ?? [];
-    return item && this.#source(item);
+    return item && this.#source({ ...item, icon }); // món đó có thể đã được đổi hình
   }
 
   item(item) {
-    if (item.custom) return { url: `${this.root}/Resource/icon/${item.icon}.png`, exact: true };
+    if (item.custom || item.repainted) return { url: `${this.root}/Resource/icon/${item.icon}.png`, exact: true };
     const { icon, appr, drawing } = this.#source(item);
     const url = icon ? this.#file(icon) : appr ? this.portrait(appr) : `/_app/icons/${drawing}.png`;
     return { url, exact: icon === item.icon };
@@ -224,7 +225,7 @@ export function buildCatalog({ data, recruitable, icons, portraits }) {
     const works = worksHere(item, data, recruitable, spent);
     return {
       id: item.id, name, icon: url, exact, group: groupOf(item, name, works), color: item.color, level: item.useLevel, stack: item.maxStack,
-      note: plain(item.tips), works,
+      note: plain(item.tips), works, repainted: Boolean(item.repainted), custom: Boolean(item.custom),
       ...(item.type === ITEM.EQUIP && { slot: item.slot, tier: item.tier, qualities: item.qualities, sockets: item.sockets ?? 0 }),
     };
   });
@@ -235,6 +236,7 @@ export function buildCatalog({ data, recruitable, icons, portraits }) {
   });
   return {
     groups: GROUPS,
+    drawings: drawings(),
     items,
     ninjas,
     currencies: { ...Object.fromEntries(Object.values(CURRENCY).map((name) => [name, icons.currency(name)])), vipExp: '/_app/admin/glyphs/medal.svg', vigour: '/_app/admin/glyphs/food.svg', exp: icons.money(1), transform: icons.money(18) },

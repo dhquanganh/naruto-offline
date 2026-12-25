@@ -103,6 +103,9 @@ const withStatLabels = (notice) => Object.entries(STAT_LABELS).reduce((text, [in
 const closing = (xml) => xml.lastIndexOf('</');
 const append = (xml, rows) => xml.slice(0, closing(xml)) + rows + xml.slice(closing(xml));
 
+/** Ghi mã icon mới cho những món được đổi hình, xem item-pictures.js. icons: Map mã món -> mã icon. */
+const withIcons = (xml, icons) => (icons.size ? xml.replace(/(<编号>(\d+)<\/编号>(?:(?!<编号>)[\s\S])*?<Icon编号>)[^<]*/g, (row, head, id) => (icons.has(Number(id)) ? `${head}${icons.get(Number(id))}` : row)) : xml);
+
 // ---- Buff tự tạo ở trang quản lý, xem custom-buffs.js ----
 
 const buffRow = (boost, note) => record('非战斗buff', {
@@ -153,7 +156,7 @@ export class Dictionary {
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     const { buffs } = this.game;
     if (tables.has('skill')) tables.set('skill', append(tables.get('skill'), buffs.all.map((b) => buffRow(buffs.boostOf(b), buffs.noteOf(b))).join('')));
-    if (tables.has('item')) tables.set('item', append(tables.get('item'), buffs.all.map((b) => itemRow(buffs.itemOf(b))).join('')));
+    if (tables.has('item')) tables.set('item', append(withIcons(tables.get('item'), this.game.pictures.icons), buffs.all.map((b) => itemRow(buffs.itemOf(b))).join('')));
     const text = [...tables].map(([name, xml]) => `${xml}${name}@`).join('') + others.slice(0, closing(others)) + known.join('');
     const buffer = Buffer.from(text);
     return {
