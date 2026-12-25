@@ -179,7 +179,6 @@ export const monsterReward = ({ level }) => ({
   fame: 40 + level * 25 + lateBonus(level, 45, 2.2, 25),
 });
 
-export const CHAKRA_MAX = 500;
 export const CHAKRA_PER_TURN = 15;
 
 /** Tỉ lệ trong bảng dữ liệu tính trên 10.000. */

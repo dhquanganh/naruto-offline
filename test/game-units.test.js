@@ -137,6 +137,15 @@ describe('trận đấu', () => {
     assert.equal(fight({ blues: [blue({ speed: 9999 })] }).nextTurn().isRed, false);
   });
 
+  it('chakra không có mức tối đa: mang vào bao nhiêu thì có bấy nhiêu, và vẫn hồi thêm', () => {
+    const b = fight({ reds: [red({ ...TOUGH, chakra: 1200 })], blues: [blue(TOUGH)] });
+    assert.equal(b.red.energy, 1200);
+    b.nextTurn();
+    assert.equal(b.red.energy, 1200 + CHAKRA_PER_TURN);
+    assert.equal(b.red.changeEnergy(5000), 5000);
+    assert.equal(b.red.changeEnergy(-9999), -(1200 + CHAKRA_PER_TURN + 5000), 'không xuống dưới 0');
+  });
+
   it('kỹ năng: tốn chakra, có hồi chiêu, không bấm chồng được', () => {
     const b = fight({ reds: [red(TOUGH)], blues: [blue(TOUGH)] });
     assert.equal(b.queueSkill(0).id, 1000);

@@ -1,4 +1,3 @@
-import { CHAKRA_MAX } from '../formulas.js';
 import { FUNC, STAT_FUNCS, applyRate } from './buffs.js';
 
 const FOREVER = 90; // từ ngần này lượt trở lên coi như cả trận
@@ -16,7 +15,7 @@ export class Combatant {
     this.maxHp = spec.hp;
     this.rateHp = spec.rateHp ?? spec.hp; // đòn trừ theo phần trăm máu tối đa thì tính trên số này; boss thế giới máu quá dày nên để thấp hơn
     this.hp = spec.startHp ?? spec.hp; // boss thế giới và đội đang đánh nó mang máu từ trận trước sang
-    this.energy = Math.min(CHAKRA_MAX, spec.chakra);
+    this.energy = spec.chakra;
     this.slots = spec.loadout.map((entry) => ({ ...entry, readyIn: 0 })); // đúng thứ tự trên thanh kỹ năng
     this.skills = this.slots.filter((s) => s.skill);
     this.passives = this.slots.filter((s) => s.passive);
@@ -132,9 +131,10 @@ export class Combatant {
     return this.hp - before;
   }
 
+  /** Chakra không có mức tối đa: có bao nhiêu mang vào trận bấy nhiêu, và cứ thế hồi thêm. */
   changeEnergy(amount) {
     const before = this.energy;
-    this.energy = Math.max(0, Math.min(CHAKRA_MAX, Math.round(before + amount)));
+    this.energy = Math.max(0, Math.round(before + amount));
     return this.energy - before;
   }
 }
