@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
+import { COINS } from '../src/game/data/festival.js';
+import { festivalAt } from '../src/game/festival.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { today } from '../src/game/features.js';
 import { towerStats } from '../src/game/formulas.js';
@@ -52,7 +54,7 @@ describe('tháp lãng quên', () => {
     assert.deepEqual([first.hp, first.floor, first.best, first.top, first.foes.length, first.resetPrice], [5000, 1, 0, 3, 2, 0]);
     const { result, foes, award } = await fight(c);
     assert.deepEqual([result, foes], [0, 2]);
-    assert.deepEqual([award.exp, award.es, award.awards.map((a) => [a.item.id, a.count])], [10_000, 50, [[GEM_ATTACK, 2]]]);
+    assert.deepEqual([award.exp, award.es, award.awards.map((a) => [a.item.id, a.count])], [10_000, 50, [[GEM_ATTACK, 2], [festivalAt(server.game.data.festivals, Date.now()).coin, COINS.TOWER]]]);
     const next = await look(c);
     assert.deepEqual([next.floor, next.best, next.hp, next.foes.length], [2, 1, 5000, 1]);
   });

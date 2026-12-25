@@ -271,13 +271,13 @@ describe('cửa hàng', () => {
   it('chỉ bán hàng dùng được, giá đúng loại tiền', async () => {
     const c = await playerWith({ level: 1 });
     const shop = await open(c);
-    assert.deepEqual([shop.lablenames, shop.dn.length], [['equip', 'rare', 'forge', 'gem', 'card', 'goods'], 6]);
+    assert.deepEqual([shop.lablenames, shop.dn.length], [['event', 'equip', 'rare', 'forge', 'gem', 'card', 'goods'], 7]);
     const tab = Object.fromEntries(shop.normal.map((t) => [t.lable.lablename, t.lable.itemlist]));
     assert.deepEqual(tab.gem.map((r) => [r.item.id, r.price, r.type]), [[GEM_ATTACK, 15, 3], [161_700, 15, 3]]);
     assert.deepEqual(tab.card.map((r) => [r.item.id, r.type]), [[MATE_CARD, 22], [90_099, 22]], 'thẻ không ai bán thì bản offline bán thêm');
     assert.deepEqual(tab.forge.map((r) => [r.item.id, r.price, r.type]), [[RECIPE, 30, -TSU]]);
     assert.ok(tab.equip.every((r) => r.price > r.item.sm && r.type === 2 && r.num === -1 && r.id === 0));
-    assert.equal((await open(c, 'cardshop')).lablenames[0], 'card');
+    for (const [button, tab] of [['cardshop', 'card'], ['changeshop', 'form'], ['epshop', 'rare']]) assert.deepEqual((await open(c, button)).lablenames, [tab]);
   });
 
   it('mua thì trừ tiền và nhận hàng; yêu cầu sai bị bỏ qua', async () => {

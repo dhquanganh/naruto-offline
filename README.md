@@ -97,7 +97,7 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 ## Chiến dịch, boss, đấu trường và tháp
 
 - **Chiến dịch** (cấp 40 trở lên): 7 chiến dịch, mỗi cái ba độ khó. Cả đội dùng chung một ống máu trong ngày; nói chuyện với Kakashi để sang bản đồ kế tiếp. Qua xong được chấm điểm và lật thẻ: hàng đầu miễn phí, hàng hai cho VIP, hàng ba tốn nguyên bảo. VIP 4 được càn quét.
-- **Boss** (cấp 30): bấm **biểu tượng đồng hồ** ở góc trên bên phải để xem giờ và vào. *Hoang mạc Lục Đạo* mở lúc 6, 9, 12 và 18 giờ, boss là Shukaku. *Akatsuki* mở lúc 2, 4, 7, 14, 17 và 19 giờ, mỗi lần một cặp khác nhau. Mỗi lần 30 phút, theo giờ máy. Ngoài giờ thì nhờ Ibiki ở Làng Lá triệu hồi, mỗi loại một lần mỗi ngày. Máu boss và máu đội giữ nguyên giữa các trận, thua vẫn có thưởng theo sát thương. Shukaku rơi tinh linh Vĩ thú; Akatsuki rơi thẻ biến hình của chính họ, Tsu và *Mặt nạ biến thân* (10 cái đổi một thẻ biến hình hiếm).
+- **Boss** (cấp 30): bấm **biểu tượng đồng hồ** ở góc trên bên phải để xem giờ và vào. *Hoang mạc Lục Đạo* mở lúc 6, 9, 12 và 18 giờ, boss là Shukaku. *Akatsuki* mở lúc 2, 4, 7, 14, 17 và 19 giờ, mỗi lần một cặp khác nhau. Mỗi lần 30 phút, theo giờ máy. Ngoài giờ thì nhờ Ibiki ở Làng Lá triệu hồi, mỗi loại một lần mỗi ngày. Máu boss và máu đội giữ nguyên giữa các trận, thua vẫn có thưởng theo sát thương. Shukaku rơi tinh linh Vĩ thú; Akatsuki rơi thẻ biến hình của chính họ, Tsu và *Mặt nạ biến thân* (đổi thẻ biến hình).
 - **Đấu trường** (cấp 20): bảng 500 tài khoản bot, bấm biểu tượng đấu trường hoặc mục *Điểm Đấu trường* trong bảng đồng hồ. Bot mặc đồ, có bát môn, linh thú, biến hình như người chơi. Càng lên cao cấp và sức càng lớn; mười người đầu cấp 120, đã nâng tối đa mọi thứ và còn mạnh hơn mức đó. Thắng được điểm, thua mất điểm; máu đội giữ lại giữa các trận, mỗi phút hồi 1%. Danh hiệu cộng chỉ số cho cả đội, thưởng hạng chốt lúc 0 giờ. Vắng mặt lâu thì có bot tới thách đấu, xem trong chiến báo.
 - **Phó bản ẩn** (cấp 31): biểu tượng *Daily system* > *Phó bản*. 8 chương truyện bên lề, tối đa 4 độ khó, tổng cộng 414 màn, quái dùng đúng chỉ số trong bảng của game. Màn mở lần lượt; từ chương 3 còn đòi cấp 50, 60... tới 100. Mỗi trận 5 thể lực, chấm tối đa 5 sao; đủ 5 sao thì càn quét được, đủ sao cả độ khó thì mở rương. Độ khó cao rơi lệnh thuyền xịn hơn, thêm thẻ ấn chú, Tsu và Tinh túy vĩ thú. Lần đầu qua màn được hết các món. Từ chương 6 trở đi cần đồ tốt mới qua nổi.
 - **Đại hải trình** (cấp 41): *Daily system* > *Đại hải trình*. Chọn tuyến và lệnh thuyền (mua ở Cửa hàng, trang Đạo cụ, hoặc nhặt trong Phó bản ẩn), thuyền đi 5 tới 13 phút rồi về với bạc và uy danh. Lệnh và kho báu nhặt dọc đường càng quý thì thưởng càng lớn. Bot có thể chặn cướp, hai đội tự đánh, thua mất 20% hàng, tối đa hai lần; thoát game thì thuyền vẫn chạy. Bấm vào thuyền của bot để cướp lại, 8 lượt mỗi ngày.
@@ -106,7 +106,7 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 ## Tăng sức cho đội
 
 - **Bát môn:** cứ 10 cấp từ cấp 30 mở một cổng cho mỗi người. Tu luyện bằng năng lượng từ lò *Luyện tinh thể*, lên hạng bằng mảnh lõi.
-- **Biến hình:** luyện bằng sức mạnh biến hình (phó bản tinh anh, boss) để tăng chỉ số nhân vật chính và mở 69 hình. Biến hình đổi cả hình và chiêu lúc ra trận; bỏ chọn trong bảng nếu muốn giữ chiêu của mình. *Tiến hóa* thì dùng hình đó mãi mãi.
+- **Biến hình:** luyện bằng sức mạnh biến hình (phó bản tinh anh, boss) để tăng chỉ số nhân vật chính và mở 69 hình. Biến hình đổi cả hình và chiêu lúc ra trận; bỏ chọn trong bảng nếu muốn giữ chiêu của mình. *Tiến hóa* thì dùng hình đó mãi mãi. Hình đã tiến hóa thì mạnh hơn và dùng vĩnh viễn. Nút cửa hàng ở góc bảng Biến hình đổi *Mặt nạ biến thân* lấy 42 loại thẻ (10 tới 250 mặt nạ); mặt nạ rơi từ boss Akatsuki, và bán ở trang Sự kiện.
 - **Linh thú** (cấp 50): 28 loài, 1 tới 5 sao. Gom đủ tinh linh thì tự ghép thành khế ước, bấm đúp để triệu hồi. Cho ăn *Linh thú quả* để lên cấp, tối đa cấp 10; mỗi nhẫn giả mang một con. Tẩy luyện số sao tốn một khế ước cùng loài.
 - **Nông trại:** trồng, tưới, bắt sâu, nhổ cỏ, thu hoạch để lấy bạc và Linh thú quả. Cây lớn cạnh ruộng tích kinh nghiệm, tối đa 24 giờ.
 - **Ràng buộc:** có đủ các nhẫn giả của một nhóm thì kích hoạt được, rồi gắn cho một người để cộng chỉ số. Mỗi người ba ô, ô hai và ba mở bằng *Chứng nhận ràng buộc* hoặc 200 nguyên bảo.
@@ -124,6 +124,16 @@ Mở từ cấp 10. Client đã bỏ bảng thành tựu, nên chúng hiện ở
 
 Danh sách, mốc và phần thưởng lấy từ bảng `chengjiu.xml` của game. Đã bỏ 17 mục cần người chơi khác hoặc hệ thống không còn trong client. Kinh nghiệm mỗi mục tối đa bằng nửa cấp, vì mức gốc bằng nhiều cấp ở bản này. Số lần được đếm từ lúc cập nhật; cấp, đồng đội, ngọc, cổng... thì tính theo những gì đang có.
 
+## Sự kiện hằng tuần
+
+Trang *Sự kiện* của Cửa hàng, giống bản gốc: 24 sự kiện nối nhau, mỗi tuần một cái, 0 giờ thứ Hai (giờ máy) tự chuyển. Hàng, giá và số lượng mỗi món đọc từ bảng `npcsell` của game; bản gốc đổi mỗi nửa tháng. VIP 4, 6, 9 có thêm một trang riêng.
+
+- **Tiền sự kiện** mỗi kỳ một loại (Chuông năm mới, Xu Trâu, Táo...). Nhặt ở ải, càn quét, phó bản tinh anh và phó bản ẩn, tháp, chiến dịch, boss, đấu trường, Đại hải trình, quà online, quà đăng nhập mỗi ngày và mốc điểm hoạt động. Mua bằng nguyên bảo cũng được, và nạp nguyên bảo thì được tặng thêm.
+- Hết sự kiện thì tiền cũ đổi sang tiền mới 1 ăn 1, ở món đầu tiên của trang. Chỉ đổi được tiền của kỳ liền trước.
+- *Ngọc bội ba tầng* (chiến dịch, boss, phó bản tinh anh) đổi Quà Cầu; 15.000 *Coupon* bấm đúp đổi được huy hiệu VIP của sự kiện, mỗi kỳ một lần.
+- Số tiền rơi ở từng nơi là ước lượng, chỉnh trong `data/festival.js`. Không bán hoa (chỉ để tặng bạn) và hai mã kinh nghiệm VIP giá gần như cho không.
+- Icon của 15 loại tiền không có trong file game nên dùng hình tự vẽ trong `src/public/icons`, từ phông Noto Color Emoji (giấy phép OFL).
+
 ## Trang bị, cửa hàng và vật phẩm
 
 - **Mặc đồ:** mở *Role* và *Bag* rồi bấm đúp vào món đồ. Chọn đồng đội ở cột phải bảng Nhân vật để mặc cho người đó. Mặc đủ số món cùng bộ thì có thêm máu, chakra và tấn công.
@@ -135,7 +145,7 @@ Danh sách, mốc và phần thưởng lấy từ bảng `chengjiu.xml` của ga
 - **Bùa tăng sức:** bấm đúp để dùng, có tác dụng với cả đội trong thời gian ghi trên bùa, thoát game vẫn tính giờ.
 - **Bãi luyện tập và các ải** rơi trang bị, rương, ngọc; từ cấp 60 có thêm mảnh trang bị, gom đủ thì tự ghép. Tsu (cấp 50), Thiên địa ngọc bài (60), Tinh túy lục đạo (65) và Tinh túy vĩ thú (85) trận nào cũng có.
 - **Gói Ninja** có sẵn trong túi: mỗi mốc cấp mở được một gói.
-- **Vật phẩm đặc biệt:** mì ramen, thẻ ngẫu nhiên, thẻ thuê nhẫn giả một ngày, hộp may mắn, gói biến hình... khai báo trong `usables.js`. Trong 2.188 mã vật phẩm của game có 1.673 mã dùng được. Phần còn lại chủ yếu là biểu tượng để hiện phần thưởng, và vật phẩm đổi quà của những sự kiện mà luật chỉ có trên server gốc.
+- **Vật phẩm đặc biệt:** mì ramen, thẻ ngẫu nhiên, thẻ thuê nhẫn giả một ngày, hộp may mắn, gói biến hình... khai báo trong `usables.js`. Trong 2.188 mã vật phẩm của game có 1.702 mã dùng được. Phần còn lại chủ yếu là biểu tượng để hiện phần thưởng, và vật phẩm đổi quà của những sự kiện mà luật chỉ có trên server gốc.
 - Túi 108 ô, kho 162 ô. Túi đầy thì đồ mới vào kho.
 
 Kỹ năng, buff, trang bị, ngọc, điều kiện chiêu mộ đọc thẳng từ bảng dữ liệu của game. Bảng đó không có công thức sát thương, giá nâng kỹ năng, giá cường hóa và tỉ lệ rơi đồ, nên các số này do bản offline tự đặt: sửa trong `formulas.js`, `pace.js` (thưởng cốt truyện), `skill-book.js`, `equipment.js`, `shop.js` và `loot.js`.
@@ -172,6 +182,7 @@ src/
     raid.js             phó bản ẩn; phần thưởng ở data/raids.js
     escort.js           Đại hải trình; tuyến, đảo và mức thưởng ở data/escort.js
     achievements.js     thành tựu; danh sách ở data/achievements.js
+    festival.js         sự kiện hằng tuần; nơi rơi tiền và mốc thời gian ở data/festival.js
     gates.js            bát môn và luyện tinh thể; transform.js là biến hình; pets.js là linh thú; farm.js là nông trại
     bonds.js            ràng buộc; foster.js là bồi dưỡng; gestures.js là kết ấn; club.js là câu lạc bộ rút thẻ
     activity.js         điểm tiên phong, điểm danh; hokage-road.js là việc hằng ngày; login-gifts.js là quà đăng nhập và online

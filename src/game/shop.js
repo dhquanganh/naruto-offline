@@ -72,14 +72,17 @@ export function shopTabs({ items, sales, recruits, ninjas }, level, recruitable)
     { key: 'forge', name: 'Công thức', rows: fromGame('EquipVIP50', 'EquipVIP90', 'EquipVIP100').filter((r) => r.item.type === ITEM.RECIPE) },
     { key: 'gem', name: 'Ngọc', rows: fromGame('Gemstone').filter((r) => r.item.type === ITEM.GEM && knownProp(r.item.prop.type)) },
     { key: 'card', name: 'Thẻ ninja', rows: [...cards, ...missing] },
+    { key: 'form', name: 'Biến hình', rows: fromGame('changeshop').filter((r) => r.item.type === ITEM.BOOST) },
     { key: 'goods', name: 'Đạo cụ', rows: unique([...GOODS.map(row).filter((r) => r.item), ...fromGame('Material').filter((r) => r.price > 0), ...crossServer]) },
     { key: 'boost', name: 'Bùa, bình', rows: fromGame('Buffshop', 'Integration').filter((r) => r.item.type !== ITEM.EQUIP) },
   ];
   return tabs.filter((t) => t.rows.length);
 }
 
-const CARD_SHOP = 'cardshop'; // nút mua thẻ trong bảng Chiêu mộ
+/** Nút cửa hàng nằm trong các bảng khác: Chiêu mộ, Biến hình, Đấu trường. Mỗi nút chỉ mở trang của nó. */
+const TAB_OF_BUTTON = { cardshop: 'card', changeshop: 'form', epshop: 'rare' };
 const SOLD_TAB = 'sold';
+const OWN_SHOP = 'form'; // trang này chỉ mở từ nút riêng: khung cửa hàng chỉ đủ chỗ cho mười trang
 
 /** Cửa hàng đang mở của một người chơi. */
 export class Shop {
@@ -89,36 +92,67 @@ export class Shop {
     Object.assign(this, { inventory, session, pay });
   }
 
+  /** Trang Sự kiện và trang VIP của tuần này. */
+  #eventTabs() {
+    const { festival, wallet } = this.session;
+    const named = (row) => ({ ...row, currency: typeof row.currency === 'string' ? row.currency : currencyOf(row.currency) });
+    return (festival?.tabs(wallet.vip.level) ?? []).map((tab) => ({ ...tab, seconds: festival.secondsLeft, rows: tab.rows.map(named).filter((r) => r.currency) }));
+  }
+
+  /** Client đếm ngược tới 0 thì hỏi lại trang đó: gửi hàng của sự kiện kế tiếp. */
+  tabEnded({ lablename }) {
+    const tab = this.#eventTabs().find((t) => t.key === lablename);
+    if (!tab) return;
+    this.#tabs = this.#tabs.map((t) => (t.key === lablename ? tab : t));
+    this.session.send(this.inventory.msg.shopLimitTab(tab, tab.seconds));
+  }
+
   open({ fun }) {
+    const only = TAB_OF_BUTTON[fun];
     const { game, character } = this.session;
-    const tabs = shopTabs(game.data, character.level, game.recruitable);
+    const tabs = [...this.#eventTabs(), ...shopTabs(game.data, character.level, game.recruitable)];
     const { sold } = this.inventory;
     if (sold.length) tabs.push({ key: SOLD_TAB, name: 'Chuộc lại', rows: sold.map((entry) => ({ ...entry, ...this.inventory.worth(entry), entry })) });
-    const first = fun === CARD_SHOP ? 'card' : fun;
-    this.#tabs = tabs.sort((a, b) => (b.key === first) - (a.key === first));
+    this.#tabs = tabs.filter((t) => (only ? t.key === only : t.key !== OWN_SHOP)).sort((a, b) => (b.key === fun) - (a.key === fun));
     this.session.send(this.inventory.msg.shop(this.#tabs));
   }
 
   buy({ lablename, id, num }) {
-    const row = this.#tabs.find((t) => t.key === lablename)?.rows[id - 1];
+    const tab = this.#tabs.find((t) => t.key === lablename);
+    const row = tab?.rows[id - 1];
     if (!row || !Number.isInteger(num) || num < 1 || num > MAX_BUY) return;
     if (this.inventory.bagFull) {
       this.session.notify('Túi đã đầy', 'Hãy bán bớt hoặc cất vào kho rồi quay lại mua.');
       return;
     }
     if (lablename === SOLD_TAB) this.#buyBack(row);
+    else if (row.counter) this.#buyLimited(tab, row, num);
     else this.#buyNew(row, num);
+  }
+
+  /** Hàng sự kiện: mỗi món chỉ mua được chừng ấy trong một kỳ. */
+  #buyLimited(tab, row, num) {
+    const { festival } = this.session;
+    if (festival.isOver(tab)) {
+      this.session.notify('Sự kiện đã kết thúc', 'Cửa hàng đã chuyển sang sự kiện mới.');
+      return this.open({ fun: tab.key });
+    }
+    const bought = this.#buyNew(row, Math.min(num, row.left));
+    if (!bought) return undefined;
+    festival.bought(row, bought);
+    return this.session.send(this.inventory.msg.shopRow(tab, tab.rows.indexOf(row)));
   }
 
   /** currency: tên tiền hoặc mã vật phẩm. Client chỉ tự kiểm tra tiền, nên thiếu vật phẩm thì phải báo. */
   #charge(currency, amount) {
+    if (currency === 'gateChakra') return this.session.gates.spendChakra(amount);
     if (typeof currency === 'string') return this.pay({ [currency]: amount });
     if (this.inventory.count(currency) >= amount) {
       this.inventory.take(currency, amount);
       return true;
     }
     const name = this.inventory.data.items.get(currency).name.replace(/<[^>]*>/g, '').trim();
-    this.session.notify('Chưa đủ nguyên liệu', `Cần ${amount} ${name}, bạn đang có ${this.inventory.count(currency)}. Thắng ở bãi luyện tập để kiếm thêm.`);
+    this.session.notify('Chưa đủ nguyên liệu', `Cần ${amount} ${name}, bạn đang có ${this.inventory.count(currency)}. ${this.session.festival?.current.coin === currency ? 'Nhặt thêm ở ải, phó bản, boss, đấu trường và quà online.' : 'Thắng ở bãi luyện tập để kiếm thêm.'}`);
     return false;
   }
 
@@ -128,10 +162,12 @@ export class Shop {
     this.open({ fun: SOLD_TAB }); // vẽ lại trang, client không tự gỡ hàng đã mua
   }
 
+  /** Trả về số đã mua. */
   #buyNew({ item, price, currency }, num) {
     const count = item.maxStack === 1 ? Math.min(num, this.inventory.freeSlots) : num;
-    if (!this.#charge(currency, price * count)) return;
+    if (count < 1 || !this.#charge(currency, price * count)) return 0;
     this.inventory.add(item, count, { quality: item.qualities?.[0] });
     this.session.story?.happened('buy');
+    return count;
   }
 }

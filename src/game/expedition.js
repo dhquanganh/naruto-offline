@@ -1,5 +1,6 @@
 import { DID } from './activity.js';
 import { DIFFICULTIES, EXPEDITIONS } from './data/expeditions.js';
+import { COINS, JADES } from './data/festival.js';
 import { TOWN } from './data/world.js';
 import * as msg from './expedition-messages.js';
 import { today } from './features.js';
@@ -234,6 +235,8 @@ export class Expeditions {
     session.send(msg.expeditionPassed({ grade: 3 + Math.min(4, Math.floor(score / 20)), score, exp, bonusExp, reward, items, first }, this.game.itemMsg));
     for (const opened of this.#openKeys().filter((k) => !wasOpen.includes(k))) session.send(msg.expeditionUnlocked(...opened.split('-').map(Number)));
     this.cards = { rows: cardPrizes({ level: e.level, expedition: e.id, difficulty: level }, this.game.data, this.random), flipped: [] };
+    const { festival } = session;
+    festival?.give([...festival.coins(COINS.EXPEDITION[level] ?? COINS.EXPEDITION.at(-1)), ...festival.jades(JADES.EXPEDITION)]);
     if (score >= GREAT_SCORE) session.achievements?.count('greatExpedition');
     session.story.happened('expedition');
     session.activity?.record(DID.EXPEDITION, { target: e.id });

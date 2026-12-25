@@ -1,6 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { itemIcons, renameClass, sameHero, skillIcons } from '../game/art/substitutes.js';
+
+/** Icon tiền sự kiện tự vẽ (bằng phông Noto Color Emoji, giấy phép OFL), cho những loại không có hình trong file game. */
+const DRAWN_ICONS = fileURLToPath(new URL('../public/icons', import.meta.url));
 
 const SKILL_ICON = /^(\/[\w-]+\/Resource\/icon\/skill)\/(\d{1,7})\.png$/;
 const ITEM_ICON = /^(\/[\w-]+\/Resource\/icon)\/(\d{1,7})\.png$/;
@@ -38,6 +42,8 @@ export function missingArt(gameFilesDir, art) {
       const near = [1, 2, 3, 4].map((step) => Number(crystal) - step).find((n) => n > 0 && existsSync(file(n)));
       return near ? res.type('swf').send(renameClass(readFileSync(file(near)), `skill${near}`, `skill${crystal}`)) : next();
     }
+    const [, , icon] = ITEM_ICON.exec(req.path) ?? [];
+    if (icon && existsSync(path.join(DRAWN_ICONS, `${icon}.png`))) return res.sendFile(`${icon}.png`, { root: DRAWN_ICONS });
     const found = substitutes(req.path).find((file) => existsSync(path.join(gameFilesDir, file)));
     return found ? res.sendFile(found, { root: gameFilesDir }) : next();
   };

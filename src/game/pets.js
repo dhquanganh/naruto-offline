@@ -197,6 +197,8 @@ export class Pets {
 
   // ---- Tẩy luyện số sao ----
 
+  /** Đã nuôi linh thú mà khế ước này gọi ra chưa. */
+  has = (contract) => this.state.list.some((p) => this.#contractOf(p) === contract);
   #contractOf = ({ kind }) => FIRST_CONTRACT + FAMILY_OF_CONTRACT.indexOf(familyOf(kind));
 
   sendStarCost({ guid }) {

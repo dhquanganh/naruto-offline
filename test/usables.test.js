@@ -51,14 +51,11 @@ describe('vật phẩm có tác dụng riêng', () => {
     assert.equal(count(269_951), 2);
   });
 
-  it('mặt nạ biến thân: đủ 10 cái mới đổi được một thẻ', async () => {
-    const poor = await player([269_950]);
-    use(poor, 269_950);
-    assert.match((await poor.json(S2C.MESSAGE_BOX)).tell, /10/);
-    const c = await reloadWith(poor, 'naruto', () => sql('UPDATE items SET count = 12 WHERE item_id = 269950').run());
+  it('mặt nạ biến thân không mở được, chỉ để đổi thẻ ở cửa hàng', async () => {
+    const c = await player([269_950]);
     use(c, 269_950);
-    await done(c);
-    assert.deepEqual([count(269_950), count(FORM_CARD)], [2, 1]);
+    assert.match((await c.json(S2C.MESSAGE_BOX)).tell, /Biến hình/);
+    assert.equal(count(269_950), 3);
   });
 
   it('gói VIP đòi cấp VIP và mỗi ngày một lần', async () => {

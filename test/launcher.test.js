@@ -98,6 +98,16 @@ describe('chống giả mạo', () => {
     assert.equal(await got('icon/100134.png'), 404, 'không lấy nhầm ô khác');
   });
 
+  it('icon tiền sự kiện: có file của game thì dùng, không thì dùng hình tự vẽ', async () => {
+    const icon = () => get('/cdn_rus/Resource/icon/119766.png');
+    const drawn = await icon();
+    assert.deepEqual([drawn.status, drawn.headers.get('content-type')], [200, 'image/png']);
+    const file = path.join(env.dir, 'cdn_rus/Resource/icon/119766.png');
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, 'của game');
+    assert.equal(await (await icon()).text(), 'của game');
+  });
+
   it('chặn CSRF từ trang khác', async () => {
     const cookie = cookieOf(await app.form('/register', { username: 'naruto', password: PASSWORD }));
     for (const origin of ['http://evil.example', 'null']) {

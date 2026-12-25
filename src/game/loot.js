@@ -208,13 +208,13 @@ function readTreasure(id, level, items, random) {
 /**
  * Mở một vật phẩm. Trả về { reward, items, uses } hoặc null nếu vật phẩm này chưa dùng được.
  * uses: những thứ khác cũng bị dùng hết theo; món trong usables.js còn có thể có cost, boost, heal, vip và daily.
- * has(id): người chơi có món đó không.
+ * has(id): người chơi có món đó không; hasPet(contract): đã nuôi linh thú của khế ước này chưa; coin: tiền sự kiện đang dùng.
  */
-export function openItem(item, level, data, { random = Math.random, has = () => false } = {}) {
+export function openItem(item, level, data, { random = Math.random, has = () => false, hasPet = () => true, coin = 0 } = {}) {
   const { items, ninjas } = data;
   const { id, useLevel } = item;
-  const usable = USABLES[id]?.({ item, level, data, random });
-  if (usable?.opens) return openItem(items.get(usable.opens), level, data, { random, has });
+  const usable = USABLES[id]?.({ item, level, data, random, hasPet });
+  if (usable?.opens) return openItem(items.get(usable.opens), level, data, { random, has, hasPet, coin });
   if (usable) return usable;
   const equip = (tier) => one(pickEquip(items, tier, level, random));
   const gems = (count, gemLevel = 1) => Array.from({ length: count }, () => one(pickOne(gemsOf(items, gemLevel), random))).flat();
@@ -246,5 +246,5 @@ export function openItem(item, level, data, { random = Math.random, has = () => 
     return { reward: {}, items: one(items.get(TREASURES.FIRST + Math.floor(random() * 3))), uses: others };
   }
   if (item.type === ITEM.TREASURE) return readTreasure(id, level, items, random);
-  return item.gift ? giftContents(item, items) : null;
+  return item.gift ? giftContents(item, items, { random, coin }) : null;
 }

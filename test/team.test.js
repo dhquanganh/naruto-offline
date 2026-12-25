@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { ELITE_MATE, MATE, MATE_CARD, MATE_NEXT, SCROLL, VETERAN } from './fixtures.js';
+import { EVENT_COINS, ELITE_MATE, MATE, MATE_CARD, MATE_NEXT, SCROLL, VETERAN } from './fixtures.js';
 import { readAllFighters, readBattle, readCatalog, readFormationInfo, readPacket, readPlayerPart, readRecruits, readRole, readTaskUpdate } from './game-client.js';
 import { findByOwner, giveAllNinjas } from '../src/services/character.service.js';
 import { cell, newPlayer, reloadWith, saved, server, toTraining, win } from './game-player.js';
@@ -123,7 +123,7 @@ describe('đồng đội', () => {
     const { counts, ninjas } = await recruits(c);
     assert.deepEqual(counts, [0, 0, 0, 0]);
     assert.deepEqual(ninjas.map((n) => [n.id, n.owned]), [[1, true], [MATE, false], [ELITE_MATE, false], [VETERAN, false]]);
-    assert.deepEqual(readPacket(c.history.find((m) => m.cmd === S2C.PACKET_INFO).body).map((i) => [i.type, i.id, i.count]), [[6, 259001, 1], [3, MATE_CARD, 3], [6, SCROLL, 1]]);
+    assert.deepEqual(readPacket(c.history.find((m) => m.cmd === S2C.PACKET_INFO).body).filter((i) => !EVENT_COINS.includes(i.id)).map((i) => [i.type, i.id, i.count]), [[6, 259001, 1], [3, MATE_CARD, 3], [6, SCROLL, 1]]);
   });
 
   it('người đòi phải có đồng đội khác vẫn hiện, và chỉ nhận khi đủ; bậc cao hơn cũng được tính', async () => {

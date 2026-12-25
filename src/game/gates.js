@@ -73,6 +73,18 @@ export class Gates {
     return bonus;
   }
 
+  /** Trả bằng năng lượng bát môn. */
+  spendChakra(amount) {
+    if (this.state.chakra < amount) {
+      this.session.notify('Không đủ năng lượng', `Cần ${amount} năng lượng bát môn, bạn đang có ${this.state.chakra}.`);
+      return false;
+    }
+    this.state.chakra -= amount;
+    this.#save();
+    this.sendResources();
+    return true;
+  }
+
   /** Bậc cao nhất trong mọi cổng của cả đội, tính như client hiện (từ 1); 0 là chưa mở cổng nào. */
   get topRank() {
     return Math.max(0, ...Object.values(this.state.gates).flatMap((own) => Object.values(own).map(([rank]) => rank + 1)));

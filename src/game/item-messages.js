@@ -95,6 +95,13 @@ export function createItemWriter(data) {
     };
   }
 
+  const shopItem = (row, i) => ({
+    sortid: i + 1, id: 0, name: row.count > 1 ? `${row.item.name} x${row.count}` : row.item.name, num: row.left ?? -1,
+    price: row.price, discount: 100, color: 1, type: typeof row.currency === 'number' ? -row.currency : CURRENCY_CODE[row.currency], item: itemObject(row),
+  });
+  const label = (tab) => ({ lablename: tab.key, itemlist: tab.rows.map(shopItem) });
+  const limitTab = (tab, seconds) => ({ type: 2, lable: label(tab), start: 0, end: seconds });
+
   const withGuid = (cmd) => (entry) => [cmd, writeItem(new BinaryWriter().str(guidOf(entry)), entry).end()];
 
   return {
@@ -143,25 +150,22 @@ export function createItemWriter(data) {
     gemMerged: () => [S2C.GEM_MERGED, new BinaryWriter().int(0).end()],
     gemChanged: () => [S2C.GEM_CHANGED, new BinaryWriter().int(0).end()],
 
+    /** Một dòng hàng vừa đổi, thường là số lượng còn lại. at: vị trí trong trang, đếm từ 0. */
+    shopRow: (tab, at) => [S2C.SHOP_ROW, { lablename: tab.key, item: shopItem(tab.rows[at], at) }],
+    /** Cả một trang có hạn, gửi khi sự kiện vừa đổi. */
+    shopLimitTab: (tab, seconds) => [S2C.SHOP_LIMIT_TAB, limitTab(tab, seconds)],
+
     /**
-     * tabs: [{ key, name, rows: [{ item, count, price, currency }] }]. currency là tên tiền, hoặc mã vật phẩm dùng để đổi.
+     * tabs: [{ key, name, rows: [{ item, count, price, currency, left }], seconds }]. seconds là thời gian còn lại của trang có hạn;
+     * left là số còn mua được, chỉ trang có hạn mới hiện. currency là tên tiền, hoặc mã vật phẩm dùng để đổi.
      * Hai chỗ phải tránh, vì client gọi một lớp nó quên khai báo rồi hỏng: hộp xác nhận mua (chỉ khi id khác 0),
      * và trang chuộc lại có sẵn (tắt bằng showrepo; đồ vừa bán nằm ở một trang hàng thường).
      */
     shop: (tabs) => [
       S2C.SHOP,
       {
-        normal: tabs.map((tab) => ({
-          type: 0,
-          lable: {
-            lablename: tab.key,
-            itemlist: tab.rows.map((row, i) => ({
-              sortid: i + 1, id: 0, name: row.count > 1 ? `${row.item.name} x${row.count}` : row.item.name, num: -1,
-              price: row.price, discount: 100, color: 1, type: typeof row.currency === 'number' ? -row.currency : CURRENCY_CODE[row.currency], item: itemObject(row),
-            })),
-          },
-        })),
-        rand: [], limit: [], repo: [], showrepo: false, lablenames: tabs.map((t) => t.key), dn: tabs.map((t) => t.name), now: '', rft: [],
+        normal: tabs.filter((tab) => !tab.endsAt).map((tab) => ({ type: 0, lable: label(tab) })),
+        rand: [], limit: tabs.filter((tab) => tab.endsAt).map((tab) => limitTab(tab, tab.seconds)), repo: [], showrepo: false, lablenames: tabs.map((t) => t.key), dn: tabs.map((t) => t.name), now: '', rft: [],
       },
     ],
   };

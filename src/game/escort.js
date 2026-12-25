@@ -1,6 +1,7 @@
 import { DID } from './activity.js';
 import { Battle, RED_WIN } from './battle/battle.js';
 import { BASE_REWARD, FAST_PRICE_MAX, LANDS, MAX_ROBBED, OPEN_LEVEL, PATHS, RAID_CHANCE, ROBBERIES, ROB_SHARE, SHIPS, TREASURE_RATES } from './data/escort.js';
+import { COINS } from './data/festival.js';
 import { BOT_COUNT, ELITE_BOTS } from './data/arena.js';
 import { profileOf } from './arena-bots.js';
 import * as escortMsg from './escort-messages.js';
@@ -194,8 +195,9 @@ export class Escort {
     const { voyage } = state;
     state.voyage = null;
     const cargo = shareOf(cargoOf(voyage, this.#level), 1 - ROB_SHARE * voyage.robbed);
-    session.reward(cargo);
-    session.send(awardHint(cargo, [], session.game.itemMsg));
+    const coins = session.festival?.coins(COINS.ESCORT) ?? [];
+    session.reward(cargo, coins);
+    session.send(awardHint(cargo, coins, session.game.itemMsg));
     session.notifyLater('Tìm kho báu xong', `Thuyền đã về bến với ${cargo.silver} bạc và ${cargo.fame} uy danh.${voyage.robbed ? ` Trên đường bị cướp ${voyage.robbed} lần.` : ''}`);
     session.activity?.record(DID.ESCORT);
     session.achievements?.count('escort');
@@ -239,7 +241,7 @@ export class Escort {
     };
     session.fight({
       foes: game.arenaBots.fighters(target.rank).map((data) => ({ data, ready: true })), background: BACKGROUND,
-      spoils: () => ({ reward: cargo, items: [] }), won: after(true), lost: after(false),
+      spoils: () => ({ reward: cargo, items: session.festival?.coins(COINS.ROB) ?? [] }), won: after(true), lost: after(false),
     });
   }
 }

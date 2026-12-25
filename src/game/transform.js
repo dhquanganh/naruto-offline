@@ -118,6 +118,9 @@ export class Transform {
     this.session.achievements?.collect('forms', app);
   }
 
+  /** Bùa của hình đã tiến hóa: dùng vĩnh viễn, dù bảng của game chỉ ghi 30 ngày. */
+  isForever = (boost) => this.state.evolved.some((appr) => this.data.forms.get(appr)?.upgradeBoost === boost);
+
   #wear(boost) {
     this.session.team.boosts.use(boost, { force: true });
     this.session.lookChanged();

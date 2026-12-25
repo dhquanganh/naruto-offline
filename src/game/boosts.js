@@ -18,8 +18,17 @@ export class Boosts {
     this.characterId = session.character.id;
     this.data = session.game.data.boosts;
     this.active = store.list(this.characterId).filter((b) => this.data.has(b.id));
+    for (const b of this.active) if (session.transform?.isForever?.(b.id)) this.#renew(b);
     this.expire();
   }
+
+  /** Gia hạn mỗi lần vào game cho bùa không bao giờ hết. */
+  #renew(entry) {
+    entry.endsAt = this.now() + this.#length(this.data.get(entry.id));
+    this.store.save(this.characterId, entry);
+  }
+
+  #length = (boost) => (boost.timing === PERMANENT ? FOREVER : boost.seconds * 1000);
 
   /** Bỏ những bùa hết hạn. Trả về true nếu có thay đổi. */
   expire() {
@@ -47,7 +56,7 @@ export class Boosts {
     if (!force && same && this.data.get(same.id).level > boost.level) return 'Bạn đang có bùa cùng loại mạnh hơn.';
     const from = same?.id === id ? same.endsAt : this.now(); // dùng thêm cái giống hệt thì cộng thời gian
     if (same) this.#drop(same.id);
-    const entry = { id, endsAt: from + (boost.timing === PERMANENT ? FOREVER : boost.seconds * 1000) };
+    const entry = { id, endsAt: from + this.#length(boost) };
     this.active.push(entry);
     this.store.save(this.characterId, entry);
     return null;

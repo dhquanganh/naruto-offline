@@ -1,5 +1,6 @@
 import * as stageModel from '../models/stage.model.js';
 import { ITEM } from './data/tables.js';
+import { COINS } from './data/festival.js';
 import { CHAPTERS, STAGES, stageKey } from './data/chapters.js';
 import { QUESTS } from './data/quests.js';
 import { resalePrice } from './equipment.js';
@@ -124,7 +125,7 @@ export class Campaign {
     const best = this.starsOf(stage.id);
     this.session.achievements?.count(`stage:${stage.id}`);
     const reward = clearReward(levelOf(place.foes), { boss: stage.boss, first: !best });
-    const items = this.#loot(place, !best);
+    const items = [...this.#loot(place, !best), ...(this.session.festival?.coins(best ? COINS.STAGE : COINS.STAGE_FIRST) ?? [])];
     if (stars > best) {
       this.stars.set(stage.id, stars);
       this.store.saveStars(this.session.character.id, stage.id, stars);
@@ -195,7 +196,7 @@ export class Campaign {
     for (let i = 0; i < rounds; i += 1) {
       const fight = place.foes.map(monsterReward).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
       const pass = clearReward(levelOf(place.foes), { boss: place.stage.boss });
-      const loot = this.#loot(place, false);
+      const loot = [...this.#loot(place, false), ...(session.festival?.coins(COINS.STAGE) ?? [])];
       const items = sell ? loot.filter(({ item }) => !(item.type === ITEM.EQUIP && item.tier === CHEAP_TIER)) : loot;
       pass.silver += loot.filter((l) => !items.includes(l)).reduce((sum, { item, count: n }) => sum + resalePrice(item) * n, 0);
       session.wallet.spendVigour();

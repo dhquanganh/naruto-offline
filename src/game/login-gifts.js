@@ -1,5 +1,6 @@
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
+import { COINS } from './data/festival.js';
 import { today } from './features.js';
 import { awardHint, awardObject, writeAward } from './messages.js';
 
@@ -38,8 +39,10 @@ export class LoginGifts {
 
   #items = (items) => items.map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item);
 
-  #give({ reward, items }) {
-    const list = this.#items(items);
+  /** Quà online kèm tiền sự kiện của tuần. */
+  #onlineItems = (prize, step) => [...this.#items(prize.items), ...(this.session.festival?.coins(COINS.ONLINE[step]) ?? [])];
+
+  #give({ reward, items }, list = this.#items(items)) {
     this.session.reward(reward, list);
     this.session.send(awardHint(reward, list, this.session.game.itemMsg));
   }
@@ -98,7 +101,7 @@ export class LoginGifts {
     const prize = ONLINE_PRIZES[state.step];
     clearTimeout(this.timer);
     const left = prize ? Math.max(0, prize.minutes * MINUTE - this.#played(state)) : 0;
-    const award = prize ? awardObject(prize.reward, this.#items(prize.items), this.session.game.itemMsg.itemObject) : awardObject({}, [], null);
+    const award = prize ? awardObject(prize.reward, this.#onlineItems(prize, state.step), this.session.game.itemMsg.itemObject) : awardObject({}, [], null);
     this.session.send([S2C.ONLINE_GIFT, { state: prize ? 1 : 0, lefttime: Math.ceil(left / 1000), cangetprize: Boolean(prize) && left === 0, prizename: '', award }]);
     if (!left) return;
     this.timer = setTimeout(() => this.sendOnline(), left);
@@ -111,7 +114,7 @@ export class LoginGifts {
     if (!prize || this.#played(state) < prize.minutes * MINUTE) return;
     this.since = this.now();
     this.features.set(ONLINE, { ...state, step: state.step + 1, played: 0 });
-    this.#give(prize);
+    this.#give(prize, this.#onlineItems(prize, state.step));
     this.sendOnline();
   }
 }

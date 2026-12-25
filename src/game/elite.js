@@ -1,6 +1,7 @@
 import { DID } from './activity.js';
 import * as eliteModel from '../models/elite.model.js';
 import { ELITES } from './data/elites.js';
+import { COINS, JADES } from './data/festival.js';
 import * as eliteMsg from './elite-messages.js';
 import { eliteStats } from './formulas.js';
 import { eliteLoot } from './loot.js';
@@ -131,7 +132,7 @@ export class EliteTrials {
     session.fight({
       foes: foes.map((data) => ({ data })),
       background: elite.background,
-      spoils: () => ({ reward: { ...session.battleSpoils({ level }), transform: eliteTransform(level) }, items: [] }),
+      spoils: () => ({ reward: { ...session.battleSpoils({ level }), transform: eliteTransform(level) }, items: session.festival?.coins(COINS.ELITE) ?? [] }),
       won: () => {
         session.wallet.spendVigour();
         if (this.#state(id).lineup !== lineup) return; // trận kéo qua nửa đêm, phó bản đã làm lại từ đầu
@@ -185,6 +186,7 @@ export class EliteTrials {
     const first = isPass && !this.hasPassed(elite.id);
     this.#save(elite.id, { claimed: this.#state(elite.id).claimed + 1, ...(isPass && { passed: true }) });
     if (first) this.session.team.eliteUnlocked(elite.id);
+    if (isPass) this.session.festival?.give(this.session.festival.jades(JADES.ELITE_PASS));
   }
 
   // ---- Càn quét ----
@@ -209,8 +211,9 @@ export class EliteTrials {
     for (let round = this.#state(id).claimed + 1; round <= total; round += 1) {
       if (round > cleared) {
         const spoils = session.battleSpoils({ level: this.#levelAt(elite, round - 1) });
-        session.gain(spoils);
-        session.send(eliteMsg.sweepSpoils(spoils, [], game.itemMsg));
+        const coins = session.festival?.coins(COINS.ELITE) ?? [];
+        session.gain(spoils, coins);
+        session.send(eliteMsg.sweepSpoils(spoils, coins, game.itemMsg));
         this.#save(id, { cleared: round });
       }
       const prize = this.#prizes(elite)[round - 1];

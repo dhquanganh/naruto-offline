@@ -4,6 +4,7 @@ import { traitsOf } from './battle/traits.js';
 import { today } from './features.js';
 import { towerStats } from './formulas.js';
 import { loadoutOf } from './loadout.js';
+import { COINS } from './data/festival.js';
 import * as msg from './tower-messages.js';
 import { PERK } from './vip.js';
 
@@ -79,6 +80,7 @@ export class Tower {
       else if (id === ARCANA) reward.arcana = count;
       else if (session.game.data.items.has(id)) items.push({ item: session.game.data.items.get(id), count });
     }
+    items.push(...(session.festival?.coins(COINS.TOWER) ?? []));
     return { reward, items };
   }
 

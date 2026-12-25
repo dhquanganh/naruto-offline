@@ -22,11 +22,15 @@ const ENTITIES = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
 const unescape = (s) => s.replace(/&(lt|gt|quot|apos|amp);/g, (_, e) => ENTITIES[e]);
 const num = (v) => Number.parseFloat(v) || 0;
 
+function fieldsOf(body) {
+  const fields = {};
+  for (const [, key, value] of body.matchAll(/<([^\s/<>]+)>([^<]*)<\/\1>/g)) fields[key] ??= unescape(value);
+  return fields;
+}
+
 function* records(xml, tag) {
   for (const [, body] of xml.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))) {
-    const fields = {};
-    for (const [, key, value] of body.matchAll(/<([^\s/<>]+)>([^<]*)<\/\1>/g)) fields[key] ??= unescape(value);
-    yield fields;
+    yield fieldsOf(body);
   }
 }
 
@@ -241,8 +245,27 @@ const parseBoost = (r) => ({
 
 /** Một dòng hàng của NPC. currency: số dương là loại tiền (xem currency.js), số âm là đổi bằng vật phẩm có mã đó. */
 const parseSale = (r) => ({ id: num(r.道具id), price: num(r.价格), currency: -num(r.购买货币类型) });
+/**
+ * Cửa hàng của từng sự kiện: trang guoqingMMH, và VIP4shopMMH, VIP6shopMMH, VIP9shopMMH đi kèm.
+ * coin là tiền của sự kiện, badge là huy hiệu VIP của nó: hai dòng đầu của trang nào cũng theo thứ tự này.
+ */
+function parseFestivals(xml) {
+  const sheets = new Map();
+  for (const [, tag, body] of xml.matchAll(/<(guoqing\d{3}|VIP\dshop\d{3})>([\s\S]*?)<\/\1>/g)) {
+    const r = fieldsOf(body);
+    sheets.set(tag, [...(sheets.get(tag) ?? []), { ...parseSale(r), stock: num(r.道具数量), order: num(r.排序ID) }]);
+  }
+  for (const rows of sheets.values()) rows.sort((a, b) => a.order - b.order);
+  return [...sheets.keys()].filter((tag) => tag.startsWith('guoqing')).sort().map((tag) => {
+    const code = tag.slice(-3);
+    const rows = sheets.get(tag);
+    return { code, coin: rows[0].id, badge: rows[1].id, rows, vip: Object.fromEntries([4, 6, 9].map((tier) => [tier, sheets.get(`VIP${tier}shop${code}`)]).filter(([, list]) => list)) };
+  });
+}
+
 const SALE_TABS = [
   'Gemstone', 'Material', 'Buffshop', 'Integration', 'Crossserver', // ngọc, nguyên liệu, bùa, đổi điểm, liên server
+  'changeshop', // thẻ biến hình, đổi bằng Mặt nạ biến thân
   'fcard', 'xiaocard', 'wuyingcard', 'SSScard', // thẻ chiêu mộ: thường, Akatsuki, Ngũ Ảnh, SSS
   'Equiplevel60', 'Equiplevel80', 'Equiplevel100', 'Equiplevel120',
   'EquipVIP50', 'EquipVIP90', 'EquipVIP100', // công thức rèn
@@ -397,6 +420,7 @@ export function parseGameData(tables) {
       ...byId(item, '晶石', parseCrystal),
     ]),
     boosts: byId(skill, '非战斗buff', parseBoost),
+    festivals: parseFestivals(npcsell),
     sales: Object.fromEntries(SALE_TABS.map((tab) => [tab, [...records(npcsell, tab)].map(parseSale)])),
   };
 }

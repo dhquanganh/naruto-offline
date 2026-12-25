@@ -4,6 +4,7 @@ import { pointsOf, titleOf } from './arena-bots.js';
 import { Battle, RED_WIN } from './battle/battle.js';
 import { statsOfProp } from './equipment.js';
 import { BOT_COUNT, FIRST_TITLE, OPEN_LEVEL, OPPONENTS, RANKING_SIZE, RANK_PRIZES, START_POINTS, STREAKS, TITLE_POINTS } from './data/arena.js';
+import { COINS } from './data/festival.js';
 import { today } from './features.js';
 import { monsterReward } from './formulas.js';
 import { awardHint } from './messages.js';
@@ -235,13 +236,14 @@ export class Arena {
 
   #spoils(won, wanted, target) {
     const level = this.#level;
-    if (!won) return { reward: { fame: this.#earnFame(level * 5) }, items: [] };
+    const coins = this.session.festival?.coins(won ? COINS.ARENA_WIN : COINS.ARENA_LOSS) ?? [];
+    if (!won) return { reward: { fame: this.#earnFame(level * 5) }, items: coins };
     const { state, session } = this;
     const last = !wanted && state.opponents.includes(target) && state.opponents.every((o) => o === target || o.beaten);
     const fame = this.#earnFame(level * 20) + (wanted ? this.#wantedFame : 0) + (last ? this.#sweepFame : 0);
     const { items } = session.game.data;
     const drops = [[POTION, 0.25], [250_095, 0.1]].filter(([, odds]) => this.random() < odds).map(([id]) => ({ item: items.get(id), count: 1 })).filter((i) => i.item);
-    return { reward: { exp: monsterReward({ level }).exp, silver: 150 * level, fame }, items: drops };
+    return { reward: { exp: monsterReward({ level }).exp, silver: 150 * level, fame }, items: [...drops, ...coins] };
   }
 
   /** Uy danh từ đấu trường có trần mỗi ngày. */

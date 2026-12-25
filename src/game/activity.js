@@ -1,4 +1,5 @@
 import { S2C } from './commands.js';
+import { COINS } from './data/festival.js';
 import { today } from './features.js';
 import { awardHint, awardObject } from './messages.js';
 
@@ -104,6 +105,7 @@ export class Activity {
     state.claimed.push(id);
     this.features.set(DAY, state);
     this.#give(prize);
+    this.session.festival?.give(this.session.festival.coins(COINS.ACTIVITY[id - 1]));
     this.session.send([S2C.ACTIVITY_CLAIMED, { id }]);
   }
 

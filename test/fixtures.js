@@ -56,6 +56,8 @@ const gem = (编号, 类型, 级别, prop) =>
 const script = (编号, extra) => xml('脚本道具', { 编号, 道具名: `Hộp ${编号}`, Icon编号: 9, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 999, ...extra });
 const sale = (tab, 道具id, 价格, 购买货币类型) => xml(tab, { 道具id, 道具数量: 0, 价格, 道具折扣: 100, 购买货币类型 });
 
+const eventSale = (tab, 排序ID, 道具id, 道具数量, 价格, 购买货币类型) => xml(tab, { 排序ID, 道具id, 道具数量, 价格, 道具折扣: 100, 购买货币类型 });
+
 /** Đặc quyền VIP; cấp không ghi thì lấy giá trị cuối. Mã 4 là xem nhanh kết quả trận đấu, để miễn phí cho tiện kiểm thử. */
 const vipPerk = (类型, values) => xml('vipfunction', { 类型, ...Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`Vip${i}`, values[i] ?? values.at(-1)])) });
 
@@ -80,6 +82,7 @@ export const PET_CARD = 200000;
 export const PET_SHARD = 21009;
 export const GIFT = 259506;
 export const TSU = 250200;
+export const EVENT_COINS = [295203, 119766]; // tiền của sự kiện trước và của tuần mốc
 export const VETERAN = 5040; // phải có MATE_NEXT trước, và không có trong bảng hàng nào
 /** Bộ sáu món màu xanh dương, cấp 1. */
 export const SET = [100103, 100113, 100123, 100133, 100143, 100153];
@@ -145,7 +148,7 @@ const TABLES = {
     xml('藏宝图', { 编号: 230001, 道具名: 'Sách', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1 }),
     xml('晶石', { 编号: 120001, 道具名: 'Tinh thể', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1, 查克拉: 30, 碎片: 0 }),
     xml('图鉴卡', { 编号: 300000, 道具名: 'Thẻ hình', Icon编号: 1, 出售类型: -9, 道具价格: 5, 可叠加上限: 3, 怪物Appr: 1028, 属性1: 37, 数值1: 2 }),
-    ...[SCROLL, 250502, 250503, 250504, 250506, 291011, 250040, 250041, 250042, 250101, 259002, 250095].map((id) => script(id)),
+    ...[...EVENT_COINS, 250055, 119789, 250019, 250090, 295147, SCROLL, 250502, 250503, 250504, 250506, 291011, 250040, 250041, 250042, 250101, 259002, 250095].map((id) => script(id)),
     script(259001),
     script(250801, { 使用等级: 40 }),
     ...[0, 1, 2, 3, 4, 5].map((slot) => equip(slot * 100 + 1, slot, slot ? {} : { 产出副本ID: '132|149' })),
@@ -183,7 +186,13 @@ const TABLES = {
     { id: 3, openlevel: 50, difficulties: [[[36, 600_006]]] },
   ].map(({ id, openlevel = 0, difficulties }) => `<chapter id="${id}" name="Chương ${id}" desc="Lời dẫn">${difficulties.map((sections, d) => `<difficulty difficulty="${d}">${sections
     .map(([no, ...foes], i) => `<section id="${no}" name="Màn ${no}" count="0" openlevel="${i ? 0 : openlevel}" opentask="0" appr="1091" background="7" fightMode="0">${foes.map((f) => `<monster id="${f}" />`).join('')}</section>`).join('')}</difficulty>`).join('')}</chapter>`),
-  npcsell: [sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6), sale('SSScard', MATE_NEXT, 1, -6), sale('EquipVIP50', RECIPE, 30, TSU)],
+  npcsell: [
+    // Hai sự kiện, tiền của cái trước đổi được sang cái sau. EVENT_COINS[1] là sự kiện của tuần mốc.
+    ...[['121', EVENT_COINS[1], EVENT_COINS[0]], ['122', EVENT_COINS[0], EVENT_COINS[1]]].flatMap(([code, before, coin]) => [
+      ...[[coin, 15_000, 1, before], [BOOST_FLAT, 10, 10_000, coin], [SCROLL, 5, 20, coin], [250_502, 100, 2000, -12], [295_147, 30, 36, coin]].map((r, i) => eventSale(`guoqing${code}`, i + 1, ...r)),
+      ...[4, 6, 9].flatMap((tier) => [[coin, tier * 1000, 1, before], [1998, 1_000_000, 10_000, -2], [SCROLL, tier, 20, coin]].map((r, i) => eventSale(`VIP${tier}shop${code}`, i + 1, ...r))),
+    ]),
+    sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6), sale('SSScard', MATE_NEXT, 1, -6), sale('changeshop', FORM_CARD, 10, 269_950), sale('EquipVIP50', RECIPE, 30, TSU)],
 };
 export const COMPRESS_XML = Object.entries(TABLES).map(([name, rows]) => `<config>${rows.join('')}</config>${name}\r\n`).join('@');
 

@@ -9,7 +9,7 @@ import { ordinaryGem } from './equipment.js';
  *   cost               giá mở bằng phiếu hoặc nguyên bảo;
  *   boost              mã bùa được gắn ngay;
  *   heal               máu chiến dịch được hồi, tính trên 10.000;
- *   amount             dùng một lần hết bấy nhiêu cái;
+ *   refused            lý do chưa dùng được;
  *   vip, daily         cấp VIP tối thiểu và số lần dùng mỗi ngày.
  * Con số nào có trong mô tả thì lấy đúng, còn lại là ước lượng.
  */
@@ -88,6 +88,9 @@ const everyGem = (gemLevel) => ({ data }) => prize({}, [...data.items.values()].
 const dailyVip = (vip, base) => ({ level, data }) =>
   prize({ silver: base * 1000 * level, gift: base * 2, vigour: 50 }, [...thing(data.items.get(ITEMS.SCROLL_S), base / 10), ...thing(data.items.get(ITEMS.GOLD_CHEST), 2)], { vip, daily: 1 });
 
+const TAILED_CONTRACTS = Array.from({ length: 7 }, (_, i) => 295_040 + i); // Nhất Vĩ tới Thất Vĩ
+const EIGHT_TAILS = 295_047;
+
 export const USABLES = {
   // Tinh lực và chiến dịch
   260_031: vigour(50), 260_032: vigour(100), 260_033: vigour(200), 260_034: vigour(30),
@@ -104,7 +107,7 @@ export const USABLES = {
   250_012: formCard((f) => f.level < 55 && f.cost > 0),
   260_020: formCard((f) => f.level >= 80), 260_049: formCard((f) => f.level >= 80),
   180_000: formCard((f) => f.level < 73 && f.cost > 0), 180_002: formCard((f) => f.level < 73 && f.cost > 0),
-  269_950: (ctx) => ({ ...formCard((f) => f.level >= 73 || f.cost < 0)(ctx), amount: 10 }), // Mặt nạ biến thân: 10 cái đổi một thẻ hiếm
+  269_950: () => ({ refused: 'Dùng để đổi thẻ biến hình: mở bảng Biến hình rồi bấm nút cửa hàng ở góc trên bên phải.' }), // Mặt nạ biến thân
   269_951: formPoints(10, 100, 2), 269_952: formPoints(100, 500, 6), 269_953: formPoints(500, 1000, 13), 269_954: formPoints(1000, 2000, 25, true),
   // Thú đi theo
   250_011: ({ data, random }) => contents(...summons(data, false))({ data, random }), 180_001: ({ data, random }) => contents(...summons(data, false))({ data, random }),
@@ -122,6 +125,13 @@ export const USABLES = {
   295_106: silver(12_000), 295_105: silver(3000, [[250_122, 1], [250_121, 1], [ITEMS.PARTNER_TOKEN, 2]]),
   295_099: contents(295_100, 295_100, 295_100, 295_101, 295_101, 295_102, 295_103, 295_104), 295_098: contents(295_100, 295_101, 295_101, 295_102, 295_102, 295_103, 295_104), 295_097: contents(295_103, 295_103, 295_104),
   295_091: ({ data }) => prize({}, [...thing(data.items.get(ITEMS.PET_EGG), 3), ...thing(data.items.get(ITEMS.FRUIT), 200)]),
+  // Cuộn tổng hợp Bát Vĩ: phải nuôi đủ bảy vĩ thú đầu
+  295_129: ({ data, hasPet }) => {
+    const missing = TAILED_CONTRACTS.filter((id) => !hasPet(id)).length;
+    return missing ? { refused: `Phải nuôi đủ vĩ thú từ Nhất Vĩ tới Thất Vĩ, còn thiếu ${missing} con.` } : prize({}, thing(data.items.get(EIGHT_TAILS)));
+  },
+  // Cuộn phong ấn cấm thuật: ô cấm thuật thứ ba mở theo cấp, nên cuộn này đổi ra bí kỹ như mô tả
+  250_019: () => prize({ arcana: 20_000 }),
   // Hộp ngẫu nhiên
   ...Object.fromEntries([301_085, 301_086, 301_087, 301_088, 301_089].map((id) => [id, luckyCard])),
   ...Object.fromEntries([250_051, 259_113, 259_999, 260_047, 260_048, 260_050, 295_136, 295_137, 295_138, 295_139, 295_140, 295_141, 295_142, 295_209, 301_231].map((id) => [id, festival])),

@@ -7,6 +7,7 @@ import { encodeArtAck, encodeResult, encodeSkillAck, encodeStart, encodeTurn } f
 import { traitsOf } from './battle/traits.js';
 import { C2S, S2C } from './commands.js';
 import { cellCenter } from './data/maps.js';
+import { COUPON } from './data/festival.js';
 import { UI } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { PROLOGUE, TOWN } from './data/world.js';
@@ -21,6 +22,7 @@ import { Escort } from './escort.js';
 import { Expeditions } from './expedition.js';
 import { Features } from './features.js';
 import { Farm } from './farm.js';
+import { Festival } from './festival.js';
 import { Foster } from './foster.js';
 import { Gates } from './gates.js';
 import { Gestures } from './gestures.js';
@@ -228,6 +230,7 @@ export class PlayerSession {
     [C2S.CLEAR_BOOST]: this.#clearBoost,
     [C2S.FORGE]: (data) => this.workshop?.forge(data),
     [C2S.OPEN_SHOP]: (data) => this.shop?.open(data),
+    [C2S.SHOP_TAB_ENDED]: (data) => this.shop?.tabEnded(data),
     [C2S.SHOP_BUY]: (data) => this.shop?.buy(data),
     [C2S.STRENGTHEN_RATE]: () => this.workshop?.sendRate(),
     [C2S.STRENGTHEN]: (data) => this.workshop?.strengthen(data),
@@ -259,6 +262,7 @@ export class PlayerSession {
     this.farm = null;
     this.features = null;
     this.wallet = null;
+    this.festival = null;
     this.gates = null;
     this.transform = null;
     this.foster = null;
@@ -390,6 +394,7 @@ export class PlayerSession {
     this.road = new HokageRoad(this);
     this.loginGifts = new LoginGifts(this);
     this.wallet = new Wallet(this);
+    this.festival = this.game.data.festivals.length ? new Festival(this) : null;
     this.gates = new Gates(this);
     this.transform = new Transform(this);
     this.foster = new Foster(this);
@@ -426,6 +431,7 @@ export class PlayerSession {
     this.arena.catchUp();
     this.raids.send();
     this.escort.resume();
+    this.festival?.start();
     this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
     if (this.team.owned.size) this.story.happened('recruit'); // có đồng đội từ trước thì nhiệm vụ chiêu mộ coi như xong
   }
@@ -734,8 +740,14 @@ export class PlayerSession {
       return;
     }
     const { inventory } = this.team;
-    const opened = openItem(item, this.character.level, this.game.data, { has: (id) => inventory.count(id) > 0 });
+    if (item.id === COUPON && this.festival) {
+      const why = this.festival.redeemCoupons();
+      if (why) this.notify('Chưa dùng được', why);
+      return;
+    }
+    const opened = openItem(item, this.character.level, this.game.data, { has: (id) => inventory.count(id) > 0, hasPet: this.pets.has, coin: this.festival?.current.coin });
     if (!opened) {
+      if (item.id === this.festival?.current.coin) return void this.notify(this.festival.coinName, 'Dùng để đổi quà ở trang Sự kiện của Cửa hàng.');
       this.notify('Chưa dùng được', 'Vật phẩm này không dùng trực tiếp, hoặc thuộc phần chưa có trong bản offline.');
       return;
     }
@@ -744,8 +756,7 @@ export class PlayerSession {
       this.notify('Chưa dùng được', refused);
       return;
     }
-    if (opened.amount) inventory.take(item.id, opened.amount);
-    else inventory.consume(entry);
+    inventory.consume(entry);
     if (opened.daily) this.features.use(`item${item.id}`);
     if (opened.boost) {
       this.team.boosts.use(opened.boost, { force: true });
@@ -757,8 +768,8 @@ export class PlayerSession {
   }
 
   /** Điều kiện riêng của vài món (xem usables.js). Trả về lý do nếu chưa dùng được; tiền mở hộp bị trừ ở bước cuối. */
-  #cannotOpen({ id }, { vip = 0, daily, heal, cost = 0, amount = 1 }) {
-    if (this.team.inventory.count(id) < amount) return `Cần ${amount} cái mới dùng được.`;
+  #cannotOpen({ id }, { vip = 0, daily, heal, cost = 0, refused }) {
+    if (refused) return refused;
     if (this.wallet.vip.level < vip) return `Cần VIP ${vip}.`;
     if (daily && this.features.used(`item${id}`) >= daily) return 'Hôm nay đã dùng hết lượt.';
     if (heal && !this.expeditions.heal(heal)) return 'Chỉ dùng được khi máu chiến dịch chưa đầy.';

@@ -1,6 +1,7 @@
 import { DID } from './activity.js';
 import * as msg from './boss-messages.js';
 import { BOSS_EVENTS, BOSS_LEVELS, FLEE_AT, OPEN_LEVEL, PRICE, SUMMON_MINUTES } from './data/boss.js';
+import { COINS, JADES } from './data/festival.js';
 import { TOWN } from './data/world.js';
 import { today } from './features.js';
 import { bossStats, monsterReward } from './formulas.js';
@@ -193,7 +194,7 @@ export class BossEvent {
   #spoils(boss, damage) {
     const share = (Math.max(0, damage) / boss.maxHp) * 25 * this.rules.toughness;
     const { exp, silver, fame } = monsterReward({ level: this.#data(boss).level });
-    return { reward: { exp: Math.round(exp * share), silver: Math.round(silver * share), fame: Math.round(fame * share) }, items: [] };
+    return { reward: { exp: Math.round(exp * share), silver: Math.round(silver * share), fame: Math.round(fame * share) }, items: this.session.festival?.coins(COINS.BOSS) ?? [] };
   }
 
   /** Các thành tựu về boss chỉ tính ở Hoang mạc. */
@@ -237,6 +238,8 @@ export class BossEvent {
     const card = this.#cardOf(boss);
     const found = [...fixed, ...(pick ? [[pick[Math.floor(random() * pick.length)], pickCount]] : []), ...(card ? [[card, 1]] : [])]
       .map(([id, count]) => ({ item: items.get(id), count })).filter((i) => i.item);
+    const { festival } = session;
+    if (festival) found.push(...festival.coins(COINS.BOSS_KILL), ...festival.jades(JADES.BOSS_KILL));
     session.reward(rules.reward, found);
     session.send(sceneMsg.awardHint(rules.reward, found, this.game.itemMsg));
     this.#achieve('shukakuKill');

@@ -1,6 +1,7 @@
 import { starsFor } from './campaign.js';
 import { DROPS, DROP_CHANCE, FULL_STAR, OPEN_LEVEL } from './data/raids.js';
 import { monsterReward } from './formulas.js';
+import { COINS } from './data/festival.js';
 import * as msg from './messages.js';
 import * as raidMsg from './raid-messages.js';
 
@@ -59,7 +60,7 @@ export class HiddenRaids {
   }
 
   #drops = (difficulty) => this.#items(DROPS.slice(0, difficulty + 1).flatMap((d) => d.also ?? []).concat([DROPS[difficulty].ticket]));
-  #roll = (difficulty, first) => this.#drops(difficulty).filter(() => first || this.random() < DROP_CHANCE);
+  #roll = (difficulty, first) => [...this.#drops(difficulty).filter(() => first || this.random() < DROP_CHANCE), ...(this.session.festival?.coins(COINS.RAID) ?? [])];
 
   #fullPrize(sections, difficulty) {
     const level = this.#levelOf(sections.at(-1));

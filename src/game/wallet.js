@@ -89,6 +89,7 @@ export class Wallet {
     this.#save();
     this.session.team.sendWallet();
     this.send();
+    this.session.festival?.toppedUp(amount);
   }
 
   #claimed = () => this.features.get('vip', { claimed: [] }).claimed;

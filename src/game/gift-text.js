@@ -10,7 +10,7 @@ const MONEY = {
   'uy danh': 'fame', 'uy tín': 'fame', 'danh vọng': 'fame',
   'bí kỹ': 'arcana', 'điểm bí kỹ': 'arcana', 'điểm kĩ năng': 'arcana', 'điểm kỹ năng': 'arcana', 'kinh nghiệm': 'exp', 'điểm chiêu mộ': 'cards',
   'tinh lực': 'vigour', 'điểm tinh thần': 'vigour', 'điểm vip': 'vipExp', 'kinh nghiệm vip': 'vipExp',
-  'sức mạnh biến hình': 'transform', 'mảnh bát môn': 'gateShards', 'năng lượng bát môn': 'gateChakra', 'secret art value': 'arcana', prestige: 'fame',
+  'sức mạnh biến hình': 'transform', 'điểm biến thân': 'transform', 'cuộn chiêu mộ': 'cards', 'mảnh bát môn': 'gateShards', 'năng lượng bát môn': 'gateChakra', 'secret art value': 'arcana', prestige: 'fame',
 };
 const SCROLL = { b: 250_501, a: 250_502, s: 250_503, ss: 250_504, sss: 250_506 };
 /** Cùng một món nhưng bản dịch gọi nhiều tên. */
@@ -31,9 +31,23 @@ const ALIASES = [
   [/^(?:hộp )?đá quý ngẫu nhiên cấp (\d+)$/, (n) => (Number(n) === 1 ? 250_102 : 250_106 + Number(n))],
   [/^(?:mỳ|mì )?ramen (30|50|100|200) /, (n) => ({ 30: 260_034, 50: 260_031, 100: 260_032, 200: 260_033 })[n]],
   [/^(30|50|100|200) điểm thể lực ramen$/, (n) => ({ 30: 260_034, 50: 260_031, 100: 260_032, 200: 260_033 })[n]],
+  [/^ramen (30|50|100|200)$/, (n) => ({ 30: 260_034, 50: 260_031, 100: 260_032, 200: 260_033 })[n]],
+  // Bản dịch của game để nguyên âm Hán Việt hoặc dịch qua tiếng khác: ki bán hồn là liên kết linh hồn, Kate là món ngon (mỹ thực).
+  [/^(ki bán hồn|dây buộc linh hồn)$/, () => 250_505],
+  [/^(lệnh bài tìm kiếm kate)$/, () => 250_090],
+  [/^(ngọc 3 phẩy)$/, () => 119_789],
+  [/^(coupon)$/, () => 250_055],
+  [/^khế ước vĩ thú (s|ss)$/, (rank) => ({ s: 295_103, ss: 295_104 })[rank]],
+  [/^(trứng triệu hồi)$/, () => 295_099],
+  [/^(lệnh xanh lục)$/, () => 119_748],
+  [/^(bộ biến hình ss)$/, () => 269_954],
   [/^cuộn (?:nhẫn giả|ninja) ([123])$/, (n) => 249_999 + Number(n)],
 ];
-const ENTRY = /([^\n*:：]+?)\s*[*x×]\s*(\d[\d., ]*)/gi;
+const ENTRY = /([^\n*:：]+?)\s*[*x×]\s*(\d[\d., ]*)(triệu)?/gi;
+const MILLION = 1_000_000;
+/** Hộp chỉ cho một món trong danh sách, không phải tất cả. */
+const PICK_ONE = /chứa một trong|ngẫu nhiên vật phẩm từ danh sách/i;
+const EVENT_COIN = 'xu sk'; // tiền của sự kiện đang diễn ra
 
 const indexes = new WeakMap();
 function indexOf(items) {
@@ -48,21 +62,23 @@ function indexOf(items) {
   return indexes.get(items);
 }
 
-/** Trả về { reward, items } hoặc null nếu không đọc được món nào. */
-export function giftContents({ id, tips }, items) {
+/** Trả về { reward, items } hoặc null nếu không đọc được món nào. coin: mã tiền sự kiện đang dùng, vài hộp có cho. */
+export function giftContents({ id, tips }, items, { random = Math.random, coin = 0 } = {}) {
+  const text = plain(tips);
+  const entries = [...text.matchAll(ENTRY)].map(([, label, amount, million]) => ({ name: normal(label), count: Number(amount.replace(/\D/g, '')) * (million ? MILLION : 1) }));
+  const list = entries.map((entry) => read(entry, id, items, coin)).filter(Boolean);
+  if (!list.length) return null;
+  const chosen = PICK_ONE.test(text) ? [list[Math.floor(random() * list.length)]] : list;
   const reward = {};
-  const found = [];
-  for (const [, label, amount] of plain(tips).matchAll(ENTRY)) {
-    const name = normal(label);
-    const count = Number(amount.replace(/\D/g, ''));
-    if (!count) continue;
-    if (MONEY[name]) {
-      reward[MONEY[name]] = (reward[MONEY[name]] ?? 0) + count;
-      continue;
-    }
-    const alias = ALIASES.map(([pattern, pick]) => pattern.exec(name) && pick(pattern.exec(name)[1])).find(Boolean);
-    const item = items.get(alias) ?? indexOf(items).get(name);
-    if (item && item.id !== id) found.push({ item, count });
-  }
-  return Object.keys(reward).length || found.length ? { reward, items: found } : null;
+  for (const { money, count } of chosen) if (money) reward[money] = (reward[money] ?? 0) + count;
+  return { reward, items: chosen.filter((c) => c.item) };
+}
+
+/** Một dòng trong mô tả: { money, count } hoặc { item, count }, null nếu không biết đó là gì. */
+function read({ name, count }, id, items, coin) {
+  if (!count) return null;
+  if (MONEY[name]) return { money: MONEY[name], count };
+  const alias = name === EVENT_COIN ? coin : ALIASES.map(([pattern, pick]) => pattern.exec(name) && pick(pattern.exec(name)[1])).find(Boolean);
+  const item = items.get(alias) ?? indexOf(items).get(name);
+  return item && item.id !== id ? { item, count } : null;
 }

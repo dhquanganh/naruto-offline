@@ -83,6 +83,17 @@ describe('biến hình', () => {
     assert.deepEqual([r.list(() => [r.int(), r.int()]), r.list(() => [r.int(), r.int()])], [[[5033, 0]], [[5033, 1]]]);
   });
 
+  it('hình đã tiến hóa không bao giờ hết hạn, hình thường thì có', async () => {
+    const boost = () => sql('SELECT boost_id, ends_at FROM character_boosts').get();
+    const c = await player({ form: { evolved: [5033] } });
+    const wear = (id) => async (character) => { sql('DELETE FROM character_boosts').run(); sql('INSERT INTO character_boosts VALUES (?, ?, ?)').run(character, id, Date.now() - 1000); };
+    const evolved = await reloadWith(c, 'naruto', wear(5073));
+    assert.ok(boost()?.boost_id === 5073 && boost().ends_at > Date.now());
+    assert.equal(readRole(evolved.role).appr, 500);
+    const plain = await reloadWith(evolved, 'naruto', wear(5072));
+    assert.notEqual(readRole(plain.role).appr, 500);
+  });
+
   it('ra trận bằng chiêu của hình, trừ khi chọn giữ chiêu của mình', async () => {
     const { Transform } = await import('../src/game/transform.js');
     const forms = new Map([[MATE, { appr: 500, slots: [9] }], [VETERAN, {}]]);
