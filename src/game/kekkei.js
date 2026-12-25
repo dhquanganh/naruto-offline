@@ -140,6 +140,15 @@ export class Kekkei {
     this.#changed(id, { ...entry, skills: entry.skills.map(() => 0) });
   }
 
+  /** Hai người đổi huyết kế cho nhau. */
+  swap(a, b) {
+    const [first, second] = [this.#entry(a), this.#entry(b)];
+    if (!first.level && !second.level) return;
+    this.#changed(a, second);
+    this.#changed(b, first);
+    this.session.talents?.check();
+  }
+
   /** Dành cho trang quản lý: đặt cấp cho cả đội và dùng hết điểm, kỹ năng chính trước. */
   setAll(level) {
     const wanted = Math.min(this.maxLevel, level);

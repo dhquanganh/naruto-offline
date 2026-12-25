@@ -26,6 +26,7 @@ import { Escort } from './escort.js';
 import { Expeditions } from './expedition.js';
 import { BinaryWriter } from './codec.js';
 import { Features } from './features.js';
+import { DuelDesk } from './duel.js';
 import { Farm } from './farm.js';
 import { Festival } from './festival.js';
 import { Foster } from './foster.js';
@@ -45,6 +46,7 @@ import { Transform } from './transform.js';
 import { monsterReward, sparringStats, stageStats } from './formulas.js';
 import { loadoutOf } from './loadout.js';
 import { Incomes } from './incomes.js';
+import { Inheritance } from './inheritance.js';
 import { Kekkei } from './kekkei.js';
 import { Metrics } from './metrics.js';
 import * as msg from './messages.js';
@@ -82,6 +84,7 @@ const RELOAD_DELAY_MS = 300; // đủ để client nhận xong kết quả thăn
 const SKIP_PRICE = 2; // xem nhanh kết quả trận đấu
 const RATE = 10_000; // các tỉ lệ trong bảng VIP tính trên 10.000
 const PLAYER_UID = 1;
+const ALONE = 'hideOthers';
 const FIRST_MONSTER_UID = 1000;
 const FIRST_NPC_UID = 500;
 const FIGHT_RANGE = 250; // px; client tự gửi yêu cầu đánh khi đứng sát quái
@@ -156,6 +159,8 @@ export class PlayerSession {
     [C2S.CRYSTAL_PICK]: (data) => this.gates?.pick(data),
     [C2S.FOSTER_INFO]: (data) => this.foster?.send(data),
     [C2S.FOSTER]: (data) => this.foster?.train(data),
+    [C2S.INHERIT_INFO]: (data) => this.inheritance?.preview(data),
+    [C2S.INHERIT]: (data) => this.inheritance?.inherit(data),
     [C2S.GESTURES]: () => this.gestures?.send(),
     [C2S.GESTURE_ROLL]: () => this.gestures?.roll(),
     [C2S.GESTURE_FAST]: () => this.gestures?.startFast(),
@@ -182,7 +187,7 @@ export class PlayerSession {
     [C2S.PET_STAR_COST]: (data) => this.pets?.sendStarCost(data),
     [C2S.PET_STAR_ROLL]: (data) => this.pets?.rerollStar(data),
     [C2S.PET_STAR_KEEP]: (data) => this.pets?.keepStar(data),
-    [C2S.FARM]: () => this.farm?.send(),
+    [C2S.FARM]: (data) => this.farm?.open(data),
     [C2S.FARM_LOGS]: () => this.farm?.sendLogs(),
     [C2S.FARM_ACT]: (data) => this.farm?.act(data),
     [C2S.FARM_CHEST]: (data) => this.farm?.openChest(data),
@@ -343,7 +348,10 @@ export class PlayerSession {
     [C2S.BATTLE_SKIP]: this.#skipBattle,
     [C2S.BATTLE_CANCEL]: this.#leaveBattle,
     [C2S.BATTLE_ESCAPE]: this.#leaveBattle,
-    [C2S.BATTLE_PRELOADED]: () => {},
+    [C2S.BATTLE_PRELOADED]: () => this.duel?.loaded(this),
+    [C2S.DUEL_ASK]: (data) => this.duels?.request(data),
+    [C2S.DUEL_ANSWER]: (data) => this.duels?.answer(data),
+    [C2S.HIDE_OTHERS]: ({ hide }) => this.#hideOthers(hide === true),
     [C2S.BATTLE_NEXT_MATCH]: () => {},
     [C2S.SKILL_INFO]: () => this.team?.sendSkills(),
     [C2S.OPEN_SKILL_NODE]: (data) => this.team?.openNode(data),
@@ -377,6 +385,8 @@ export class PlayerSession {
     [C2S.REMOVE_GEM]: (data) => this.workshop?.remove(data),
     [C2S.MERGE_GEM]: (data) => this.workshop?.merge(data),
   };
+
+  #battle = null;
 
   constructor({ game, send, close }) {
     this.game = game;
@@ -428,6 +438,7 @@ export class PlayerSession {
     this.gates = null;
     this.transform = null;
     this.foster = null;
+    this.inheritance = null;
     this.pets = null;
     this.club = null;
     this.bonds = null;
@@ -446,7 +457,9 @@ export class PlayerSession {
     this.townPosition = null; // chỉ vị trí trong làng được lưu lại
     this.monsters = new Map();
     this.npcs = new Map();
-    this.battle = null;
+    this.duel = null; // trận đang đánh với một người chơi khác
+    this.duels = null;
+    this.alone = false; // đang ẩn những người chơi khác
     this.notices = [];
     this.news = null;
     this.timers = new Set();
@@ -477,8 +490,19 @@ export class PlayerSession {
     this.war?.stop();
     this.arena?.stop();
     this.friends?.stop();
+    this.duels?.stop();
+    this.duel?.leave(this);
+    this.game.crowd.leave(this);
     this.#clearTimers();
     this.#savePosition();
+  }
+
+  get battle() { return this.#battle; }
+  /** Người đứng gần thấy ai đang đánh nhau. */
+  set battle(battle) {
+    const changed = Boolean(battle) !== Boolean(this.#battle);
+    this.#battle = battle;
+    if (changed) this.game.crowd.changed(this);
   }
 
   /** Làm một việc sau ít lâu, trừ khi người chơi đã thoát. */
@@ -585,6 +609,7 @@ export class PlayerSession {
     this.gestures = new Gestures(this);
     this.team = new Team(this);
     this.kekkei = new Kekkei(this);
+    this.inheritance = new Inheritance(this);
     this.talents = new Talents(this);
     this.wallet.start();
     this.team.endHires();
@@ -620,6 +645,8 @@ export class PlayerSession {
     this.camp = new RecruitCamp(this, clock);
     this.leafWar = new LeafWarDesk(this, clock);
     this.tournament = new TournamentDesk(this, clock);
+    this.duels = new DuelDesk(this);
+    this.alone = this.features.get(ALONE, false);
     const { inventory, pay } = this.team;
     this.shop = new Shop({ session: this, inventory, pay });
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
@@ -664,7 +691,8 @@ export class PlayerSession {
     this.pets?.send();
     this.bonds?.send();
     this.kekkei?.send();
-    this.shownLook = JSON.stringify(this.#appearance);
+    this.shownLook = JSON.stringify(this.appearance);
+    this.shownLevel = this.character.level;
   }
 
   // ---- Bản đồ ----
@@ -687,13 +715,20 @@ export class PlayerSession {
     this.send([S2C.SCENE_NPCS, { npces: [...this.npcs.values()].map((n) => ({ npcId: n.id, x: n.at[0], y: n.at[1] })) }]);
     this.#showMonsters(this.#sparringPartners(place));
     if (key === TOWN) this.expeditions?.send();
-    this.send(msg.selfObject(PLAYER_UID, this.#appearance, this.position));
+    this.send(msg.selfObject(PLAYER_UID, this.appearance, this.position));
     for (const n of this.npcs.values()) this.#showNpc(n);
     for (const m of this.monsters.values()) this.send(msg.monsterAppear(m));
     this.story?.placeEntered(place);
     if (place.expedition) this.expeditions.placeEntered(place);
     else if (place.zone) this.zone.placeEntered(place);
     else if (place.event) this.#bossEvent.placeEntered(place);
+    this.game.crowd.enter(this);
+  }
+
+  #hideOthers(alone) {
+    if (!this.features) return;
+    this.features.set(ALONE, alone);
+    this.game.crowd.hide(this, alone);
   }
 
   /** Chỗ đứng và hướng nhìn: ai chỉ có hình nhìn ngang thì quay về phía người chơi. */
@@ -731,7 +766,8 @@ export class PlayerSession {
   teleport([x, y]) {
     this.leftFrom = this.position;
     this.position = cellCenter(x, y);
-    this.send(msg.adjustSelf(PLAYER_UID, this.position));
+    this.send(msg.adjustPlayer(PLAYER_UID, this.position));
+    this.game.crowd.jumped(this);
   }
 
   removeMonster(monster) {
@@ -818,11 +854,12 @@ export class PlayerSession {
       this.leftFrom = null;
     }
     if (!Number.isFinite(x) || !Number.isFinite(y) || !this.place.map.canStand(x, y)) {
-      this.send(msg.adjustSelf(PLAYER_UID, this.position));
+      this.send(msg.adjustPlayer(PLAYER_UID, this.position));
       return;
     }
     this.position = { x: Math.round(x), y: Math.round(y) };
     if (this.place.key === TOWN) this.townPosition = this.position;
+    this.game.crowd.moved(this);
   }
 
   #savePosition() {
@@ -911,6 +948,8 @@ export class PlayerSession {
 
   sendProgress() {
     this.send(msg.levelExp(this.character));
+    if (this.shownLevel !== this.character.level) this.game.crowd.changed(this);
+    this.shownLevel = this.character.level;
     this.team.refresh();
     this.raids?.levelChanged();
     this.funds?.levelChanged();
@@ -964,18 +1003,20 @@ export class PlayerSession {
   }
 
   /** Những gì người khác thấy trên bản đồ. */
-  get #appearance() {
+  get appearance() {
     return { appr: this.look, pet: this.pets?.follower ?? this.team?.boosts.pet };
   }
 
   /** Báo hình mới nếu hình biến thân hoặc thú đi theo vừa đổi. */
   appearanceMayChange() {
-    if (JSON.stringify(this.#appearance) !== this.shownLook) this.lookChanged();
+    if (JSON.stringify(this.appearance) !== this.shownLook) this.lookChanged();
   }
 
   lookChanged() {
-    this.shownLook = JSON.stringify(this.#appearance);
-    this.send(msg.selfChanged(PLAYER_UID, this.character, this.#appearance, this.position));
+    this.shownLook = JSON.stringify(this.appearance);
+    const { name, level } = this.character;
+    this.send(msg.playerChanged(PLAYER_UID, { name, level, ...this.appearance }, this.position));
+    this.game.crowd.changed(this);
     this.team.boosts.send();
     this.team.refresh();
   }
@@ -1157,11 +1198,12 @@ export class PlayerSession {
     const { id, name, level } = this.character;
     this.send([
       S2C.BATTLE_DATA,
-      encodeStart(this.battle, { guid: id, playerName: name, playerAppr: this.look, playerLevel: level, boosts: this.team.boosts.list(), background }),
+      encodeStart(this.battle, { player: { guid: id, name, level, appr: this.look, boosts: this.team.boosts.list() }, background }),
     ]);
   }
 
   #nextTurn() {
+    if (this.duel) return void this.duel.next(this);
     const { battle } = this;
     if (!battle || battle.result !== null) return;
     const attacker = battle.redActs ? battle.red : battle.blue;
@@ -1174,19 +1216,22 @@ export class PlayerSession {
   }
 
   #useSkill({ idx, powerup }) {
+    if (this.duel) return this.duel.useSkill(this, { idx, powerup });
     if (this.battle) this.send([S2C.BATTLE_DATA, encodeSkillAck(this.battle.queueSkill(idx, powerup))]);
   }
 
   #useArt({ idx }) {
+    if (this.duel) return this.duel.useArt(this, { idx });
     if (this.battle) this.send([S2C.BATTLE_DATA, encodeArtAck(this.battle.queueArt(idx))]);
   }
 
   #setAuto({ enable }) {
-    if (this.battle) this.battle.auto = Boolean(enable);
+    if (this.duel) this.duel.setAuto(this, enable);
+    else if (this.battle) this.battle.auto = Boolean(enable);
   }
 
   #skipBattle() {
-    if (!this.battle || this.battle.result !== null) return;
+    if (!this.battle || this.duel || this.battle.result !== null) return;
     if (!this.battle.free && !this.wallet.perk(PERK.SKIP_BATTLE) && !this.team.pay({ gold: SKIP_PRICE })) {
       this.notify('Không đủ nguyên bảo', `Xem nhanh kết quả tốn ${SKIP_PRICE} nguyên bảo hoặc phiếu. Từ VIP 6 thì miễn phí.`);
       return;
@@ -1198,6 +1243,7 @@ export class PlayerSession {
   }
 
   #leaveBattle() {
+    this.duel?.leave(this);
     this.battle = null;
     this.#showNotices();
   }

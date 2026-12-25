@@ -162,7 +162,7 @@ describe('icon trong trận', () => {
 
   it('bùa đang dùng của người chơi nằm trong gói mở trận', () => {
     const boost = { id: 5, kind: 2, icon: 77, location: 0, level: 1, timing: 1, seconds: 60, clearing: 0, scope: 0, effects: [{ type: 3, value: 500 }] };
-    const { start } = readBattle(encodeStart(duel(), { guid: '1', playerName: 'A', playerAppr: 1, playerLevel: 9, boosts: [{ boost, left: 30 }], background: '7' }));
+    const { start } = readBattle(encodeStart(duel(), { player: { guid: '1', name: 'A', appr: 1, level: 9, boosts: [{ boost, left: 30 }] }, background: '7' }));
     assert.deepEqual(start.players[0].boosts, [{ id: 5, kind: 2, icon: 77, at: 0, effects: [[3, 500]] }]);
   });
 });

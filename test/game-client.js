@@ -126,12 +126,20 @@ export const readTaskList = whole((r) => r.list(() => readTask(r)).filter((t) =>
 export const readNewTask = whole(readTask);
 export const readTaskUpdate = whole((r) => ({ id: r.int(), states: readStates(r), afterFight: r.bool() }));
 
-/** Giống SceneObjectAppearSrvPtl, phần NPC và quái. */
+/** Giống SceneObjectAppearSrvPtl. */
 export const readObject = whole((r) => {
   const o = { uid: r.int(), name: r.str(), type: r.byte(), dir: r.byte(), x: r.int(), y: r.int(), appr: r.int() };
   r.int();
   r.bool();
-  r.ints(3);
+  const [, , status] = r.ints(3);
+  if (o.type === 1) {
+    r.bool();
+    r.list(() => { throw new Error('chưa hỗ trợ bùa'); });
+    Object.assign(o, { busy: status === 1, level: r.int(), pet: r.bool() ? { name: r.str(), ids: r.ints(3) } : null });
+    r.str();
+    r.int();
+    return o;
+  }
   o.id = r.int();
   if (o.type === 2) Object.assign(o, { reach: r.int(), effect: r.int(), notice: r.bool(), interactive: r.bool() });
   return o;

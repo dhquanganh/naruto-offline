@@ -30,7 +30,8 @@ const BASE_HIT = 10_000; // chính xác tính từ mức này
 /** Cấp nhân vật cần có ở bậc +50 của mỗi hạng. */
 const LEVELS = { 3: 30, 4: 50, 5: 65, 6: 85, 7: 105, 8: 120 };
 const SCROLL = { 3: 250_501, 4: 250_501, 5: 250_502, 6: 250_503, 7: 250_504, 8: 250_506 };
-const [CARDS, FAME] = [22, 6]; // mã tiền trong bảng của game
+export const CARDS = 22; // mã tiền trong bảng của game
+const FAME = 6;
 /**
  * Giá theo công thức của bảng gốc: bậc k tốn 2k-1 cuộn (SSS: k cuộn; hạng C cũng vậy vì là của người mới chơi), số thẻ và uy danh tăng đều. known: bảng gốc có tới bậc nào; từ đó trở đi
  * giá chỉ tăng bằng một phần tư nhịp cũ, nếu không thì 50 bậc sẽ đắt gấp mấy chục lần. mates: [hạng, số đồng đội phải có].

@@ -22,7 +22,7 @@ function writeRole(w, c, hero, withGuid, status = NO_STATUS) {
   w.ints(c.gift, c.fame, c.arcana, 0, 0, 0); // phiếu, uy danh, bí kỹ, pcc, sở thích, cs
   w.ints(0, c.tribute); // tu luyện, cống hiến bang
   w.ints(c.vigour, status.vigourMax, 0, 0, 0, status.vigourBought); // tinh lực, tối đa, luyện tập, tối đa, hồi phục, đã mua
-  w.ints(status.cats, status.gestures, status.gestureRounds).bool(false); // mèo chiêu tài, kết ấn, vòng kết ấn, ẩn người chơi khác
+  w.ints(status.cats, status.gestures, status.gestureRounds).bool(status.alone ?? false); // mèo chiêu tài, kết ấn, vòng kết ấn, ẩn người chơi khác
   w.ints(status.appr ?? hero.appr, c.level).str(c.exp).str(expToNext(c.level));
   w.ints(status.arenaPoints ?? 0, status.arenaRank ?? 0).bool(status.formSkills ?? true); // điểm và hạng đấu trường, dùng chiêu của hình đang biến
   w.ints(0, status.fosters ?? 0, 0, status.campaignHp, status.campaignHeals, c.cards, c.points); // hộ tống, luyện tướng, luyện thú, tinh huyết, bhet, số thẻ, điểm thưởng
@@ -175,8 +175,9 @@ const TYPE_MONSTER = 3;
 const QUEST_ARROW = 20110; // Resource/effects/buff
 const NPC_REACH = 3; // số ô quanh NPC mà bấm vào là nói chuyện được
 
-const sceneObject = (uid, name, type, { x, y, facing = FACING.FRONT }, appr) =>
-  new BinaryWriter().int(uid).str(name).byte(type).byte(facing).ints(x, y, appr, 0).bool(false).ints(0, 0, 0);
+/** status: 1 là đang đánh nhau, hiện hình hai thanh kiếm trên đầu. */
+const sceneObject = (uid, name, type, { x, y, facing = FACING.FRONT }, appr, status = 0) =>
+  new BinaryWriter().int(uid).str(name).byte(type).byte(facing).ints(x, y, appr, 0).bool(false).ints(0, 0, status);
 
 // Client dùng mã này để tìm đúng đối thủ khi phân cảnh gọi trận đấu.
 export const monsterAppear = (m) => [S2C.OBJECT_APPEAR, sceneObject(m.uid, m.data.name, TYPE_MONSTER, m, m.data.appr).int(m.team ?? m.data.id).end()];
@@ -196,21 +197,28 @@ export const npcDialog = (npc, tell, options) => [
   { id: npc.uid, tell, options: options.map((row) => [row].flat().map((o) => `<${o.label}/${o.command}>`).join('   ')).join('<br>') },
 ];
 
-/** Nhân vật chính đổi hình. Gói này xóa danh sách bùa trên màn hình, nên phải gửi lại ngay sau đó. */
-export function selfChanged(uid, c, { appr, pet }, at) {
-  const w = sceneObject(uid, c.name, TYPE_PLAYER, at, appr).bool(false).ints(0, c.level).bool(Boolean(pet));
+/** Một người chơi trên bản đồ. player: { name, level, appr, pet, busy }. */
+function playerObject(uid, { name, level, appr, pet, busy = false }, at) {
+  const w = sceneObject(uid, name, TYPE_PLAYER, at, appr, Number(busy)).bool(false).ints(0, level).bool(Boolean(pet));
   if (pet) w.str(pet.name).ints(pet.appr, pet.id ?? 0, pet.level ?? 0);
-  return [S2C.OBJECT_CHANGE, w.str('').int(0).end()];
+  return w.str('').int(0).end();
 }
+
+/** Đổi hình. Với nhân vật chính, gói này xóa danh sách bùa trên màn hình nên phải gửi lại ngay sau đó. */
+export const playerChanged = (uid, player, at) => [S2C.OBJECT_CHANGE, playerObject(uid, player, at)];
+export const playerAppear = (uid, player, at) => [S2C.OBJECT_APPEAR, playerObject(uid, player, at)];
+/** Client đi thẳng một mạch tới chỗ mới, không dùng giờ tới nơi. */
+export const playerMove = (uid, { x, y }) => [S2C.OBJECT_MOVE, new BinaryWriter().int(uid).byte(TYPE_PLAYER).byte(FACING.FRONT).ints(x, y, 0).end()];
 
 const disappear = (type) => (uid) => [S2C.OBJECT_DISAPPEAR, new BinaryWriter().byte(type).ints(uid, 0).end()];
 export const monsterDisappear = disappear(TYPE_MONSTER);
 export const npcDisappear = disappear(TYPE_NPC);
+export const playerDisappear = disappear(TYPE_PLAYER);
 
 /** Từ chối một yêu cầu đánh, để client thôi chờ. Đấu trường và quái trên bản đồ dùng chung. */
 export const fightRefused = () => [S2C.FIGHT_REFUSED, { why: true }];
 
-export const adjustSelf = (uid, { x, y }) => [S2C.OBJECT_ADJUST, new BinaryWriter().int(uid).byte(TYPE_PLAYER).byte(4).ints(x, y).end()];
+export const adjustPlayer = (uid, { x, y }) => [S2C.OBJECT_ADJUST, new BinaryWriter().int(uid).byte(TYPE_PLAYER).byte(4).ints(x, y).end()];
 
 /** items: mảng { item, count }. */
 /** Dạng JSON của CommonAward. gateChakra, gateShards: năng lượng và mảnh bát môn; vigour: tinh lực; transform: sức mạnh biến hình. */

@@ -18,17 +18,17 @@ export class Foster {
 
   /** Điểm giữ theo gốc của nhẫn giả, để thăng cấp không mất. */
   #key = (id) => this.session.game.recruitable.familyOf(id);
-  #points = (id) => this.state[this.#key(id)] ?? [0, 0, 0, 0];
+  pointsOf = (id) => this.state[this.#key(id)] ?? [0, 0, 0, 0];
 
   bonusOf(id) {
-    const points = this.#points(id);
+    const points = this.pointsOf(id);
     return Object.fromEntries(STATS.map((stat, i) => [stat, points[i]]));
   }
 
   status = () => ({ fosters: this.features.used('foster') });
 
   #info(id) {
-    const [fpc, fmc, fcc, fsc] = this.#points(id);
+    const [fpc, fmc, fcc, fsc] = this.pointsOf(id);
     return { fighterId: id, fpc, fmc, fcc, fsc };
   }
 
@@ -39,12 +39,22 @@ export class Foster {
     this.session.send([S2C.FOSTER_INFO, { traininfo: this.#info(fighterId), favor: jade ? itemMsg.itemObject({ item: jade, count: 1 }) : {} }]);
   }
 
+  /** Truyền thừa: người kế thừa nhận theo tỉ lệ này phần còn thiếu tới mức tối đa, người truyền về 0. */
+  pass(from, to, rate) {
+    const cap = fosterCap(this.session.character.level);
+    const own = this.pointsOf(to);
+    const added = this.pointsOf(from).map((points, i) => Math.floor(Math.min(points, Math.max(0, cap - own[i])) * rate));
+    this.state[this.#key(to)] = own.map((points, i) => points + added[i]);
+    delete this.state[this.#key(from)];
+    this.features.set(FEATURE, this.state);
+  }
+
   /** type 1: trả bằng nguyên bảo, cả bốn thuộc tính tăng 3. Không thì tốn một Ngọc xanh, một thuộc tính ngẫu nhiên tăng 1. */
   train({ fighterId, type }) {
     const { team } = this.session;
     if (!team.has(fighterId)) return;
     const cap = fosterCap(this.session.character.level);
-    const points = [...this.#points(fighterId)];
+    const points = [...this.pointsOf(fighterId)];
     if (points.every((p) => p >= cap)) return;
     const paid = type === 1;
     if (paid) {

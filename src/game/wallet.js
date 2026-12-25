@@ -52,7 +52,7 @@ export class Wallet {
       ...this.session.foster?.status(),
       ...this.session.arena?.status(),
       vip: this.vip.level, vigourMax: VIGOUR_MAX, vigourBought: this.features.used('vigour'), cats: this.features.used('cat'),
-      gestures: this.features.used('gesture'), gestureRounds: this.features.used('gestureRound'),
+      gestures: this.features.used('gesture'), gestureRounds: this.features.used('gestureRound'), alone: this.session.alone,
     };
   }
 

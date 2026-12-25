@@ -164,7 +164,7 @@ const TABLES = {
     xml('碎片', { 编号: PET_SHARD, 名字颜色: 1, 道具名: 'Tinh linh', Icon编号: 30002, 出售类型: -2, 道具价格: 10, 合成装备ID: 295034, 可叠加上限: 5 }),
     xml('碎片', { 编号: SHARD, 名字颜色: 1, 道具名: 'Mảnh', Icon编号: 30002, 出售类型: -2, 道具价格: 10, 合成装备ID: SHARD_PRODUCT, 可叠加上限: 4 }),
   ],
-  vip: [vipPerk(0, [10, 500, 1000, 2000]), vipPerk(25, [4, 5]), vipPerk(2, [0, 500]), vipPerk(4, [1, 1]), vipPerk(5, [1, 2, 4]), vipPerk(6, [2, 4]), vipPerk(31, [0, 0, 0, 0, 1]), vipPerk(18, [1, 3]), vipPerk(7, [5]), vipPerk(40, [1]), vipPerk(41, [1]), vipPerk(42, [0, 0, 0, 1]), vipPerk(20, [1]), vipPerk(19, [0, 1]), vipPerk(36, [0, 1]), vipPerk(32, [3])],
+  vip: [vipPerk(0, [10, 500, 1000, 2000]), vipPerk(25, [4, 5]), vipPerk(2, [0, 500]), vipPerk(4, [1, 1]), vipPerk(5, [1, 2, 4]), vipPerk(6, [2, 4]), vipPerk(31, [0, 0, 0, 0, 1]), vipPerk(18, [1, 3]), vipPerk(7, [5]), vipPerk(40, [1]), vipPerk(41, [1]), vipPerk(42, [0, 0, 0, 1]), vipPerk(43, [0, 0, 0, 1]), vipPerk(20, [1]), vipPerk(19, [0, 1]), vipPerk(36, [0, 1]), vipPerk(32, [3])],
   apprnew: [
     ...[['levelB', 1], ['levelSS', 5]].map(([name, needlevel], i) => xml('catalog', { index: i + 1, name, needlevel })),
     ...[10, 41, 100].map((exp, i) => xml('exp', { level: i + 1, exp, att1: 3, num1: i * 1000, att2: 7, num2: i * 100, att3: 9, num3: 0, att4: 11, num4: 0, att5: 13, num5: 0 })),

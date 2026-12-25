@@ -23,7 +23,7 @@ const FOREVER = Number.MAX_SAFE_INTEGER;
 const guidOf = (rank) => `bot-${rank}`;
 
 /** Bộ sinh số ngẫu nhiên có hạt giống: mỗi hạng luôn ra đúng một người. */
-function seeded(seed) {
+export function seeded(seed) {
   let a = seed * 2_654_435_761;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -91,6 +91,8 @@ export class ArenaBots {
   /** Tên theo hạng, không cần dựng cả đội của bot. */
   nameOf = (rank) => this.#nameOf(rank);
   #nameOf = (rank) => (rank <= ELITE_BOTS ? ELITE_NAMES[rank - 1] : this.names[rank - 1]);
+
+  size = BOT_COUNT;
 
   rankOfGuid(guid) {
     const rank = Number(/^bot-(\d+)$/.exec(guid)?.[1]);

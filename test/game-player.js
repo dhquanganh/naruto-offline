@@ -24,6 +24,7 @@ before(async () => {
     resourceDir: await writeGameFiles(dir),
     allowedHosts: ['localhost', '127.0.0.1'],
     onUnknown: (m) => server.unknown.push(m),
+    strollers: 0,
   });
   await server.game.listen(0, '127.0.0.1');
 });

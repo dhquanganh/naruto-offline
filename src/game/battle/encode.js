@@ -41,19 +41,22 @@ function writeBoost(w, { boost: b, left }) {
   w.list(b.effects, (_, e) => w.int(e.type).float(e.value));
 }
 
-/** boosts: bùa của người chơi { boost, left }, left là số giây còn lại. */
-export function encodeStart(battle, { guid, playerName, playerAppr, playerLevel, boosts = [], background }) {
+/**
+ * player: người chơi bên đỏ { guid, name, appr, level, boosts }. rival: người chơi bên xanh, nếu có; client nhận ra bên của mình theo guid.
+ * boosts: bùa { boost, left }, left là số giây còn lại.
+ */
+export function encodeStart(battle, { player, rival = null, background }) {
   const { red, blue } = battle.teams;
   const w = new BinaryWriter().int(2).int(START);
-  w.list(red, (_, f) => writeFighter(w, f, guid));
-  w.list(blue, (_, f) => writeFighter(w, f, ''));
-  w.list([null], () => {
-    w.str(guid).str(playerName).ints(playerAppr, playerLevel);
+  w.list(red, (_, f) => writeFighter(w, f, player.guid));
+  w.list(blue, (_, f) => writeFighter(w, f, rival?.guid ?? ''));
+  w.list(rival ? [[player, 'red'], [rival, 'blue']] : [[player, 'red']], (_, [{ guid, name, appr, level, boosts = [] }, side]) => {
+    w.str(guid).str(name).ints(appr, level);
     w.list(boosts, (__, b) => writeBoost(w, b));
-    w.list(battle.arts, (__, { art }) => w.int(art.id).str(art.name).int(art.icon).str(art.tips).int(art.cooldown));
+    w.list(battle.controls[side].arts, (__, { art }) => w.int(art.id).str(art.name).int(art.icon).str(art.tips).int(art.cooldown));
   });
   w.int(0).int(background); // hiệu ứng nền, ảnh nền
-  w.bool(true).bool(false).bool(false).ushort(0).bool(false).bool(false); // PVE, trận đầu, PVP, chờ, bỏ chạy, boss
+  w.bool(!rival).bool(false).bool(Boolean(rival)).ushort(0).bool(false).bool(false); // PVE, trận đầu, PVP, chờ, bỏ chạy, boss
   w.bool(false).int(0).str('').bool(false); // liên server, chế độ, mã trận, hướng dẫn
   writeChange(w, battle);
   return w.end();
@@ -129,6 +132,7 @@ export function encodeTurn(battle, turn, attacker, announceSkill) {
   return w.end();
 }
 
-export const encodeSkillAck = (skill) => writeLaunch(new BinaryWriter().int(1), true, skill).end();
-export const encodeArtAck = (art) => new BinaryWriter().int(1).int(LAUNCH_ART).bool(true).int(art?.id ?? 0).end();
+/** isRed: bên vừa bấm. skill là null khi chưa dùng được. */
+export const encodeSkillAck = (skill, isRed = true) => writeLaunch(new BinaryWriter().int(1), isRed, skill).end();
+export const encodeArtAck = (art, isRed = true) => new BinaryWriter().int(1).int(LAUNCH_ART).bool(isRed).int(art?.id ?? 0).end();
 export const encodeResult = (result) => writeResult(new BinaryWriter().int(1), result, true).end();

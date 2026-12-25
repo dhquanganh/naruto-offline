@@ -39,23 +39,23 @@ const SUPPORT_CHANCE = 0.5; // tự đánh thì cứ hai lần có chiêu hỗ t
 const find = (effects, type) => effects.find((e) => e.type === type);
 const cut = (amount, cap) => (cap > 0 ? Math.min(amount, cap) : amount);
 
+/** Phần điều khiển của một bên do người chơi cầm: tự đánh hay không, kỹ năng và cấm thuật vừa bấm. */
+const controlOf = (arts) => ({ auto: false, skill: null, art: null, arts: arts.map((art) => ({ art, readyIn: 0 })) });
+
 /**
- * Một trận đấu giữa hai đội, mỗi bên lần lượt đưa từng người ra. Đỏ là người chơi.
+ * Một trận đấu giữa hai đội, mỗi bên lần lượt đưa từng người ra. Đỏ là người chơi, xanh là máy hoặc một người chơi khác.
  * Client xin từng lượt; mỗi lượt là hành động của một bên. Lớp này chỉ tính toán và ghi lại diễn biến,
  * việc đóng gói nằm ở encode.js.
  */
 export class Battle {
-  /** red, blue: danh sách nhẫn giả theo thứ tự ra trận. data: bảng dữ liệu (cần buffs). arts: cấm thuật của người chơi. */
-  constructor({ red, blue, data, arts = [], random = Math.random, maxTurns = MAX_TURNS, timeUp = DRAW }) {
+  /** red, blue: danh sách nhẫn giả theo thứ tự ra trận. data: bảng dữ liệu (cần buffs). arts: cấm thuật của người chơi; rivalArts: cấm thuật của bên xanh khi bên đó cũng là người chơi. */
+  constructor({ red, blue, data, arts = [], rivalArts = null, random = Math.random, maxTurns = MAX_TURNS, timeUp = DRAW }) {
     this.timeUp = timeUp; // kết quả khi hết số lượt mà chưa ai gục
     this.random = random;
     this.data = data;
     this.teams = { red: this.#team(red, true), blue: this.#team(blue, false) };
     this.current = { red: 0, blue: 0 };
-    this.arts = arts.map((art) => ({ art, readyIn: 0 }));
-    this.auto = false;
-    this.queuedSkill = null;
-    this.queuedArt = null;
+    this.controls = { red: controlOf(arts), blue: rivalArts && controlOf(rivalArts) };
     this.turns = 0;
     this.maxTurns = maxTurns;
     this.result = null;
@@ -85,6 +85,10 @@ export class Battle {
     };
   }
 
+  /** Bên đỏ có đang tự đánh không. */
+  get auto() { return this.controls.red.auto; }
+  set auto(value) { this.controls.red.auto = value; }
+
   /** Phần máu cả đội người chơi đã mất, từ 0 tới 1. */
   get redLoss() {
     const sum = (key) => this.teams.red.reduce((total, f) => total + f[key], 0);
@@ -105,7 +109,7 @@ export class Battle {
     this.duelTurns = 0;
     this.strikes = { red: 0, blue: 0 };
     this.redActs = red.stat('speed') >= blue.stat('speed');
-    this.queuedSkill = null;
+    for (const control of this.#humans) control.skill = null;
     for (const [self, enemy] of [[red, blue], [blue, red]]) {
       if (self.greeted) continue;
       self.greeted = true;
@@ -123,25 +127,28 @@ export class Battle {
   /** Thiên phú kiểu "có hiệu lực N lượt đầu". */
   #during = (fighter, key) => this.round <= (fighter.traits[key] ?? 0);
 
-  // ---- Lệnh của người chơi ----
+  // ---- Lệnh của người chơi. side: 'red' hoặc 'blue' ----
+
+  get #humans() { return Object.values(this.controls).filter(Boolean); }
 
   #usable(fighter, slot) {
     return slot.readyIn === 0 && fighter.energy >= slot.skill.cost && !fighter.silenced;
   }
 
   /** Xếp kỹ năng cho lượt kế tiếp. Trả về kỹ năng, hoặc null nếu chưa dùng được. */
-  queueSkill(index, poweredUp) {
-    const slot = this.red.slots[index];
-    if (this.result !== null || !slot?.skill || !this.#usable(this.red, slot)) return null;
-    this.queuedSkill = { slot, poweredUp: Boolean(poweredUp) };
+  queueSkill(index, poweredUp, side = 'red') {
+    const slot = this[side].slots[index];
+    if (this.result !== null || !slot?.skill || !this.#usable(this[side], slot)) return null;
+    this.controls[side].skill = { slot, poweredUp: Boolean(poweredUp) };
     return slot.skill;
   }
 
-  queueArt(index) {
-    const slot = this.arts[index];
-    if (this.result !== null || this.queuedArt || slot?.readyIn !== 0) return null;
-    if (this.#during(this.blue, 'sealArts') || this.red.hasBuff(SEAL_ARTS)) return null;
-    this.queuedArt = slot;
+  queueArt(index, side = 'red') {
+    const control = this.controls[side];
+    const slot = control.arts[index];
+    if (this.result !== null || control.art || slot?.readyIn !== 0) return null;
+    if (this.#during(this[side === 'red' ? 'blue' : 'red'], 'sealArts') || this[side].hasBuff(SEAL_ARTS)) return null;
+    control.art = slot;
     return slot.art;
   }
 
@@ -161,7 +168,7 @@ export class Battle {
     this.#syncBadges(turn);
     this.#startOfTurn(turn, self, enemy);
     if (self.alive) {
-      if (isRed) this.#useArt(turn, self, enemy);
+      this.#useArt(turn, self, enemy);
       if (!self.stunned) this.#act(turn, self, enemy);
     }
     this.#endOfTurn(turn, self, enemy);
@@ -268,12 +275,13 @@ export class Battle {
   // ---- Ra đòn ----
 
   #choose(self, enemy, isRed) {
-    if (isRed && this.queuedSkill) {
-      const { queuedSkill } = this;
-      this.queuedSkill = null;
-      if (this.#usable(self, queuedSkill.slot)) return queuedSkill;
+    const control = this.controls[isRed ? 'red' : 'blue'];
+    if (control?.skill) {
+      const { skill } = control;
+      control.skill = null;
+      if (this.#usable(self, skill.slot)) return skill;
     }
-    if (isRed && !this.auto) return null;
+    if (control && !control.auto) return null;
     const ready = self.skills.filter((slot) => this.#usable(self, slot));
     const heals = (slot) => slot.skill.effects.some((e) => !e.onEnemy && e.type === EFFECT.HP && e.value > 0);
     const wounded = self.hp < self.maxHp * HP_LOW;
@@ -559,9 +567,10 @@ export class Battle {
   }
 
   #useArt(turn, self, enemy) {
-    const slot = this.queuedArt;
-    if (!slot) return;
-    this.queuedArt = null;
+    const control = this.controls[turn.isRed ? 'red' : 'blue'];
+    if (!control?.art) return;
+    const slot = control.art;
+    control.art = null;
     slot.readyIn = slot.art.cooldown;
     const before = turn.end.length;
     for (const e of slot.art.effects) this.#effect(turn, self, enemy, e.onEnemy ? enemy : self, e);
@@ -603,7 +612,7 @@ export class Battle {
     if (this.duelTurns % 2 === 0 || redDead || blueDead) {
       this.red.tickCooldowns();
       this.blue.tickCooldowns();
-      for (const slot of this.arts) slot.readyIn = Math.max(0, slot.readyIn - 1);
+      for (const { arts } of this.#humans) for (const slot of arts) slot.readyIn = Math.max(0, slot.readyIn - 1);
     }
     this.#tellShortened(turn);
     this.#report(turn);
@@ -662,7 +671,7 @@ export class Battle {
 
   /** Bỏ qua phần xem: tính nốt trận. */
   finish() {
-    this.auto = true;
+    for (const control of this.#humans) control.auto = true;
     while (this.result === null) this.nextTurn();
     return this.result;
   }

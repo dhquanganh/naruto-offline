@@ -27,6 +27,7 @@ export class Friends {
   #player = (name) => characterModel.listActive().find((c) => c.name === name);
   #playing = (name) => this.session.game.players().find((s) => s.character.name === name);
   has = (name) => this.state.friends.includes(name);
+  get names() { return this.state.friends; }
 
   /** Người này trong mắt mình, null nếu không có ai tên như vậy. */
   person(name) {

@@ -73,6 +73,20 @@ export class Gates {
     return bonus;
   }
 
+  /** Năng lượng và mảnh lõi đã đổ vào các cổng của một người. */
+  spentOn(id) {
+    const own = Object.values(this.#gatesOf(id));
+    const upTo = (table, rank) => table.slice(0, rank).reduce((a, b) => a + b, 0);
+    return { chakra: own.reduce((sum, [rank, exp]) => sum + upTo(EXP, rank) + exp, 0), shards: own.reduce((sum, [rank]) => sum + upTo(SHARDS, rank), 0) };
+  }
+
+  /** Đóng lại mọi cổng của một người. */
+  clear(id) {
+    delete this.state.gates[this.#keyOf(id)];
+    this.#save();
+    this.session.send(msg.gatesChanged(id, this.describe(id)));
+  }
+
   /** Trả bằng năng lượng bát môn. */
   spendChakra(amount) {
     if (this.state.chakra < amount) {
