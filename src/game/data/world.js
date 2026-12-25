@@ -44,6 +44,7 @@ export const PLACES = {
         idle: 'Xin lỗi, ta đang đọc dở... À, muốn luyện tập thì cứ ra bãi tập. Thắng ai ở đó thì có thể nhận được thẻ chiêu mộ của người ấy.',
         options: [{ label: 'Đến bãi luyện tập', go: 'training' }],
       },
+      { id: NPC.GAI, name: 'Gai', appr: 5021, at: [33, 22], idle: 'Hôm nay ngươi đã đổ mồ hôi chưa? Muốn thử sức thì cứ nói, ta gọi đối thủ ra ngay!', options: [{ label: 'Thử trận', call: 'battleTest' }] },
       { id: NPC.IBIKI, name: 'Ibiki Morino', appr: 20021, at: [28, 17], idle: 'Nhìn ta làm gì? Ngươi có gì muốn khai à?', options: [{ label: 'Hoang mạc Lục Đạo', call: 'desert' }, { label: 'Căn cứ Akatsuki', call: 'akatsuki' }] },
       { id: NPC.KURENAI, name: 'Yūhi Kurenai', appr: 20018, at: [30, 19], idle: 'Ảo thuật không đánh vào mắt, nó đánh vào lòng người.' },
       { id: NPC.ICHIRAKU, name: 'Chú Ichiraku', appr: 20008, at: [54, 9], idle: 'Ramen Ichiraku đây! Ăn no rồi hãy làm nhiệm vụ.' },

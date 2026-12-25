@@ -23,6 +23,9 @@ function substitutes(url) {
   return hero ? sameHero(Number(hero)).map((id) => `${heroDir}/${id}/${file}`) : [];
 }
 
+/** play.bat chép cache của launcher vào game-files/, nên đừng để hình thay thế nằm lại trong đó như thể là hình gốc. */
+const fresh = (res) => res.set('Cache-Control', 'no-store');
+
 /**
  * Người chơi chỉ có những hình mà launcher từng tải về, nên hay thiếu icon của các cấp kỹ năng cao và chân dung
  * của hệ phái chưa chơi, icon của trang bị chưa gặp, hai file chiến đấu của vài nhân vật (dựng lại từ hình bản đồ). Đứng sau phần file tĩnh: thiếu hình nào thì trả hình gần giống nhất.
@@ -33,18 +36,18 @@ export function missingArt(gameFilesDir, art) {
     const battle = BATTLE_ART.exec(req.path);
     if (battle) {
       const built = art?.battleFile(Number(battle[1]), `${battle[2]}.swf`);
-      return built ? res.type('swf').send(built) : next();
+      return built ? fresh(res).type('swf').send(built) : next();
     }
     const [, crystalDir, crystal] = CRYSTAL_ART.exec(req.path) ?? [];
     if (crystal) {
       // Hình tinh thể chỉ khác nhau ở màu và tên lớp "skill<số>": mượn của loại kém hơn một bậc rồi đổi tên lớp.
       const file = (n) => path.join(gameFilesDir, `${crystalDir}/${n}/${n}.swf`);
       const near = [1, 2, 3, 4].map((step) => Number(crystal) - step).find((n) => n > 0 && existsSync(file(n)));
-      return near ? res.type('swf').send(renameClass(readFileSync(file(near)), `skill${near}`, `skill${crystal}`)) : next();
+      return near ? fresh(res).type('swf').send(renameClass(readFileSync(file(near)), `skill${near}`, `skill${crystal}`)) : next();
     }
     const [, , icon] = ITEM_ICON.exec(req.path) ?? [];
-    if (icon && existsSync(path.join(DRAWN_ICONS, `${icon}.png`))) return res.sendFile(`${icon}.png`, { root: DRAWN_ICONS });
+    if (icon && existsSync(path.join(DRAWN_ICONS, `${icon}.png`))) return fresh(res).sendFile(`${icon}.png`, { root: DRAWN_ICONS });
     const found = substitutes(req.path).find((file) => existsSync(path.join(gameFilesDir, file)));
-    return found ? res.sendFile(found, { root: gameFilesDir }) : next();
+    return found ? fresh(res).sendFile(found, { root: gameFilesDir }) : next();
   };
 }

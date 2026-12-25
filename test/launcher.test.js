@@ -85,6 +85,7 @@ describe('chống giả mạo', () => {
       const res = await get(`/cdn_rus/Resource/${file}?v=1`);
       return res.status === 200 ? res.text() : res.status;
     };
+    assert.equal((await get('/cdn_rus/Resource/icon/skill/10203.png')).headers.get('cache-control'), 'no-store', 'hình thay thế không nằm lại trong cache của launcher');
     assert.equal(await got('icon/skill/10203.png'), 'icon/skill/10201.png');
     assert.equal(await got('icon/skill/10210.png'), 'icon/skill/10206.png');
     assert.equal(await got('icon/skill/10211.png'), 404, 'không lấy nhầm kỹ năng khác');

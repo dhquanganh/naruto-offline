@@ -5,6 +5,7 @@ import { createCharacterSchema, parse } from '../utils/validators.js';
 import { Battle, RED_WIN, ENEMY_BATTLE_ID } from './battle/battle.js';
 import { encodeArtAck, encodeResult, encodeSkillAck, encodeStart, encodeTurn } from './battle/encode.js';
 import { traitsOf } from './battle/traits.js';
+import { BattleTest } from './battle-test.js';
 import { C2S, S2C } from './commands.js';
 import { cellCenter } from './data/maps.js';
 import { COUPON } from './data/festival.js';
@@ -263,6 +264,7 @@ export class PlayerSession {
     this.raids = null;
     this.escort = null;
     this.achievements = null;
+    this.battleTest = null;
     this.tower = null;
     this.farm = null;
     this.features = null;
@@ -426,6 +428,7 @@ export class PlayerSession {
     this.escort = new Escort(this);
     this.farm = new Farm(this);
     this.achievements = new Achievements(this);
+    this.battleTest = new BattleTest(this);
     const { inventory, pay } = this.team;
     this.shop = new Shop({ session: this, inventory, pay });
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
@@ -474,7 +477,7 @@ export class PlayerSession {
     this.#clearTimers();
     this.#clearScene();
 
-    this.npcs = new Map((place.npcs ?? []).map((n, i) => [FIRST_NPC_UID + i, { ...n, uid: FIRST_NPC_UID + i, ...cellCenter(...n.at) }]));
+    this.npcs = new Map((place.npcs ?? []).map((n, i) => [FIRST_NPC_UID + i, { ...n, uid: FIRST_NPC_UID + i, ...this.#stand(n.appr, n.at) }]));
 
     this.send(msg.sceneInfo(place, this.position));
     this.send([S2C.SCENE_NPCS, { npces: [...this.npcs.values()].map((n) => ({ npcId: n.id, x: n.at[0], y: n.at[1] })) }]);
@@ -488,9 +491,15 @@ export class PlayerSession {
     else if (place.event) this.#bossEvent.placeEntered(place);
   }
 
+  /** Chỗ đứng và hướng nhìn: ai chỉ có hình nhìn ngang thì quay về phía người chơi. */
+  #stand(appr, at) {
+    const { x, y } = cellCenter(...at);
+    return { x, y, facing: this.game.art.facing(appr, x > this.position.x) };
+  }
+
   /** list: [{ data, card, team, at }], data đã có chỉ số ra trận. */
   #showMonsters(list) {
-    this.monsters = new Map(list.map((m, i) => [FIRST_MONSTER_UID + i, { ...m, uid: FIRST_MONSTER_UID + i, ...cellCenter(...m.at), alive: true }]));
+    this.monsters = new Map(list.map((m, i) => [FIRST_MONSTER_UID + i, { ...m, uid: FIRST_MONSTER_UID + i, ...this.#stand(m.data.appr, m.at), alive: true }]));
     this.send([S2C.SCENE_MONSTERS, { monsters: [...this.monsters.values()].map((m) => ({ id: m.uid, x: m.at[0], y: m.at[1] })) }]);
   }
 
@@ -528,7 +537,7 @@ export class PlayerSession {
   showGuide(npc) {
     const uid = FIRST_NPC_UID + this.npcs.size;
     const [x, y] = this.place.map.nearest(npc.at);
-    const guide = { ...npc, uid, at: [x, y], ...cellCenter(x, y), shown: true, marked: false };
+    const guide = { ...npc, uid, at: [x, y], ...this.#stand(npc.appr, [x, y]), shown: true, marked: false };
     this.npcs.set(uid, guide);
     this.send(msg.npcAppear(guide, false));
   }
@@ -851,9 +860,9 @@ export class PlayerSession {
    * Mở một trận. foes: đối thủ theo thứ tự ra trận [{ data, card, uid }], data đã có chỉ số ra trận.
    * spoils: trả về { reward, items } khi thắng; won, lost: gọi sau khi client đã nhận kết quả.
    * always: thua hay hòa cũng có spoils; red: chỉnh chỉ số từng người bên mình, trả về false thì người đó không ra trận; maxTurns: số hiệp tối đa, hết thì hòa;
-   * award: hàm viết gói phần thưởng; foes có ready thì data đã đủ thanh kỹ năng và thiên phú.
+   * free: xem nhanh kết quả không tốn tiền; award: hàm viết gói phần thưởng; foes có ready thì data đã đủ thanh kỹ năng và thiên phú.
    */
-  fight({ foes, background, spoils, won, lost = () => {}, always = false, red = (spec) => spec, maxTurns, award = msg.award }) {
+  fight({ foes, background, spoils, won, lost = () => {}, always = false, free = false, red = (spec) => spec, maxTurns, award = msg.award }) {
     if (this.battle) return;
     if (this.team.boosts.expire()) this.#boostsChanged();
     const blue = foes.map(({ data, card, uid, ready }, i) => {
@@ -868,7 +877,7 @@ export class PlayerSession {
       };
     });
     this.battle = new Battle({ red: this.team.battleSpecs().map(red).filter(Boolean), blue, arts: this.team.battleArts(), data: this.game.data, maxTurns });
-    Object.assign(this.battle, { spoils, won, lost, always, award });
+    Object.assign(this.battle, { spoils, won, lost, always, free, award });
     for (const size of [2, 3]) if (this.battle.teams.red.length >= size) this.achievements?.best(`squad:${size}`, 1);
     const { id, name, level } = this.character;
     this.send([
@@ -903,7 +912,7 @@ export class PlayerSession {
 
   #skipBattle() {
     if (!this.battle || this.battle.result !== null) return;
-    if (!this.wallet.perk(PERK.SKIP_BATTLE) && !this.team.pay({ gold: SKIP_PRICE })) {
+    if (!this.battle.free && !this.wallet.perk(PERK.SKIP_BATTLE) && !this.team.pay({ gold: SKIP_PRICE })) {
       this.notify('Không đủ nguyên bảo', `Xem nhanh kết quả tốn ${SKIP_PRICE} nguyên bảo hoặc phiếu. Từ VIP 6 thì miễn phí.`);
       return;
     }

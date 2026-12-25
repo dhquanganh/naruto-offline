@@ -46,6 +46,15 @@ describe('dựng hình chiến đấu từ hình trên bản đồ', () => {
     for (const { body } of shapes) assert.ok(images.some((id) => body.includes(u16(id))));
   });
 
+  it('chỉ có dáng đứng trong trận thì dùng dáng đó cho mọi động tác', () => {
+    const names = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `c0420${n}.png`);
+    const config = 'element dir=&quot;042&quot; x=&quot;68&quot; y=&quot;2&quot; width=&quot;184&quot; height=&quot;220&quot;';
+    const stance = swf([...names.map((_, i) => image(i + 1)), { code: TAG.EDIT_TEXT, body: text(config) }, symbols(names.map((name, i) => [i + 1, name]))]);
+    const { tags } = parseSwf(buildBattleArt(template, [stance]));
+    assert.deepEqual(tags.filter((t) => t.code === TAG.SHAPE).map((t) => t.body.readUInt16LE(0)), [2, 4]);
+    assert.deepEqual(symbolsOf(tags), new Map([['d13', 5]]));
+  });
+
   it('báo lỗi khi file không đúng định dạng', () => {
     assert.throws(() => buildBattleArt(Buffer.from('không phải swf'), [sheet(1), sheet(2)]));
     assert.throws(() => buildBattleArt(template, [swf([]), swf([])]), /không khớp/);

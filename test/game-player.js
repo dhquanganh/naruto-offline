@@ -11,7 +11,7 @@ import { PASSWORD, clearDb, startTestServer } from './helpers.js';
 
 /* Dựng server thật với bộ file game giả, và các thao tác thường dùng của một người chơi. */
 
-export const TOWN_NPCS = 8; // Hokage Đệ Tam và Đệ Ngũ không bao giờ có mặt cùng lúc
+export const TOWN_NPCS = 9; // Hokage Đệ Tam và Đệ Ngũ không bao giờ có mặt cùng lúc
 
 export const server = { env: null, game: null, app: null, unknown: [] };
 const clients = [];

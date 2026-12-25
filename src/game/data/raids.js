@@ -1,12 +1,13 @@
 /*
  * Phó bản ẩn. Chương, màn, quái: bảng mystical.xml và config.xml của game. Cấp mở: thông báo mở khóa của client.
- * Phần thưởng gốc chỉ có trên server của nhà phát hành; client chỉ cho biết loại: kinh nghiệm, bạc, lệnh mỹ thực, từ độ khó Trung bình
+ * Phần thưởng gốc chỉ có trên server của nhà phát hành; client chỉ cho biết loại: kinh nghiệm, bạc, lệnh mỹ thực, từ độ khó Khó
  * có thêm thẻ ấn chú. Lệnh thuyền là phần tự thêm, để có thuyền đi Đại hải trình. Số lượng, tỉ lệ và những món còn lại là ƯỚC LƯỢNG.
  */
 export const OPEN_LEVEL = 31;
+export const DIFFICULTY_NAMES = ['Thường', 'Khó', 'Vực sâu', 'Hỏa ngục'];
 export const DROP_CHANCE = 0.3; // mỗi món; lần đầu qua màn thì được hết
 
-/** Theo độ khó: Dễ, Trung bình, Vực sâu, Địa ngục. also: độ khó sau cũng rơi những món này. */
+/** Theo độ khó. also: độ khó sau cũng rơi những món này. */
 export const DROPS = [
   { ticket: [119_747, 1], also: [[250_090, 3]] },
   { ticket: [119_748, 1], also: [[250_017, 2]] },

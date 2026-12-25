@@ -20,7 +20,7 @@ Từ lần sau chỉ cần bấm đúp. Giữ cửa sổ lệnh mở khi chơi, 
 
 Mật khẩu ở đây nên khác mật khẩu ở server thật. Muốn chơi lại server thật thì mở `C:\Windows\System32\drivers\etc\hosts` bằng Notepad quyền quản trị, xóa dòng `127.0.0.1 www.narutoinfinity.online`, rồi mở launcher như bình thường.
 
-Cache chỉ có những gì bạn từng mở trong game. Nhân vật, bản đồ hay kỹ năng chưa từng xem sẽ thiếu hình: quái thiếu hình đi bộ hiện thành quả trứng trên bản đồ, chạm vào vẫn đánh được.
+Cache chỉ có những gì bạn từng mở trong game. Nhân vật, bản đồ hay kỹ năng chưa từng xem sẽ thiếu hình. Quái không có hình ở đâu cả thì hiện thành quả trứng, chạm vào vẫn đánh được.
 Không đưa file game lên GitHub: chúng có bản quyền, và cache có thể chứa thông tin đăng nhập.
 
 ### Chạy từng bước bằng tay
@@ -57,6 +57,7 @@ Danh mục mặc định chỉ hiện những món có tác dụng trong bản o
 - **Sao:** ít hiệp và mất ít máu thì được nhiều sao, tối đa 5. Gom sao để nhận thưởng ở bảng xếp hạng, góc trên bên trái bản đồ thế giới. Qua trọn chương thì nhận thêm một phần thưởng ở đó.
 - **Càn quét:** từ cấp 19, ải đã qua có nút càn quét để lấy thưởng mà không cần đánh lại.
 - **Đồ rơi:** bảng chương liệt kê những món rơi ở đó. Lần đầu qua ải chắc chắn có món riêng của ải.
+- **Thử trận** (nói chuyện với Gai ở Làng Lá): đánh thử bất kỳ màn nào trong 414 màn của phó bản ẩn, kể cả màn chưa mở. Không tốn thể lực, không có thưởng, không tính sao, xem nhanh cũng miễn phí. Quái mặc định được chỉnh ngang sức bạn; bấm *Sức quái* để đổi sang sức gốc.
 - **Bãi luyện tập** (nói chuyện với Kakashi) là chỗ kiếm thêm thẻ, cuộn thăng cấp và nguyên liệu.
 - Nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước, nhận thưởng bằng cách bấm dòng chữ xanh.
 
@@ -205,6 +206,7 @@ src/
     escort.js           Đại hải trình; tuyến, đảo và mức thưởng ở data/escort.js
     achievements.js     thành tựu; danh sách ở data/achievements.js
     festival.js         sự kiện hằng tuần; nơi rơi tiền và mốc thời gian ở data/festival.js
+    battle-test.js      thử trận với Gai
     holiday.js          ngày lễ (data/holidays.js), âm lịch ở lunar.js; funds.js là hai quỹ (data/funds.js)
     gates.js            bát môn và luyện tinh thể; transform.js là biến hình; pets.js là linh thú; farm.js là nông trại
     bonds.js            ràng buộc; foster.js là bồi dưỡng; gestures.js là kết ấn; club.js là câu lạc bộ rút thẻ
@@ -300,6 +302,7 @@ npm run user -- full-ninja <tên>
 - Phần thưởng gửi bạc là chuỗi: gửi `"0"` thì client vẽ thêm một ô bạc trống.
 - Client tự dời vật phẩm vào ô trống đầu tiên rồi gửi lại vị trí cả túi, nên `inventory.js` chọn ô theo đúng cách đó.
 - Bản client này thiếu một dòng khai báo ở hai chỗ trong cửa hàng (hộp xác nhận mua, trang chuộc lại). Cách tránh nằm ở hàm `shop` trong `item-messages.js`.
+- Hơn 70 loại quái không có `01.swf`: client lấy dáng đứng trong trận (`d04.swf`), mà file đó chỉ có hướng nhìn ngang. Cho đứng hướng khác thì client vẽ quả trứng, nên hướng phải lấy từ `ArtLibrary.facing`.
 - Mười bốn nhân vật (Konan, Killer Bee, Tobirama...) thiếu `fight.swf` và `d04.swf` trong cache của launcher. `art/battle-art.js` dựng hai file này từ dáng đứng và dáng chạy trên bản đồ của chính người đó. Có file gốc thì server tự dùng file gốc.
 - Điều kiện chiêu mộ nằm trong bảng mà client tự kiểm tra, nên không giảm được từ server. Muốn nhanh hay chậm hơn thì chỉnh phần thưởng: `monsterReward` trong `formulas.js`, `SUPPLIES` trong `loot.js`.
 - Client chỉ có những hình mà launcher từng tải. `data/art.js` lo hoạt ảnh trận, `middlewares/missing-art.js` lo icon kỹ năng, icon vật phẩm và chân dung.

@@ -5,6 +5,7 @@ import { TAG, bitmapShape, buildSwf, parseSwf, symbolsOf, timelineOf } from './s
  *   d04.swf    đứng
  *   fight.swf  đỡ, né, gục, chuẩn bị, chạy, đánh, trúng đòn, văng, thắng
  * nhưng vẫn có 01.swf và 02.swf là dáng đứng và dáng chạy trên bản đồ của chính người đó, cùng tỉ lệ.
+ * Vài quái (Nhẫn giả Oto, Fujin...) thì chỉ thiếu fight.swf mà không có hình bản đồ: khi đó dùng dáng đứng d04.swf cho mọi động tác.
  * Ở đây lấy file của một nhân vật khác làm khuôn, giữ nguyên nhịp, nhãn trúng đòn và âm thanh, chỉ thay từng ảnh.
  */
 const SIDE = 2; // hướng nhìn ngang sang phải
@@ -41,6 +42,8 @@ function strike({ frame, until }, i, hits) {
   return run(hit % 2 ? 6 : 2, { dir: hit % 2 ? SIDE : HALF, angle: 8, dx: 40 });
 }
 
+const STANCE_KEY = `04${SIDE}`; // d04.swf chỉ có một hướng
+
 /** Ảnh trên bản đồ: { frame(pose) } trả về ảnh cùng vị trí so với chân. */
 function readSheets(files) {
   const sheets = files.map((file) => {
@@ -55,9 +58,10 @@ function readSheets(files) {
     return { images, boxes, symbols: symbolsOf(tags) };
   });
   return ({ sheet, dir, frame }) => {
-    const { images, boxes, symbols } = sheets[sheet - 1];
-    const box = boxes.get(`0${sheet}${dir}`);
-    const image = images.get(symbols.get(`c0${sheet}${dir}0${frame}.png`)) ?? images.get(symbols.get(`c0${sheet}${dir}01.png`));
+    const [from, key] = sheets.length > 1 ? [sheets[sheet - 1], `0${sheet}${dir}`] : [sheets[0], STANCE_KEY];
+    const { images, boxes, symbols } = from;
+    const box = boxes.get(key);
+    const image = images.get(symbols.get(`c${key}0${frame}.png`)) ?? images.get(symbols.get(`c${key}01.png`));
     return box && image ? { box, image } : null;
   };
 }
@@ -84,7 +88,7 @@ function planPoses(tags) {
   return poses;
 }
 
-/** template: d04.swf hoặc fight.swf của nhân vật khác; sheets: [01.swf, 02.swf] của nhân vật cần dựng. */
+/** template: d04.swf hoặc fight.swf của nhân vật khác; sheets: [01.swf, 02.swf], hoặc chỉ [d04.swf], của nhân vật cần dựng. */
 export function buildBattleArt(template, sheets) {
   const swf = parseSwf(template);
   const imageFor = readSheets(sheets);

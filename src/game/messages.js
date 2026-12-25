@@ -1,5 +1,6 @@
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
+import { FACING } from './data/art.js';
 import { stageKey } from './data/chapters.js';
 import { TOWN } from './data/world.js';
 import { battleScore, expToNext } from './formulas.js';
@@ -165,7 +166,7 @@ export function chapterRank(seq, player, { state, items }, { writeItem }) {
 
 export const selfObject = (uid, { appr, pet }, { x, y }) => [
   S2C.SELF_OBJECT,
-  { id: uid, dir: 4, x, y, appr, pet: Boolean(pet), petname: pet?.name ?? '', petappr: pet?.appr ?? 0, petid: pet?.id ?? 0, petlevel: pet?.level ?? 0 },
+  { id: uid, dir: FACING.FRONT, x, y, appr, pet: Boolean(pet), petname: pet?.name ?? '', petappr: pet?.appr ?? 0, petid: pet?.id ?? 0, petlevel: pet?.level ?? 0 },
 ];
 
 const TYPE_PLAYER = 1;
@@ -174,8 +175,8 @@ const TYPE_MONSTER = 3;
 const QUEST_ARROW = 20110; // Resource/effects/buff
 const NPC_REACH = 3; // số ô quanh NPC mà bấm vào là nói chuyện được
 
-const sceneObject = (uid, name, type, { x, y }, appr) =>
-  new BinaryWriter().int(uid).str(name).byte(type).byte(4).ints(x, y, appr, 0).bool(false).ints(0, 0, 0);
+const sceneObject = (uid, name, type, { x, y, facing = FACING.FRONT }, appr) =>
+  new BinaryWriter().int(uid).str(name).byte(type).byte(facing).ints(x, y, appr, 0).bool(false).ints(0, 0, 0);
 
 // Client dùng mã này để tìm đúng đối thủ khi phân cảnh gọi trận đấu.
 export const monsterAppear = (m) => [S2C.OBJECT_APPEAR, sceneObject(m.uid, m.data.name, TYPE_MONSTER, m, m.data.appr).int(m.team ?? m.data.id).end()];
