@@ -12,7 +12,7 @@ import { Wallet } from './wallet.js';
 
 /** Phiên tạm của một nhân vật không ở trong game: đủ các hệ thống tạo nên sức mạnh, nhưng không nối với client nào. */
 export function offlineSession(game, character) {
-  const session = { character, game, send() {}, notify() {}, notifyLater() {}, sendProgress() {}, appearanceMayChange() {}, lookChanged() {}, story: null, elites: null };
+  const session = { character, game, send() {}, notify() {}, notifyLater() {}, sendProgress() {}, appearanceMayChange() {}, lookChanged() {}, boostsChanged() {}, story: null, elites: null };
   session.features = new Features(session.character.id);
   session.wallet = new Wallet(session);
   session.gates = new Gates(session);

@@ -13,7 +13,7 @@ src/
   routes/       địa chỉ → middleware → controller
   middlewares/  đăng nhập, bảo mật, giới hạn tốc độ, hình thay thế, ghi yêu cầu lạ, xử lý lỗi
   views/        trang EJS: đăng nhập, đăng ký, chơi, nạp, quản lý, lỗi
-  public/       CSS và JavaScript phía trình duyệt; admin/ là trang quản lý: tabs/ cho tài khoản, power/ cho mục Sức mạnh, events/ cho sự kiện
+  public/       CSS và JavaScript phía trình duyệt; admin/ là trang quản lý: tabs/ cho tài khoản, power/ cho mục Sức mạnh, events/ cho sự kiện, buffs/ cho buff tự tạo
   utils/        mật khẩu, kiểm tra dữ liệu, lớp lỗi
   game/         server game qua socket TCP
 scripts/        phần sau các file .bat: play.js, admin.js, pack.js (đóng gói), shell.js (dựng phần vỏ của client), embedded.js (server chạy kèm bản đóng gói), hosts.js (trả launcher gốc về như ban đầu)
@@ -70,6 +70,9 @@ Gốc là `/api/v1`. Gửi token qua header `Authorization: Bearer <token>`, ho�
 | POST | `/admin/users/:id/power` với `{"goal": "max", "systems": ["gates"], "who": 1}` | admin, nâng hết mức (`max`), về 0 (`none`), hoặc mặc bộ mạnh nhất (`best`) |
 | POST | `/admin/users/:id/power/:nhẫn giả/talents` | admin, bật hết thiên phú |
 | POST, PATCH, DELETE | `/admin/users/:id/pets`, `/boosts` | admin |
+| GET, POST | `/admin/buffs` | admin, buff tự tạo |
+| PUT, DELETE | `/admin/buffs/:id` | admin |
+| POST | `/admin/buffs/:id/give` với `{"asItem": false, "to": ["<mã tài khoản>"]}` | admin, bỏ `to` là trao cho mọi nhân vật |
 | GET | `/admin/events` | admin, mọi sự kiện kèm giá, quà và cách sửa |
 | PUT, DELETE | `/admin/events/:key` | admin, lưu hoặc về mặc định |
 
@@ -119,6 +122,9 @@ Mật khẩu và token được ẩn, nhưng dữ liệu nhị phân và chữ t
 - Client đọc tên, chỉ số và giá từng bậc nhẫn giả trong `CompressXML.swf`, và dò bảng này rất chậm khi nó dài ra, nên không thể thêm cả chín nghìn bậc. `dictionary.js` dựng cho mỗi tài khoản một bản riêng khi mở trang vào game, gửi qua địa chỉ `/cdn_rus/u-<mã tài khoản>/Resource/...`; mọi file khác ở địa chỉ đó vẫn lấy từ thư mục game chung. File gốc trên đĩa không bị sửa.
 - Cache của launcher thiếu hơn 500 icon vật phẩm. Lớp `Icons` trong `catalog.js` tìm hình thay thế, dùng chung cho client và trang quản lý: hình thật của món cùng loại, chân dung thật của nhẫn giả hay linh thú, rồi tới hình vẽ sẵn trong `src/public/icons` (phông Noto Color Emoji, giấy phép OFL; riêng `9004.png` là Kabutowari tự vẽ). Tên nào dùng hình nào thì sửa ở `data/icon-kinds.js`.
 - Mười bốn nhân vật (Konan, Killer Bee, Tobirama...) thiếu `fight.swf` và `d04.swf` trong cache của launcher. `art/battle-art.js` dựng hai file này từ dáng đứng và dáng chạy trên bản đồ của chính người đó. Có file gốc thì server tự dùng file gốc.
+- Buff tự tạo (`custom-buffs.js`) lưu trong bảng `world_state`. Mỗi buff là một bùa kèm một món đồ cùng mã, bắt đầu từ 880001. Client lấy tên và mô tả trong `CompressXML.swf` nên `dictionary.js` ghép thêm hai dòng cho mỗi buff; client nào tải bảng trước khi buff ra đời thì `game-master.js` cho game tải lại trước khi trao. Client tách file đó thành từng bảng bằng dấu `@`, nên chữ nào ghép vào cũng phải qua hàm `escape`. Buff đã xóa chỉ bị ẩn, để chỗ nào còn nhắc tới nó vẫn đọc được.
+- Bùa ghi giá trị từ 1 trở xuống là phần trăm, trên 1 là cộng thẳng; client cũng hiện theo đúng cách đó.
+- Chakra trong trận không có mức tối đa. Thanh chakra của client đầy ở 100, từ đó trở lên chỉ con số trong bình đổi.
 - Linh thú thiếu hình thì mượn của con cùng số đuôi (`TWINS` trong `data/art.js`), hoặc dựng `01.swf`, `02.swf` từ dáng đứng `d04.swf` (`buildMapArt`). Manda và Nhị Vĩ không có hình thân nào nên không hiện trong trận, bot cũng không dùng; người chơi mang thì vẫn được cộng chỉ số.
 - Sức linh thú của bot tính ở `#pets` trong `arena-bots.js`: xếp mọi loài, sao, cấp theo lực chiến, rồi lấy mức tương ứng với cấp của bot.
 - Điều kiện chiêu mộ nằm trong bảng mà client tự kiểm tra, nên không giảm được từ server. Muốn nhanh hay chậm hơn thì chỉnh phần thưởng: `monsterReward` trong `formulas.js`, `SUPPLIES` trong `loot.js`.

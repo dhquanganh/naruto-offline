@@ -57,6 +57,12 @@ export class EventSettings {
     return this.describe(key);
   }
 
+  /** Tên những sự kiện đang dùng một vật phẩm làm quà, giá hay hàng bán. */
+  eventsWith = (item) => [...this.events.values()].filter(({ key }) => {
+    const holds = (value) => value === item || (value !== null && typeof value === 'object' && Object.values(value).some(holds));
+    return holds(this.get(key));
+  }).map((event) => event.name);
+
   /** Những câu có ghi số trong bảng chữ của client cần viết lại cho đúng. */
   phrases = () => [...this.events.values()].flatMap((event) => event.phrases?.(this.get(event.key)) ?? []);
 

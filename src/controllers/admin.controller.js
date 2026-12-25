@@ -1,10 +1,11 @@
+import { BUFF_STATS, COLORS, MOST_EFFECTS, drawings } from '../game/custom-buffs.js';
 import { MONEY, MOST_THINGS } from '../game/settings/fields.js';
 import { register, setPassword } from '../services/auth.service.js';
 import * as characterService from '../services/character.service.js';
 import * as userService from '../services/user.service.js';
 import { HttpError } from '../utils/http-error.js';
 import {
-  addItemSchema, addNinjasSchema, addPetSchema, allPowerSchema, boostSchema, changeNinjaSchema, elitesSchema, entryParamSchema, fighterPowerSchema, formationSchema, heroProgressSchema, idParamSchema,
+  addItemSchema, addNinjasSchema, addPetSchema, allPowerSchema, boostSchema, buffParamSchema, buffSchema, changeNinjaSchema, elitesSchema, entryParamSchema, fighterPowerSchema, formationSchema, giveBuffSchema, heroProgressSchema, idParamSchema,
   newHeroSchema, pageQuerySchema, parse, questSchema, registerSchema, resetPasswordSchema, sharedPowerSchema, skillsSchema, updateItemSchema, updatePetSchema, updateUserSchema,
 } from '../utils/validators.js';
 
@@ -104,6 +105,36 @@ export const listEvents = (req, res) => res.json({ events: settingsOf(req).list(
 export const saveEvent = (req, res) => res.json({ event: settingsOf(req).save(req.params.key, req.body) });
 export const resetEvent = (req, res) => res.json({ event: settingsOf(req).reset(req.params.key) });
 
+// ---- Buff tự tạo ----
+
+const buffsOf = (req) => {
+  masterOf(req);
+  return gameOf(req).buffs;
+};
+const buffIdOf = (req) => parse(buffParamSchema, req.params).buff;
+
+export const listBuffs = (req, res) => {
+  const buffs = buffsOf(req);
+  res.json({ buffs: buffs.list.map(buffs.describe), stats: BUFF_STATS, colors: COLORS, drawings: drawings(), mostEffects: MOST_EFFECTS });
+};
+export const createBuff = (req, res) => {
+  const buffs = buffsOf(req);
+  res.status(201).json({ buff: buffs.describe(buffs.create(parse(buffSchema, req.body))) });
+};
+export const updateBuff = (req, res) => {
+  const buffs = buffsOf(req);
+  res.json({ buff: buffs.describe(buffs.update(buffIdOf(req), parse(buffSchema, req.body))) });
+};
+export const removeBuff = (req, res) => {
+  buffsOf(req).remove(buffIdOf(req));
+  res.status(204).end();
+};
+export const giveBuff = (req, res) => {
+  const id = buffIdOf(req);
+  if (!buffsOf(req).list.some((b) => b.id === id)) throw new HttpError(404, 'BUFF_NOT_FOUND', 'Không có buff này');
+  res.json(masterOf(req).giveBuff(id, parse(giveBuffSchema, req.body)));
+};
+
 // ---- Nhân vật ----
 
 export const createCharacter = edit((req, id) => {
@@ -160,5 +191,5 @@ export const addPet = edit((req, id) => powerOf(req, id).addPet(parse(addPetSche
 export const updatePet = edit((req, id) => powerOf(req, id).setPet(entryOf(req), parse(updatePetSchema, req.body)));
 export const removePet = edit((req, id) => powerOf(req, id).removePet(entryOf(req)));
 
-export const addBoost = edit((req, id) => powerOf(req, id).addBoost(parse(boostSchema, req.body).id));
+export const addBoost = edit((req, id) => masterOf(req).addBoost(id, parse(boostSchema, req.body).id));
 export const removeBoost = edit((req, id) => powerOf(req, id).removeBoost(entryOf(req)));

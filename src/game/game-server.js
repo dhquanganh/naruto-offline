@@ -16,6 +16,7 @@ import { GUILD_PLACES, ZONE_MAPS, zoneFoe } from './data/guilds.js';
 import { MAP_UI, PLACES } from './data/world.js';
 import { CHAPTERS, stageKey } from './data/chapters.js';
 import { Crowd } from './crowd.js';
+import { CustomBuffs } from './custom-buffs.js';
 import { Herald } from './herald.js';
 import { Dictionary } from './dictionary.js';
 import { GameMaster } from './game-master.js';
@@ -93,6 +94,7 @@ export class GameServer {
     this.icons = new Icons({ resourceDir, root: `/${path.basename(path.dirname(resourceDir))}`, data, recruitable: this.recruitable, portraits: this.portraits });
     this.master = new GameMaster(this);
     this.itemMsg = createItemWriter(data);
+    this.buffs = new CustomBuffs(this);
     this.foeOf = createFoes(data, this.recruitable);
     this.places = this.#withStages(places);
     // foes ghi trong nhiệm vụ được ưu tiên hơn quái có sẵn của ải.
@@ -199,6 +201,9 @@ export class GameServer {
   }
 
   stepsOf = (userId) => this.#steps.get(userId) ?? null;
+
+  /** Danh mục sẽ được dựng lại, vì vừa có thêm vật phẩm. */
+  forgetCatalog() { this.#catalog = null; }
 
   /** Danh mục vật phẩm và nhẫn giả cho trang quản lý. */
   get catalog() {

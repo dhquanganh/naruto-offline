@@ -191,6 +191,7 @@ export class Icons {
   }
 
   item(item) {
+    if (item.custom) return { url: `${this.root}/Resource/icon/${item.icon}.png`, exact: true };
     const { icon, appr, drawing } = this.#source(item);
     const url = icon ? this.#file(icon) : appr ? this.portrait(appr) : `/_app/icons/${drawing}.png`;
     return { url, exact: icon === item.icon };
@@ -217,7 +218,7 @@ const stepsOf = (root, { ninjas }, recruitable) => recruitable.stepsFrom(root).f
 
 export function buildCatalog({ data, recruitable, icons, portraits }) {
   const spent = spentItems(data, recruitable);
-  const items = [...data.items.values()].map((item) => {
+  const items = [...data.items.values()].filter((item) => !item.retired).map((item) => {
     const name = plain(item.name);
     const { url, exact } = icons.item(item);
     const works = worksHere(item, data, recruitable, spent);

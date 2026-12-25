@@ -18,7 +18,8 @@ const LINEUP_SHARE = 3; // người trong đội hình được nạp sẵn nhi�
 const KICK_NOTICE = 13; // câu hiện ra khi server cho thoát, xem GameServer.kick
 const RELOAD_TEXT = 'Game cần tải lại, bấm nút bên dưới để vào ngay.<br>(Tài khoản vừa vào ở nơi khác, hoặc vừa thăng cấp nhẫn giả và cần nạp thêm bậc mới.)';
 
-const escape = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+/** Client tách file thành từng bảng bằng dấu @, nên trong chữ không được có dấu đó. */
+const escape = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('@', '&#64;');
 const record = (tag, fields) => `<${tag}>${Object.entries(fields).map(([key, value]) => `<${key}>${escape(value)}</${key}>`).join('')}</${tag}>`;
 
 // ---- Ghép file nén: phần chung nén một lần, phần riêng của từng người nén sau rồi nối vào ----
@@ -95,7 +96,24 @@ const withTreasureRate = (xml) => xml.replace(new RegExp(`<Sheet1>\\s*<index>${T
 const OK_LABEL = 32_000;
 const withOkLabel = (notice) => notice.replace(new RegExp(`(<index>${OK_LABEL}</index>\\s*<notice>)[^<]*(</notice>)`), '$1Đồng ý$2');
 
+/** Tên vài chỉ số bị dịch lẫn: 45 và 47 là công, thủ của cả ba hệ mà ghi là "đặc biệt", 43 là kỹ năng mà ghi trùng với nhẫn thuật. */
+const STAT_LABELS = { 43: 'Kỹ năng', 45: 'Công', 47: 'Thủ' };
+const withStatLabels = (notice) => Object.entries(STAT_LABELS).reduce((text, [index, label]) => text.replace(new RegExp(`(<attribute>\\s*<index>${index}</index>(?:(?!</attribute>)[\\s\\S])*?<notice>)[^<]*(</notice>)`), `$1${escape(`<font face="Tahoma" color="#00FF00">${label}</font>+`)}$2`), notice);
+
 const closing = (xml) => xml.lastIndexOf('</');
+const append = (xml, rows) => xml.slice(0, closing(xml)) + rows + xml.slice(closing(xml));
+
+// ---- Buff tự tạo ở trang quản lý, xem custom-buffs.js ----
+
+const buffRow = (boost, note) => record('非战斗buff', {
+  编号: boost.id, 名称: boost.name, Tips: note, Icon: boost.icon, Icon显示位置: boost.location, 特效编号: 0, 类型: boost.kind, 等级: boost.level,
+  ...Object.fromEntries(boost.effects.flatMap((e, i) => [[`功能${i + 1}`, e.type], [`数值${i + 1}`, e.value]])),
+  持续类型: boost.timing, 持续时间: boost.seconds, 清除方式: boost.clearing, 是否可以双击取消: 1, 是否下线计时: 0, 生效场景: 0, 加成对象: boost.scope,
+});
+const itemRow = (item) => record('buff道具', {
+  编号: item.id, 道具名: item.name, Icon编号: item.icon, 名字颜色: item.color, Tips: item.tips, 使用等级: item.useLevel, 出售类型: item.sellType, 道具价格: item.price,
+  特效编号: 10, buff编号: item.boost, 产出副本ID: 0, 可叠加上限: item.maxStack,
+});
 
 export class Dictionary {
   #base = null;
@@ -131,8 +149,11 @@ export class Dictionary {
     tables.delete('zhaomu');
     // Bài dạy xếp Ebisu vào đội gắn với một nhiệm vụ của server gốc, bỏ đi thì client mới chịu diễn.
     if (tables.has('xinshou')) tables.set('xinshou', tables.get('xinshou').replace('task="4022"', ''));
-    if (tables.has('notice')) tables.set('notice', this.#withEventNumbers(withOkLabel(withDiceRules(this.#withReloadText(tables.get('notice'))))));
+    if (tables.has('notice')) tables.set('notice', this.#withEventNumbers(withOkLabel(withStatLabels(withDiceRules(this.#withReloadText(tables.get('notice')))))));
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
+    const { buffs } = this.game;
+    if (tables.has('skill')) tables.set('skill', append(tables.get('skill'), buffs.all.map((b) => buffRow(buffs.boostOf(b), buffs.noteOf(b))).join('')));
+    if (tables.has('item')) tables.set('item', append(tables.get('item'), buffs.all.map((b) => itemRow(buffs.itemOf(b))).join('')));
     const text = [...tables].map(([name, xml]) => `${xml}${name}@`).join('') + others.slice(0, closing(others)) + known.join('');
     const buffer = Buffer.from(text);
     return {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_LEVEL } from '../game/formulas.js';
+import { BUFF_STATS, COLORS, LONGEST, MOST_EFFECTS } from '../game/custom-buffs.js';
 import { GATE_COUNT, MAX_RANK } from '../game/gates.js';
 import { ALL_POINTS, SKILL_COUNT } from '../game/kekkei.js';
 import { GOALS, SYSTEMS } from '../game/power-desk.js';
@@ -87,6 +88,28 @@ const petLevel = z.number().int().min(1).max(100);
 export const addPetSchema = z.object({ kind: code, level: petLevel, wearer: code.optional() });
 export const updatePetSchema = z.object({ kind: code, level: petLevel }).partial();
 export const boostSchema = z.object({ id: code });
+
+// ---- Buff tự tạo ----
+
+const statOf = (type) => BUFF_STATS.find((s) => s.type === type);
+const buffEffect = z.object({ type: z.number().refine(statOf, 'Không có chỉ số này'), percent: z.boolean(), value: z.number({ error: 'Chưa nhập giá trị' }).int('Phải là số nguyên') })
+  .refine((e) => !statOf(e.type) || statOf(e.type)[e.percent ? 'percent' : 'flat'], { message: 'Chỉ số này không cộng kiểu đó được', path: ['percent'] })
+  .refine((e) => e.percent ? e.value >= 1 && e.value <= 100 : e.value >= 2 && e.value <= COIN_MAX, {
+    // Client hiểu số từ 1 trở xuống là phần trăm.
+    error: ({ input }) => (input.percent ? 'Phần trăm phải từ 1 tới 100. Muốn hơn thì thêm một dòng nữa cùng chỉ số.' : `Số cộng thẳng phải từ 2 tới ${COIN_MAX.toLocaleString('vi')}`), path: ['value'],
+  });
+const text = (max, name) => z.string().trim().normalize('NFC').max(max, `${name} tối đa ${max} ký tự`).refine((s) => !/[\u0000-\u0009\u000b-\u001f]/.test(s), `${name} có ký tự lạ`);
+export const buffSchema = z.object({
+  name: text(40, 'Tên').min(1, 'Chưa đặt tên cho buff').refine((s) => !s.includes('\n'), 'Tên chỉ có một dòng'),
+  note: text(300, 'Mô tả').default(''),
+  color: z.number().refine((c) => c in COLORS, 'Không có màu này'),
+  forever: z.boolean(),
+  seconds: z.number({ error: 'Chưa nhập thời hạn' }).int().min(60, 'Thời hạn ít nhất một phút').max(LONGEST, 'Thời hạn dài nhất là mười năm, lâu hơn thì chọn vĩnh viễn'),
+  effects: z.array(buffEffect).min(1, 'Hãy thêm ít nhất một chỉ số').max(MOST_EFFECTS, `Tối đa ${MOST_EFFECTS} dòng chỉ số`),
+  picture: z.union([z.object({ icon: z.number().int().min(1).max(9_999_999) }), z.object({ drawing: z.string().regex(/^[\w-]{1,40}$/) }), z.object({ png: z.base64().max(60_000, 'Ảnh quá nặng') })], { error: 'Hình không hợp lệ' }).optional(),
+});
+export const giveBuffSchema = z.object({ to: z.array(id).min(1, 'Chưa chọn ai').max(1000).optional(), asItem: z.boolean(), count: z.number().int().min(1, 'Số lượng ít nhất là 1').max(9999).default(1) });
+export const buffParamSchema = z.object({ buff: z.coerce.number().int().min(1) });
 
 /** Mã vật phẩm hoặc nhẫn giả nằm trong địa chỉ. */
 export const entryParamSchema = z.object({ id, entry: z.coerce.number().int().min(1).max(Number.MAX_SAFE_INTEGER) });

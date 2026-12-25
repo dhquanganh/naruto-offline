@@ -15,6 +15,7 @@
     <nav class="modes" aria-label="Phần quản lý">
       <a href="#/">Tài khoản</a>
       <a href="#/su-kien">Sự kiện</a>
+      <a href="#/buff">Buff</a>
     </nav>
     <div class="user-tools">
       <button type="button" id="new-user" class="primary">Tạo tài khoản</button>
@@ -23,6 +24,7 @@
   </header>
   <nav id="users" class="side-list" aria-label="Danh sách tài khoản"></nav>
   <nav id="events" class="side-list" aria-label="Các sự kiện" hidden></nav>
+  <nav id="buffs" class="side-list" aria-label="Các buff tự tạo" hidden></nav>
   <form class="side-foot" method="post" action="/logout">
     <span>Đang dùng: <b><%= username %></b></span>
     <button type="submit" class="quiet">Đăng xuất</button>

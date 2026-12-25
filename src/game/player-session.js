@@ -998,6 +998,9 @@ export class PlayerSession {
     if (this.team?.boosts.clear(id)) this.#boostsChanged();
   }
 
+  /** Bùa đang dùng vừa đổi từ bên ngoài, ví dụ từ trang quản lý. */
+  boostsChanged = () => this.#boostsChanged();
+
   #boostsChanged() {
     this.team.boosts.send();
     this.appearanceMayChange();

@@ -82,7 +82,7 @@ export function powerCatalog({ data, recruitable, icons, portraits }) {
       };
     }).sort((a, b) => b.quality - a.quality || a.family - b.family),
     bonds: [...data.bonds.values()].map((b) => ({ id: b.id, name: plain(b.name), text: propsText(b.props), ninjas: b.ninjas })),
-    boosts: [...data.boosts.values()].filter((b) => boostWorks(b) && !formBoosts.has(b.id)).map((b) => ({ id: b.id, name: plain(b.name), kind: b.kind, text: b.effects.map(effectText).filter(Boolean).join(', '), item: itemOfBoost.get(b.id) }))
+    boosts: [...data.boosts.values()].filter((b) => !b.retired && boostWorks(b) && !formBoosts.has(b.id)).map((b) => ({ id: b.id, name: plain(b.name), kind: b.kind, text: b.effects.map(effectText).filter(Boolean).join(', '), item: itemOfBoost.get(b.id) }))
       .filter((b) => b.text).map(({ item, ...b }) => ({ ...b, icon: item ? icons.item(item).url : '/_app/icons/boost.png' })),
     talents: Object.fromEntries([...data.talents.values()].filter((t) => talents.has(t.id)).map((t) => [t.id, { name: plain(t.name), text: plain(t.tips), needs: t.needs, kekkei: t.kekkei }])),
     gems: [...Map.groupBy([...data.items.values()].filter((i) => i.type === ITEM.GEM && (ordinaryGem(i.prop.type) || i.prop.type in GEM_TEXT)), (i) => i.family).values()]

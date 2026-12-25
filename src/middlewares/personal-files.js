@@ -11,6 +11,7 @@ export function personalFiles(game) {
     req.url = `/${root}${rest}`;
     const steps = rest === `/Resource/${TABLES_FILE}` && game?.stepsOf(userId);
     if (!steps) return next();
+    game.buffs.served(userId); // ghi trước khi dựng: buff tạo trong lúc đang dựng thì coi như client chưa biết
     return res.set('Cache-Control', 'no-store').type('swf').send(await game.dictionary.fileFor(steps));
   };
 }

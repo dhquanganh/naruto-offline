@@ -17,3 +17,5 @@ export const update = (e) =>
     .run(e.count, e.place, e.wearer, e.pos, e.level, e.quality, e.refined, JSON.stringify(e.gems), e.id);
 
 export const remove = (id) => sql('DELETE FROM items WHERE id = ?').run(id);
+/** Lấy khỏi mọi nhân vật. */
+export const removeEverywhere = (id) => sql('DELETE FROM items WHERE item_id = ?').run(id);

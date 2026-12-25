@@ -1,5 +1,7 @@
+import * as boostModel from '../models/boost.model.js';
 import * as Character from '../models/character.model.js';
 import * as eliteModel from '../models/elite.model.js';
+import * as itemModel from '../models/item.model.js';
 import * as questModel from '../models/quest.model.js';
 import * as stageModel from '../models/stage.model.js';
 import { changeIdentity } from '../services/character.service.js';
@@ -127,6 +129,8 @@ export class GameMaster {
   /** Trả về số lượng đã thêm, có thể ít hơn yêu cầu nếu túi và kho hết chỗ. wearer: mặc luôn cho người này. */
   addItem(userId, { itemId, count, level, quality, gems, wearer }) {
     const item = this.game.data.items.get(itemId) ?? refuse(404, 'ITEM_NOT_FOUND', 'Không có vật phẩm này');
+    if (item.retired) refuse(404, 'ITEM_NOT_FOUND', 'Không có vật phẩm này');
+    this.#introduce(userId, itemId);
     const extra = item.type === ITEM.EQUIP ? { level: level ?? 0, quality: this.#quality(item, quality ?? item.qualities[0]), gems: this.#gems(item, gems ?? []) } : {};
     const { team } = this.#open(userId);
     if (wearer) {
@@ -219,6 +223,50 @@ export class GameMaster {
 
   /** Huyết kế, bát môn, linh thú... của nhân vật này. */
   power = (userId) => new PowerDesk(this.#open(userId));
+
+  // ---- Buff tự tạo ----
+
+  /**
+   * Client chỉ biết tên của những buff có từ lúc nó tải bảng dữ liệu. Buff mới hơn thì cho game tải lại trước khi trao, nếu không
+   * tên của nó hiện là "null". Đang đánh nhau thì để yên, lần vào sau sẽ đúng.
+   */
+  #introduce(userId, id) {
+    const session = this.game.sessionOf(userId);
+    if (session && !session.battle && this.game.buffs.has(id) && !this.game.buffs.isKnownBy(userId, id)) this.game.kick(userId);
+  }
+
+  addBoost(userId, id) {
+    this.#introduce(userId, id);
+    this.power(userId).addBoost(id);
+  }
+
+  /** to: mã các tài khoản, bỏ trống là mọi nhân vật. asItem: gửi món đồ vào túi thay vì cho dùng luôn. Trả về số người nhận và những người không nhận được. */
+  giveBuff(id, { to, asItem, count }) {
+    const everyone = Character.listOwners();
+    const chosen = to ? everyone.filter((c) => to.includes(c.ownerId)) : everyone;
+    const failed = [];
+    for (const { ownerId, name } of chosen) {
+      try {
+        if (asItem) this.addItem(ownerId, { itemId: id, count });
+        else this.addBoost(ownerId, id);
+      } catch (err) {
+        if (!(err instanceof HttpError)) throw err;
+        failed.push({ name, message: err.message });
+      }
+    }
+    return { given: chosen.length - failed.length, failed };
+  }
+
+  /** Lấy lại một buff và món đồ của nó từ mọi nhân vật, kể cả người không ở trong game. */
+  takeBack(id) {
+    for (const session of this.game.players()) {
+      const { boosts, inventory } = session.team;
+      for (const place of ['bag', 'store']) for (const entry of inventory.in(place).filter((e) => e.item.id === id)) inventory.consume(entry, entry.count);
+      if (boosts.clear(id)) session.boostsChanged();
+    }
+    boostModel.removeEverywhere(id);
+    itemModel.removeEverywhere(id);
+  }
 
   removeNinja(userId, id) {
     const { team } = this.#open(userId);

@@ -145,7 +145,7 @@ export class PowerDesk {
   // ---- Bùa và danh hiệu ----
 
   addBoost(id) {
-    if (!boostWorks(this.data.boosts.get(id)) || this.#isForm(id)) refuse(404, 'BOOST_NOT_FOUND', 'Không có bùa này, hoặc nó không có tác dụng ở bản offline');
+    if (!boostWorks(this.data.boosts.get(id)) || this.data.boosts.get(id).retired || this.#isForm(id)) refuse(404, 'BOOST_NOT_FOUND', 'Không có bùa này, hoặc nó không có tác dụng ở bản offline');
     this.team.boosts.use(id, { force: true });
     this.#sync();
   }

@@ -1,14 +1,15 @@
 import * as boostModel from '../models/boost.model.js';
-import { statsOfProp } from './equipment.js';
+import { statsOfProp, traitsOfProps } from './equipment.js';
 import { plainName } from './text.js';
 
 export const BATTLE_EXP = 20_010;
 export const QUEST_EXP = 20_011;
-const PERMANENT = 100;
+export const PERMANENT = 100;
+const SECONDS_MAX = 2 ** 31 - 1; // client đọc thời gian còn lại bằng số nguyên 32 bit
 const FOREVER = 50 * 365 * 86_400_000;
 export const LOOK = 20_001; // mượn hình nhẫn giả khác, xem transform.js
 const PET = 20_002; // thú đi theo trên bản đồ
-const known = ({ type }) => statsOfProp(type).length > 0 || [BATTLE_EXP, QUEST_EXP, LOOK, PET].includes(type);
+const known = ({ type }) => statsOfProp(type).length > 0 || traitsOfProps([{ type, value: 1 }]).length > 0 || [BATTLE_EXP, QUEST_EXP, LOOK, PET].includes(type);
 /** Bùa này có tác dụng gì trong bản offline không. */
 export const boostWorks = (boost) => Boolean(boost?.seconds && boost.effects.some(known));
 
@@ -44,7 +45,7 @@ export class Boosts {
   }
 
   /** Các bùa đang dùng, left: số giây còn lại. */
-  list = () => this.active.map((b) => ({ boost: this.data.get(b.id), left: Math.max(0, Math.round((b.endsAt - this.now()) / 1000)) }));
+  list = () => this.active.map((b) => ({ boost: this.data.get(b.id), left: Math.min(SECONDS_MAX, Math.max(0, Math.round((b.endsAt - this.now()) / 1000))) }));
 
   send() {
     this.session.send(this.session.game.itemMsg.boosts(this.list()));
@@ -56,7 +57,7 @@ export class Boosts {
     if (!boostWorks(boost)) return 'Tác dụng của bùa này thuộc phần chưa có trong bản offline.';
     const same = this.active.find((b) => this.data.get(b.id).kind === boost.kind);
     if (!force && same && this.data.get(same.id).level > boost.level) return 'Bạn đang có bùa cùng loại mạnh hơn.';
-    const from = same?.id === id ? same.endsAt : this.now(); // dùng thêm cái giống hệt thì cộng thời gian
+    const from = same?.id === id && boost.timing !== PERMANENT ? same.endsAt : this.now(); // dùng thêm cái giống hệt thì cộng thời gian
     if (same) this.#drop(same.id);
     const entry = { id, endsAt: from + this.#length(boost) };
     this.active.push(entry);
@@ -87,6 +88,8 @@ export class Boosts {
     const add = (bag, key, value) => { bag[key] = (bag[key] ?? 0) + value; };
     for (const { type, value } of this.#all()) {
       const stats = statsOfProp(type);
+      // Khống chế, câm lặng... là tỉ lệ sẵn rồi: bảng của game ghi trên 10.000, buff tự tạo ghi phần trăm.
+      for (const trait of traitsOfProps([{ type, value: value > 1 ? value : value * 10_000 }])) for (const [key, rate] of Object.entries(trait)) add(traits, key, rate);
       if (value > 1) for (const stat of stats) add(bonus, stat, value);
       else for (const stat of new Set(stats.map((s) => s.replace(/\d$/, '')))) add(traits, `${stat}Rate`, value);
     }

@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { dialogButtons, field, h, openDialog, toast } from './dom.js';
+import { BuffsPage } from './buffs/page.js';
 import { EventsPage } from './events/page.js';
 import { accountTab } from './tabs/account.js';
 import { createHero, heroTab } from './tabs/hero.js';
@@ -10,6 +11,7 @@ import { skillsTab } from './tabs/skills.js';
 import { storyTab } from './tabs/story.js';
 
 const EVENTS = 'su-kien'; // phần sự kiện: #/su-kien/<tên>
+const BUFFS = 'buff'; // phần buff: #/buff/<mã>
 const PAGE = 50;
 const REFRESH_MS = 15_000;
 const TABS = [
@@ -30,9 +32,17 @@ const search = document.querySelector('#search-users');
 const state = { users: [], total: 0, detail: null, tab: 'hero', view: null };
 export const selfId = document.body.dataset.userId;
 
-const eventList = document.querySelector('#events');
-const catalog = api('GET', '/catalog').catch((err) => ({ error: err.message }));
-const events = new EventsPage({ list: eventList, main, catalog });
+const loadCatalog = () => api('GET', '/catalog').catch((err) => ({ error: err.message }));
+let catalog = loadCatalog();
+const events = new EventsPage({ list: document.querySelector('#events'), main, catalog });
+/** Mỗi buff kèm một món đồ, nên buff đổi thì danh mục phải tải lại. */
+const buffs = new BuffsPage({ list: document.querySelector('#buffs'), main, catalog, onchange: () => {
+  catalog = loadCatalog();
+  buffs.catalog = catalog;
+  events.useCatalog(catalog);
+} });
+/** Các phần ngoài danh sách tài khoản. */
+const SECTIONS = { [EVENTS]: events, [BUFFS]: buffs };
 
 // ---- Danh sách tài khoản ----
 
@@ -153,43 +163,46 @@ async function open(id) {
   if (route().id === id) show(detail);
 }
 
-// ---- Địa chỉ trang: #/<mã tài khoản>/<mục>, hoặc #/su-kien/<sự kiện> ----
+// ---- Địa chỉ trang: #/<mã tài khoản>/<mục>, #/su-kien/<sự kiện>, hoặc #/buff/<mã> ----
 
 const route = () => {
   const [, id = '', tab = 'hero'] = location.hash.split('/');
-  if (id === EVENTS) return { id: '', isEvents: true, event: location.hash.split('/')[2] };
+  if (id in SECTIONS) return { id: '', section: id, key: location.hash.split('/')[2] };
   return { id, tab: TABS.some((t) => t.key === tab) ? tab : 'hero' };
 };
 export const go = (id, tab) => { location.hash = `#/${id}/${tab}`; };
 
-/** Chuyển giữa hai phần của trang: danh sách bên trái và nút đang chọn. */
-function showMode(isEvents) {
-  list.hidden = isEvents;
-  eventList.hidden = !isEvents;
-  document.querySelector('.user-tools').hidden = isEvents;
-  if (!isEvents) document.querySelector('.modes a').href = location.hash || '#/'; // quay lại thì về đúng chỗ đang xem
-  for (const a of document.querySelectorAll('.modes a')) a.setAttribute('aria-current', String(a.hash.includes(EVENTS) === isEvents));
+/** Chuyển giữa các phần của trang: danh sách bên trái và nút đang chọn. section bỏ trống là phần tài khoản. */
+function showMode(section) {
+  list.hidden = Boolean(section);
+  for (const [name, { list: own }] of Object.entries(SECTIONS)) own.hidden = name !== section;
+  document.querySelector('.user-tools').hidden = Boolean(section);
+  const [users, ...others] = document.querySelectorAll('.modes a');
+  if (!section) users.href = location.hash || '#/'; // quay lại thì về đúng chỗ đang xem
+  users.setAttribute('aria-current', String(!section));
+  for (const a of others) a.setAttribute('aria-current', String(a.hash === `#/${section}`));
 }
 
-async function showEvents(event) {
+async function showSection(section, key) {
   state.detail = null;
   state.view = null;
+  const isLive = () => route().section === section && route().key === key;
   try {
-    await events.open(event, () => route().isEvents);
+    await SECTIONS[section].open(key, isLive);
   } catch (err) {
-    if (route().isEvents) main.replaceChildren(h('p', { className: 'blank' }, err.message));
+    if (isLive()) main.replaceChildren(h('p', { className: 'blank' }, err.message));
   }
 }
 
 const firstUser = () => state.users.find((u) => u.id === selfId)?.id ?? state.users[0]?.id;
 
 async function follow() {
-  const { id, tab, isEvents = false, event } = route();
+  const { id, tab, section, key } = route();
   const isNewPage = location.hash !== state.hash;
   state.hash = location.hash;
-  showMode(isEvents);
+  showMode(section);
   if (isNewPage) main.scrollTop = 0;
-  if (isEvents) return void await showEvents(event);
+  if (section) return void await showSection(section, key);
   if (!id && firstUser()) return void go(firstUser(), 'hero');
   const moved = tab !== state.tab;
   state.tab = tab;

@@ -14,6 +14,12 @@ export class EventsPage {
     window.addEventListener('beforeunload', (e) => { if (this.drafts.size) e.preventDefault(); });
   }
 
+  /** Danh mục vừa đổi: lần mở sau tải lại, phần đang sửa dở vẫn giữ. */
+  useCatalog(catalog) {
+    this.catalog = catalog;
+    this.events = null;
+  }
+
   async #load() {
     const [catalog, { events, money, mostThings }] = await Promise.all([this.catalog, api('GET', '/events')]);
     if (catalog.error) throw new Error(catalog.error);
