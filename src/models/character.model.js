@@ -30,6 +30,7 @@ export function create({ ownerId, name, heroId, sex }) {
   );
 }
 
+export const findById = (id) => toCharacter(sql('SELECT * FROM characters WHERE id = ?').get(id));
 export const findByOwner = (ownerId) => toCharacter(sql('SELECT * FROM characters WHERE owner_id = ?').get(ownerId));
 
 /** Mọi nhân vật của những tài khoản không bị khóa. */

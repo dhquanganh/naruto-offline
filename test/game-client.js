@@ -217,7 +217,7 @@ function readItem(r) {
   return item;
 }
 /** Giống CommonAward.parserBinary. */
-function readAward(r) {
+export function readAward(r) {
   const award = { exp: r.int(), gold: r.int(), silver: r.str() };
   [, award.fame, award.arcana] = r.ints(3);
   r.ints(14);

@@ -77,10 +77,10 @@ export class Team {
     return [MAIN, ...this.owned].map((id) => this.#member(id, bonus, boost));
   }
 
-  /** Những người ra trận, theo thứ tự vị trí. */
-  battleSpecs({ pvp = false } = {}) {
+  /** Những người ra trận, theo thứ tự vị trí. ids: mã từng người, mặc định là đội hình. */
+  battleSpecs({ pvp = false, ids = this.formation } = {}) {
     const { levels } = this.book;
-    return this.formation.filter(Boolean).map((id) => {
+    return ids.filter(Boolean).map((id) => {
       const { ninja, name, stats, traits, badges } = this.#member(id, undefined, undefined, pvp);
       const fighter = { ...ninja, ...(id === MAIN && this.session.transform?.fighter(ninja)) };
       return { ...fighter, ...stats, battleId: id, name, level: this.character.level, traits, badges: badges(), loadout: loadoutOf(fighter, this.game, levels) };

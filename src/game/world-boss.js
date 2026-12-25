@@ -1,9 +1,7 @@
-import * as characterModel from '../models/character.model.js';
 import * as worldModel from '../models/world.model.js';
 import { BOSS_EVENTS, BOSS_LEVELS, FLEE_AT, SUMMON_MINUTES } from './data/boss.js';
 import { bossRateHp, bossStats } from './formulas.js';
-import { offlineSession } from './offline-session.js';
-import { Talents } from './talents.js';
+import { roster } from './roster.js';
 
 const MINUTE = 60_000;
 /**
@@ -50,13 +48,7 @@ export class WorldBoss {
 
   /** Người có lực chiến đội cao nhất trong mọi nhân vật của server, kể cả người không ở trong game. Không tính bot vì bot không đánh boss. */
   strongest() {
-    const online = new Map(this.game.players().map((s) => [s.character.id, s]));
-    const powers = characterModel.listActive().map((character) => {
-      const session = online.get(character.id) ?? offlineSession(this.game, character);
-      session.talents ??= new Talents(session);
-      return powerOf(session);
-    });
-    return powers.sort((a, b) => b.score - a.score)[0] ?? null;
+    return roster(this.game).sort((a, b) => b.score - a.score)[0] ?? null;
   }
 
   /** Những boss được nhắc tên trong một dòng của lịch. */

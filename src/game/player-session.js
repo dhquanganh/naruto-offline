@@ -18,6 +18,7 @@ import { Activity, DID } from './activity.js';
 import { Bonds } from './bonds.js';
 import { Arena } from './arena.js';
 import { BossEvent } from './boss.js';
+import { NinjaWar } from './ninja-war.js';
 import { Club } from './club.js';
 import { EliteTrials } from './elite.js';
 import { Escort } from './escort.js';
@@ -57,6 +58,7 @@ const OPENED_UIS = [
   UI.ELITE, UI.EXPEDITION, UI.GATES, UI.KEKKEI, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.CLOCK, UI.ESCORT, UI.ESCORT_PATH, UI.RAID, UI.RAID_INFO, UI.RAID_CHEST, UI.GROWTH_FUND, UI.HOLIDAY_FUND, UI.ARENA, UI.ARENA_RANKING, UI.ARENA_STREAK, UI.ARENA_REPORT, UI.CLUB, UI.CLUB_B, UI.CLUB_A, UI.CLUB_S, UI.BONDS, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
 ];
 const RESPAWN_MS = 15_000;
+const WAR_HELP = 'ziyuanzhan'; // nút giới thiệu trên bản đồ Đại chiến Nhẫn giả
 const NOTICE_WAIT_MS = 7000;
 const HIRE_MS = 24 * 3_600_000; // thẻ chiêu mộ tạm thời thuê được một ngày
 const SKIP_PRICE = 2; // xem nhanh kết quả trận đấu
@@ -102,6 +104,17 @@ export class PlayerSession {
     [C2S.BOSS_REVIVE]: () => this.#bossEvent?.revive(),
     [C2S.BOSS_JUMP]: () => this.#bossEvent?.jump(),
     [C2S.BOSS_CHEER]: () => this.#bossEvent?.cheer(),
+    [C2S.WAR_OPEN]: () => this.war?.open(),
+    [C2S.WAR_VILLAGE]: (data) => this.war?.sendVillage(data),
+    [C2S.WAR_FIGHT]: (data) => this.battle || this.war?.challenge(data),
+    [C2S.WAR_GARRISON]: (data) => this.war?.garrison(data),
+    [C2S.WAR_UNLOCK]: () => this.war?.unlock(),
+    [C2S.WAR_HEAL]: (data) => this.war?.heal(data),
+    [C2S.WAR_GIVE_UP]: (data) => this.war?.giveUp(data),
+    [C2S.WAR_MINES]: () => this.war?.sendMines(),
+    [C2S.WAR_PEACE]: (data) => this.war?.addPeace(data),
+    [C2S.WAR_AWARDS]: (data) => this.war?.awards(data),
+    [C2S.ELITE_RANKS]: ({ rankid }) => this.team && this.game.ranking.sendTo(this, rankid),
     [C2S.BOSS_TREASURE]: () => {}, // bảo vật tranh giữa nhiều người chơi, bản một người không có
     [C2S.BOSS_PK_MODE]: () => {},
     [C2S.ELITE_SWEEP_STOP]: () => {},
@@ -267,6 +280,7 @@ export class PlayerSession {
     this.expeditions = null;
     this.desert = null;
     this.akatsuki = null;
+    this.war = null;
     this.arena = null;
     this.raids = null;
     this.escort = null;
@@ -327,6 +341,7 @@ export class PlayerSession {
     this.loginGifts?.stop();
     this.desert?.stop();
     this.akatsuki?.stop();
+    this.war?.stop();
     this.arena?.stop();
     this.#clearTimers();
     this.#savePosition();
@@ -434,6 +449,7 @@ export class PlayerSession {
     this.expeditions = new Expeditions(this);
     this.desert = new BossEvent(this, 'desert');
     this.akatsuki = new BossEvent(this, 'akatsuki');
+    this.war = new NinjaWar(this);
     this.arena = new Arena(this);
     this.tower = new Tower(this);
     this.raids = new HiddenRaids(this);
@@ -454,6 +470,7 @@ export class PlayerSession {
     this.loginGifts.start();
     this.desert.watch();
     this.akatsuki.watch();
+    this.war.start();
     this.arena.catchUp();
     this.raids.send();
     this.escort.resume();
@@ -651,7 +668,8 @@ export class PlayerSession {
   }
 
   #callFunction({ guide }) {
-    if (!this.battle) this.story?.callFunction(guide);
+    if (guide === WAR_HELP) return this.war?.help();
+    return this.battle || this.story?.callFunction(guide);
   }
 
   #dramaComplete({ dId }) {

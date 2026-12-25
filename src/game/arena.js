@@ -1,3 +1,4 @@
+import * as characterModel from '../models/character.model.js';
 import { DID } from './activity.js';
 import * as msg from './arena-messages.js';
 import { pointsOf, titleOf } from './arena-bots.js';
@@ -9,6 +10,7 @@ import { ARENA_POINTS_LIMIT } from './data/holidays.js';
 import { today } from './features.js';
 import { monsterReward } from './formulas.js';
 import { awardHint, fightRefused } from './messages.js';
+import { sessionFor } from './roster.js';
 import { PERK } from './vip.js';
 
 const FEATURE = 'arena';
@@ -184,12 +186,24 @@ export class Arena {
     };
   }
 
-  /** Xem thông tin một bot. Trả về false nếu tên này không phải bot. */
+  /** Xem thông tin một bot hoặc một người chơi khác, kể cả khi họ không ở trong game. Trả về false nếu không có ai tên này. */
   showProfile({ name }) {
     const rank = this.bots.rankOfName(name);
-    if (!rank) return false;
+    if (!rank) return this.#showPlayer(name);
     const bot = this.bots.get(rank);
     this.session.send(msg.otherRole({ ...bot, place: this.#placeOf(rank), title: this.#titleName(titleOf(bot.points)) }, this.bots.members(rank), bot.session.team.formation, this.session.game.itemMsg));
+    return true;
+  }
+
+  #showPlayer(name) {
+    const { game } = this.session;
+    const character = characterModel.listActive().find((c) => c.name === name);
+    if (!character) return false;
+    const { character: c, team, transform, features } = sessionFor(game, character);
+    const { points = 0, fights = 0 } = features.get(FEATURE, {});
+    const hero = game.data.ninjas.get(c.heroId);
+    const info = { name: c.name, title: fights ? this.#titleName(titleOf(points)) : '', hero, sex: c.sex, appr: transform.form?.appr ?? hero.appr, level: c.level, points: fights ? points : 0, place: 0 };
+    this.session.send(msg.otherRole(info, team.members, team.formation, game.itemMsg));
     return true;
   }
 

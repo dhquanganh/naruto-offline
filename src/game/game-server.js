@@ -19,6 +19,8 @@ import { planPace } from './pace.js';
 import { Recruitable } from './recruitable.js';
 import { PlayerSession } from './player-session.js';
 import { TicketStore } from './tickets.js';
+import { EliteRanking } from './elite-ranking.js';
+import { WarMap } from './war-map.js';
 import { WorldBoss } from './world-boss.js';
 
 const POLICY_REQUEST = Buffer.from('<policy-file-request/>\0');
@@ -55,6 +57,8 @@ export class GameServer {
   #connections = new Map();
   #catalog = null;
   #worldBosses = {};
+  #warMap = null;
+  #ranking = null;
 
   /** clock: giờ dùng cho sự kiện hằng tuần và ngày lễ; test đặt cố định để kết quả không đổi theo ngày chạy. */
   constructor({ data, resourceDir, places, allowedHosts, onUnknown = () => {}, clock = Date.now }) {
@@ -171,6 +175,17 @@ export class GameServer {
   worldBoss(key) {
     this.#worldBosses[key] ??= new WorldBoss(this, key);
     return this.#worldBosses[key];
+  }
+
+  /** Bản đồ mỏ của Đại chiến Nhẫn giả. */
+  get warMap() {
+    this.#warMap ??= new WarMap(this);
+    return this.#warMap;
+  }
+
+  get ranking() {
+    this.#ranking ??= new EliteRanking(this);
+    return this.#ranking;
   }
 
   /** Phiên của những người đang chơi. */

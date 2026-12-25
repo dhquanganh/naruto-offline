@@ -3,6 +3,7 @@ import path from 'node:path';
 import { itemIcons, skillIcons } from './art/substitutes.js';
 import { POTION as ARENA_POTION } from './arena.js';
 import { SLOT_KEY } from './bonds.js';
+import { WAR_ITEMS } from './data/ninja-war.js';
 import { boostWorks } from './boosts.js';
 import { CURRENCY } from './currency.js';
 import { CHAPTERS } from './data/chapters.js';
@@ -47,7 +48,7 @@ function groupOf(item, name, works) {
 /** Mã những vật phẩm dùng để trả giá: chiêu mộ, thăng cấp, rèn, đổi hàng. */
 function spentItems({ recruits, items, sales, festivals }, recruitable) {
   const events = festivals.flatMap((f) => [f, ...Object.values(f.vip).map((rows) => ({ rows }))]).flatMap(({ rows }) => rows).filter((r) => r.currency < 0).map((r) => -r.currency);
-  const ids = new Set([...events, COUPON, ...SHIPS.map((s) => s.item), JADE, SEAL_CARD, FRUIT, ARENA_POTION, TOWER_POTION, SLOT_KEY]);
+  const ids = new Set([...events, COUPON, ...SHIPS.map((s) => s.item), JADE, SEAL_CARD, FRUIT, ARENA_POTION, TOWER_POTION, SLOT_KEY, ...Object.values(WAR_ITEMS)]);
   for (const r of recruits.values()) if (recruitable.canUse(r.id)) for (const i of r.items) ids.add(i.id);
   for (const { materials } of items.values()) for (const m of materials ?? []) ids.add(m.id);
   for (const { currency } of Object.values(sales).flat()) if (currency < 0) ids.add(-currency);
