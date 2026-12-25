@@ -1,5 +1,5 @@
 import { DID } from './activity.js';
-import { statsOfProp } from './equipment.js';
+import { statsOfProp, traitsOfProps } from './equipment.js';
 import { NEWS } from './herald.js';
 import * as sceneMsg from './messages.js';
 import * as msg from './pet-messages.js';
@@ -41,25 +41,47 @@ export class Pets {
 
   // ---- Ảnh hưởng lên nhẫn giả ----
 
-  bonusOf(fighterId) {
+  /** Thuộc tính của linh thú và của các kỹ năng nó có. */
+  #propsOf(fighterId) {
     const pet = this.#of(fighterId);
-    if (!pet) return {};
-    const row = this.#row(pet);
+    if (!pet) return [];
+    const { props, skills } = this.#row(pet);
+    return [...props, ...skills.map((id) => this.data.skills.get(id)?.prop).filter(Boolean)];
+  }
+
+  bonusOf(fighterId) {
     const bonus = {};
-    for (const { type, value } of [...row.props, ...row.skills.map((id) => this.data.skills.get(id)?.prop).filter(Boolean)]) {
-      for (const stat of statsOfProp(type)) bonus[stat] = (bonus[stat] ?? 0) + value;
-    }
+    for (const { type, value } of this.#propsOf(fighterId)) for (const stat of statsOfProp(type)) bonus[stat] = (bonus[stat] ?? 0) + value;
     return bonus;
   }
 
-  guidOf(fighterId) {
+  /** Kháng khống chế, kháng mất máu... chỉ có tác dụng lúc ra trận. */
+  traitsOf = (fighterId) => traitsOfProps(this.#propsOf(fighterId));
+
+  /** Ghi trong thông tin nhẫn giả, undefined nếu không mang con nào. */
+  describe(fighterId) {
     const pet = this.#of(fighterId);
-    return pet ? msg.guidOf(pet) : '';
+    return pet && { guid: msg.guidOf(pet), kind: pet.kind, level: pet.level };
+  }
+
+  /** Đứng cạnh chủ trong trận. Loài không có hình ở đâu cả thì chỉ cộng chỉ số. */
+  inBattle(fighterId) {
+    const pet = this.#of(fighterId);
+    if (!pet) return null;
+    const { name, appr, props } = this.#row(pet);
+    return this.session.game.art.canShowPet(appr) ? { id: pet.kind, name, level: pet.level, appr, props } : null;
+  }
+
+  /** Nút linh thú cạnh ảnh đại diện: thả ra đi theo hoặc cất đi. Chỉ số vẫn được cộng. */
+  show({ show }) {
+    this.state.hidden = show !== true;
+    this.#save();
+    this.session.appearanceMayChange();
   }
 
   /** Linh thú của nhân vật chính đi theo trên bản đồ. */
   get follower() {
-    const pet = this.#of(sceneMsg.MAIN_FIGHTER_ID);
+    const pet = this.state.hidden ? null : this.#of(sceneMsg.MAIN_FIGHTER_ID);
     if (!pet) return undefined;
     const { name, appr } = this.#row(pet);
     return { name: plainName(name), appr, id: pet.kind, level: pet.level };

@@ -67,6 +67,18 @@ describe('bot của đấu trường', () => {
     assert.equal(fighter.hp, Math.round(own.hp * profileOf(1).might));
     assert.ok(arenaBots.get(1).session.team.inventory.in('worn').length > 0);
   });
+
+  it('từ cấp 50 ai cũng mang linh thú, cấp càng cao thú càng mạnh', () => {
+    const { arenaBots, data: { pets } } = server.game;
+    const pet = (rank) => arenaBots.get(rank).session.pets.state.list.map((p) => pets.kinds.get(p.kind)[p.level - 1].props[0].value + (p.kind % 1000) / 10);
+    const mean = (ranks) => { const all = ranks.flatMap(pet); return all.reduce((a, b) => a + b, 0) / all.length; };
+    const byLevel = Object.groupBy(Array.from({ length: BOT_COUNT }, (_, i) => i + 1), (rank) => Math.floor(arenaBots.get(rank).level / 10));
+    for (const [tens, ranks] of Object.entries(byLevel)) for (const rank of ranks) assert.equal(pet(rank).length, Number(tens) >= 5 ? arenaBots.get(rank).session.team.members.length : 0, `hạng ${rank}`);
+    const means = [5, 7, 9, 12].map((tens) => mean(byLevel[tens]));
+    assert.ok(means.every((v, i) => !i || v >= means[i - 1]) && means[3] > means[0], String(means));
+    assert.deepEqual(new Set(arenaBots.get(1).session.pets.state.list.map((p) => [p.kind, p.level].join())), new Set(['20005,3']), 'mạnh nhất thì mang con mạnh nhất');
+    assert.ok(arenaBots.fighters(1).every((f) => f.pet?.appr === 50_000), 'ra trận thì thú đi cùng');
+  });
 });
 
 describe('đấu trường', () => {

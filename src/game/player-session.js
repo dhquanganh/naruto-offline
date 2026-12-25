@@ -178,6 +178,7 @@ export class PlayerSession {
     [C2S.TOWER_HEAL]: () => this.battle || this.tower?.heal(),
     [C2S.TOWER_AUTO]: () => this.tower?.auto(),
     [C2S.PETS]: () => this.pets?.send(),
+    [C2S.PET_SHOW]: (data) => this.pets?.show(data),
     [C2S.PET_BIND]: (data) => this.pets?.bind(data),
     [C2S.PET_UNBIND]: (data) => this.pets?.unbind(data),
     [C2S.PET_SELL]: (data) => this.pets?.sell(data),

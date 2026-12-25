@@ -60,6 +60,11 @@ export function suitOf(item, data) {
 const OWN_STATS = { 3: ['hp'], 5: ['chakra'], 37: ['body'], 39: ['ninjutsu'], 41: ['genjutsu'], 43: ['special'] };
 /** Mã chỉ số của client -> tên chỉ số trong server. */
 export const statsOfProp = (type) => OWN_STATS[type] ?? ((type % 2 && STAT_FUNCS.get(type)?.stats) || []);
+const RATE = 10_000;
+/** Khống chế, câm lặng, mất máu và kỹ năng bị động không phải chỉ số mà là tỉ lệ dùng lúc ra trận, bảng của game tính trên 10.000. */
+const TRAIT_OF_PROP = { 1101: 'controlHit', 1103: 'resistControl', 1105: 'silenceHit', 1107: 'resistSilence', 1111: 'passiveChance', 1123: 'resistBleed' };
+/** Phần thiên phú trong một danh sách thuộc tính, mỗi dòng một túi. */
+export const traitsOfProps = (props) => props.filter(({ type }) => TRAIT_OF_PROP[type]).map(({ type, value }) => ({ [TRAIT_OF_PROP[type]]: value / RATE }));
 /** Ngọc đặc biệt: mã -> tỉ lệ được cộng, giá trị trong bảng tính trên 10.000. */
 const GEM_TRAITS = { 101: ['resistControl', 1], 113: ['skillTaken', -1], 114: ['damageTaken', -1], 1111: ['passiveChance', 1] };
 /** Ngọc cộng thẳng chỉ số, không phải ngọc đặc biệt. */

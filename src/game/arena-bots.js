@@ -3,7 +3,7 @@ import { Bonds } from './bonds.js';
 import { BOT_COUNT, ELITE_BOTS, ELITE_NAMES, FIRST_TITLE, NAME_HEADS, NAME_TAILS, START_POINTS, TITLE_POINTS } from './data/arena.js';
 import { isNewStep } from './data/ladder.js';
 import { ITEM } from './data/tables.js';
-import { ordinaryGem } from './equipment.js';
+import { ordinaryGem, statsOfProp } from './equipment.js';
 import { Features } from './features.js';
 import { MAX_LEVEL, battleScore } from './formulas.js';
 import { Foster, fosterCap } from './foster.js';
@@ -18,6 +18,7 @@ const HEROES = 6;
 const LOWEST_LEVEL = 22;
 const LEAD = 5; // người đứng cuối vẫn hơn người mới chừng này điểm
 const EQUIP_SLOTS = 6;
+const PET_CHOICES = 6; // chọn ngẫu nhiên trong mấy loài ngang sức, để các bot cùng cấp không giống hệt nhau
 const FOREVER = Number.MAX_SAFE_INTEGER;
 /** Tên một bot luôn nằm trong giới hạn này, mã thì có dạng bot-<hạng>. */
 const guidOf = (rank) => `bot-${rank}`;
@@ -31,6 +32,21 @@ export function seeded(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
+}
+
+/** Linh thú này đáng giá bao nhiêu lực chiến, tính cả kỹ năng của nó. */
+function petPower({ props, skills }, table) {
+  const stats = { hp: 0, attack: [0, 0, 0], defense: [0, 0, 0], specialAttack: 0, specialDefense: 0 };
+  let rates = 0;
+  for (const { type, value } of [...props, ...skills.map((id) => table.get(id)?.prop).filter(Boolean)]) {
+    for (const stat of statsOfProp(type)) {
+      const [, group, index] = /^(attack|defense)(\d)$/.exec(stat) ?? [];
+      if (group) stats[group][index] += value;
+      else if (stat in stats) stats[stat] += value;
+      else rates += value;
+    }
+  }
+  return battleScore(stats) + rates / 4;
 }
 
 /** Nhân máu, công và thủ lên might lần; các tỉ lệ (bạo kích, né...) giữ nguyên. */
@@ -208,14 +224,30 @@ export class ArenaBots {
   }
 
   /** Mỗi người một linh thú, càng lên cao thì loài càng hiếm, nhiều sao và cao cấp. */
-  #pets(members, { level, growth }, random) {
-    const { kinds } = this.game.data.pets;
-    const roots = [...kinds.entries()].filter(([id, rows]) => id % 1000 === 1 && rows[0].needLevel <= level).sort((a, b) => a[1][0].quality - b[1][0].quality).map(([id]) => id - 1);
-    if (!roots.length || growth < 0.08) return { serial: 0, list: [] };
+  /** Mọi linh thú có hình, ở mọi số sao và mọi cấp, từ yếu tới mạnh. */
+  get #petLadder() {
+    this.petLadder ??= [...this.game.data.pets.kinds].filter(([, rows]) => this.game.art.canShowPet(rows[0].appr))
+      .flatMap(([kind, rows]) => rows.map((row) => ({ kind, family: Math.floor(kind / 1000), level: row.level, needLevel: rows[0].needLevel, power: petPower(row, this.game.data.pets.skills) })))
+      .sort((a, b) => a.power - b.power);
+    return this.petLadder;
+  }
+
+  /** Từ cấp mở linh thú, ai trong đội cũng mang một con. Sức của thú tăng đều theo cấp bot: vừa đủ cấp thì con yếu nhất, cấp tối đa thì Cửu Vĩ, Bát Vĩ năm sao. */
+  #pets(members, { level }, random) {
+    const usable = this.#petLadder.filter((p) => p.needLevel <= level);
+    if (!usable.length) return { serial: 0, list: [] };
+    const [weakest, strongest] = [this.#petLadder[0].power, this.#petLadder.at(-1).power];
+    const target = weakest * (strongest / weakest) ** ((level - usable[0].needLevel) / (MAX_LEVEL - usable[0].needLevel));
+    // Mỗi loài một con: con mạnh nhất trong mức cho phép. Cấp thấp quá mà chưa đủ ba loài thì thêm con yếu nhất của các loài kế tiếp.
+    const suited = new Map(usable.filter((p) => p.power <= target * (1 + 1e-9)).map((p) => [p.family, p]));
+    for (const p of usable) if (suited.size < members.length && !suited.has(p.family)) suited.set(p.family, p);
+    const best = [...suited.values()].sort((a, b) => a.power - b.power);
+    let left = [];
     const list = members.map((id, i) => {
-      const at = Math.min(roots.length - 1, Math.floor(roots.length * growth * (0.8 + random() * 0.2)));
-      const kind = roots[at] + 1 + Math.round(growth * 4);
-      return { uid: i + 1, kind, level: 1 + Math.round(growth * (kinds.get(kind).length - 1)), exp: 0, fed: 0, owner: this.#key(id) };
+      if (!left.length) left = [...best]; // ít loài hơn số người thì cho trùng
+      const from = Math.max(0, left.length - PET_CHOICES);
+      const [pet] = left.splice(from + Math.floor(random() * (left.length - from)), 1);
+      return { uid: i + 1, kind: pet.kind, level: pet.level, exp: 0, fed: 0, owner: this.#key(id) };
     });
     return { serial: list.length, list };
   }

@@ -218,7 +218,7 @@ export async function writeGameFiles(gameFilesDir) {
   await mkdir(path.join(resourceDir, 'ui/newshare'), { recursive: true });
   await writeFile(path.join(resourceDir, 'ui/newshare/CompressXML.swf'), deflateSync(COMPRESS_XML));
 
-  for (const appr of [1, 2, 3, 4, 5, 6, 500, 1028]) {
+  for (const appr of [1, 2, 3, 4, 5, 6, 500, 1028, 50_000]) { // 50000 là linh thú loài 20; loài 1 thì không có hình
     const dir = path.join(resourceDir, 'creature', String(appr));
     await mkdir(dir, { recursive: true });
     for (const file of ['fight.swf', 'd04.swf', 'd51.swf']) await writeFile(path.join(dir, file), '');

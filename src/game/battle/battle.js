@@ -32,6 +32,9 @@ export const EFFECT = {
 const PASSIVE_SURVIVE = 4;
 const PASSIVE_EXPLODE = 5;
 
+/** Loại buff xấu -> [thiên phú làm dễ dính hơn, thiên phú kháng]. */
+const WARDS = { [FUNC.STUN]: ['controlHit', 'resistControl'], [FUNC.SILENCE]: ['silenceHit', 'resistSilence'], [FUNC.DAMAGE_OVER_TIME]: [null, 'resistBleed'] };
+
 const HEAL_EFFECT = 10_004;
 const HP_LOW = 0.5;
 const SUPPORT_CHANCE = 0.5; // tự đánh thì cứ hai lần có chiêu hỗ trợ sẵn sàng, dùng một lần
@@ -556,7 +559,7 @@ export class Battle {
       return;
     }
     let odds = e.chance || 10_000;
-    const [hit, ward] = info.func === FUNC.STUN ? ['controlHit', 'resistControl'] : info.func === FUNC.SILENCE ? ['silenceHit', 'resistSilence'] : [];
+    const [hit, ward] = WARDS[info.func] ?? [];
     if (e.onEnemy) odds += (other.traits[hit] ?? 0) * 10_000;
     const resist = target.sum(RESISTED_BY.get(info.func)) + (target.traits[ward] ?? 0);
     if (e.onEnemy && resist) odds = resist <= 1 ? odds * (1 - resist) : odds - resist;

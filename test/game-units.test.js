@@ -189,6 +189,16 @@ describe('trận đấu', () => {
     assert.ok(resisted.nextTurn().action);
   });
 
+  it('linh thú cho kháng mất máu: đủ 100% thì không dính chảy máu', () => {
+    const bleed = custom([buffEffect(10_002, { onEnemy: true, rounds: 2, value: 0.5, cap: 300 })]);
+    const [plain, warded] = [{}, { traits: { self: { resistBleed: 1 }, team: {} } }].map((extra) => {
+      const b = fight({ reds: [red({ ...TOUGH, ...bleed })], blues: [blue({ ...TOUGH, ...extra })] });
+      useSkill(b);
+      return b.nextTurn().ticks.length;
+    });
+    assert.deepEqual([plain, warded], [1, 0]);
+  });
+
   it('chảy máu và hồi máu theo lượt, có giới hạn, tự hết hạn', () => {
     const b = fight({ reds: [red({ ...TOUGH, ...custom([buffEffect(10_002, { onEnemy: true, rounds: 2, value: 0.5, cap: 300 }), buffEffect(34, { value: 0.1, rounds: 1 })]) })], blues: [blue(TOUGH)] });
     b.red.hp = 1000;

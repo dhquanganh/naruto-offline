@@ -1,4 +1,4 @@
-import { TAG, bitmapShape, buildSwf, parseSwf, symbolsOf, timelineOf } from './swf.js';
+import { TAG, bitmapShape, buildSwf, cropBitmap, parseSwf, symbolsOf, timelineOf } from './swf.js';
 
 /*
  * Launcher của người chơi thiếu hai file chiến đấu cơ bản của một số nhân vật (Konan, Killer Bee...):
@@ -115,5 +115,33 @@ export function buildBattleArt(template, sheets) {
     }
     tags.push(bitmapShape(id, imageIds.get(image), box, { ...box, ...pose }));
   }
+  return buildSwf({ ...swf, tags });
+}
+
+// ---- Chiều ngược lại: có dáng đứng trong trận, thiếu hình trên bản đồ ----
+
+const FOOT = 200; // chân nhân vật nằm ở điểm này trong ảnh bản đồ
+const QUOTE = '(?:"|&quot;)';
+const BOX = new RegExp(`(element dir=${QUOTE}\\d{3}${QUOTE} x=${QUOTE})-?\\d+(${QUOTE} y=${QUOTE})-?\\d+(${QUOTE} width=${QUOTE})\\d+(${QUOTE} height=${QUOTE})\\d+`, 'g');
+
+/**
+ * Vài linh thú (Lục Vĩ, Thất Vĩ...) chỉ có d04.swf: chín ảnh nhìn ngang, gốc tọa độ ở giữa ảnh. Dựng 01.swf hoặc 02.swf dùng chín ảnh đó cho mọi hướng.
+ * template: file cùng tên của một nhân vật khác. Ảnh được cắt bớt viền trong suốt cho nhẹ.
+ */
+export function buildMapArt(template, stance) {
+  const images = parseSwf(stance).tags.filter((t) => t.code === TAG.LOSSLESS2);
+  if (!images.length) throw new Error('dáng đứng không có ảnh');
+  const { box, bodies } = cropBitmap(images.map((t) => t.body));
+  const swf = parseSwf(template);
+  const frames = new Map([...symbolsOf(swf.tags)].map(([name, id]) => [id, Number(/^c\d{3}(\d{2})\.png$/.exec(name)?.[1] ?? 0)]));
+  const place = `$1${box.x + FOOT}$2${box.y + FOOT}$3${box.width}$4${box.height}`;
+  const tags = swf.tags.map((tag) => {
+    if (tag.code === TAG.EDIT_TEXT) return { ...tag, body: Buffer.from(tag.body.toString('latin1').replace(BOX, place), 'latin1') };
+    const frame = tag.code === TAG.JPEG3 || tag.code === TAG.LOSSLESS2 ? frames.get(tag.body.readUInt16LE(0)) : 0;
+    if (!frame) return tag;
+    const body = Buffer.from(bodies[(frame - 1) % bodies.length]);
+    body.writeUInt16LE(tag.body.readUInt16LE(0), 0);
+    return { code: TAG.LOSSLESS2, body };
+  });
   return buildSwf({ ...swf, tags });
 }

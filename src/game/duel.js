@@ -7,7 +7,6 @@ import { award, warning } from './messages.js';
 const TITLE = 'Khiêu chiến';
 const OPEN_LEVEL = 20; // client hiện dòng Đấu tập từ cấp này
 const ANSWER_MS = 30_000; // client tự đóng hộp mời sau chừng này
-const BOT_ANSWER_MS = 2000;
 const SLOWEST_MS = 15_000; // một bên treo máy hay mạng chậm thì bên kia không phải đợi quá lâu
 /** Mã câu cảnh báo trong bảng của game. */
 const [NOT_HERE, BUSY, REFUSED] = [664, 665, 667];
@@ -102,7 +101,7 @@ export class Duel {
   }
 }
 
-/** Lời mời đấu tập của một người chơi, gửi tới người đang đứng cùng nơi. Bot thì luôn nhận lời. */
+/** Lời mời đấu tập của một người chơi, gửi tới người đang đứng cùng nơi. */
 export class DuelDesk {
   constructor(session) {
     Object.assign(this, { session, asked: null, asking: null, timer: null });
@@ -115,27 +114,23 @@ export class DuelDesk {
   request({ cancelOrApply, sceneid }) {
     if (cancelOrApply !== 1) return this.#close();
     const { session } = this;
-    const found = session.game.crowd.find(session, sceneid);
+    const rival = session.game.crowd.find(session, sceneid);
     if (session.character.level < OPEN_LEVEL) return this.#refuse(`Đấu tập mở từ cấp ${OPEN_LEVEL}.`);
     if (this.#busy(session)) return undefined;
-    if (!found) return void session.send(warning(NOT_HERE));
-    if (found.session && this.#busy(found.session)) return void session.send(warning(BUSY));
-    const name = found.bot?.name ?? found.session.character.name;
-    this.asking = found;
-    session.send(invitation(STATUS.ASKING, name));
-    if (found.bot) this.timer = setTimeout(() => this.#fightBot(found.bot), BOT_ANSWER_MS).unref();
-    else {
-      found.session.duels.asked = session;
-      found.session.send(invitation(STATUS.ASKED, session.character.name));
-      this.timer = setTimeout(() => this.#close(), ANSWER_MS).unref();
-    }
+    if (!rival) return void session.send(warning(NOT_HERE));
+    if (this.#busy(rival)) return void session.send(warning(BUSY));
+    this.asking = rival;
+    rival.duels.asked = session;
+    session.send(invitation(STATUS.ASKING, rival.character.name));
+    rival.send(invitation(STATUS.ASKED, session.character.name));
+    this.timer = setTimeout(() => this.#close(), ANSWER_MS).unref();
     return undefined;
   }
 
   /** Đóng lời mời mình đã gửi, ở cả hai bên. */
   #close() {
     clearTimeout(this.timer);
-    const rival = this.asking?.session;
+    const rival = this.asking;
     if (rival?.duels?.asked === this.session) {
       rival.duels.asked = null;
       rival.send(invitation(STATUS.CLOSE));
@@ -151,17 +146,6 @@ export class DuelDesk {
     rival.duels.#close();
     if (refuseOrStart !== 1) rival.send(warning(REFUSED));
     else if (!this.#busy(session) && !this.#busy(rival)) new Duel(rival, session);
-  }
-
-  #fightBot({ rank, name }) {
-    const { session } = this;
-    this.#close();
-    if (session.disposed || this.#busy(session)) return;
-    const done = (result) => () => session.notifyLater(TITLE, `Bạn ${result} ${name}.`);
-    session.fight({
-      foes: session.game.arenaBots.fighters(rank).map((data) => ({ data, ready: true })), background: session.place.map.background,
-      pvp: true, free: true, spoils: () => ({ reward: {}, items: [] }), won: done('đã thắng'), lost: done('chưa thắng được'),
-    });
   }
 
   stop() {

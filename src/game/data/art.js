@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { buildBattleArt } from '../art/battle-art.js';
+import { buildBattleArt, buildMapArt } from '../art/battle-art.js';
 
 export const ACTION_ATTACK = 13;
 
@@ -12,6 +12,9 @@ export const FACING = { RIGHT: 2, FRONT: 4, LEFT: 6 };
 // Khuôn để dựng hình. Naruto luôn có, vì client tải sẵn trước mọi trận.
 const TEMPLATES = [5006, 1028];
 
+/** Vĩ thú lớn và bản nhỏ của nó, theo số đuôi: thiếu hình con này thì mượn hình con kia. */
+export const TWINS = new Map([[50_000, 11_012], ...Array.from({ length: 8 }, (_, i) => [10_013 + i, 11_013 + i])].flatMap(([big, small]) => [[big, small], [small, big]]));
+
 /**
  * Người chơi chỉ có những hình mà launcher từng tải về, nên phải biết nhân vật nào đủ hình để ra trận.
  * Thiếu file chiến đấu cơ bản mà còn hình trên bản đồ, hoặc còn dáng đứng, thì dựng lại được, xem art/battle-art.js.
@@ -20,8 +23,10 @@ export class ArtLibrary {
   #known = new Map();
   #built = new Map();
 
-  constructor(resourceDir) {
+  /** pets: mã hình của các loài linh thú. */
+  constructor(resourceDir, pets = []) {
     this.dir = path.join(resourceDir, 'creature');
+    this.pets = new Set(pets);
   }
 
   #has(appr, file) {
@@ -59,6 +64,33 @@ export class ArtLibrary {
       return buildBattleArt(read(template, file), sheets.map((name) => read(appr, name)));
     } catch {
       return null; // file hỏng hoặc khác định dạng thì coi như không có hình
+    }
+  }
+
+  // ---- Linh thú: chỉ cần dáng đứng trong trận và hình trên bản đồ ----
+
+  isPet = (appr) => this.pets.has(appr);
+  /** Linh thú này có hình để đứng cạnh chủ trong trận không. */
+  canShowPet = (appr) => this.#has(appr, STANCE) || Boolean(this.petFile(appr, STANCE));
+
+  /** File hình thay cho file mà linh thú này thiếu: dựng từ hình khác của chính nó, không thì mượn của con cùng số đuôi. null nếu không có gì dùng được. */
+  petFile(appr, file) {
+    const key = `pet ${appr}/${file}`;
+    if (!this.#built.has(key)) this.#built.set(key, this.#ownPetFile(appr, file) ?? (TWINS.has(appr) ? this.#twinFile(TWINS.get(appr), file) : null));
+    return this.#built.get(key);
+  }
+
+  #twinFile = (twin, file) => (this.#has(twin, file) ? readFileSync(path.join(this.dir, String(twin), file)) : this.#ownPetFile(twin, file));
+
+  #ownPetFile(appr, file) {
+    if (file === STANCE) return this.battleFile(appr, file);
+    const template = TEMPLATES.find((t) => this.#hasAll(t, MAP_FILES));
+    if (!template || !MAP_FILES.includes(file) || !this.#has(appr, STANCE)) return null;
+    const read = (id, name) => readFileSync(path.join(this.dir, String(id), name));
+    try {
+      return buildMapArt(read(template, file), read(appr, STANCE));
+    } catch {
+      return null;
     }
   }
 

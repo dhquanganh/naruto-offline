@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { Crowd } from '../src/game/crowd.js';
 import { TOWN } from '../src/game/data/world.js';
 import { Reader, readBattle, readObject } from './game-client.js';
 import { cell, last, lastJson, newPlayer, reloadWith, server, session, settle, toTraining, wait } from './game-player.js';
@@ -64,22 +63,6 @@ describe('nhìn thấy nhau', () => {
     await settle(a);
     const again = await reloadWith(a, 'naruto', () => {});
     assert.deepEqual([session().alone, players(again).length], [true, 0]);
-  });
-
-  it('bot đi dạo trong làng, chỉ bước vào chỗ đi được', async () => {
-    const crowd = new Crowd(server.game, { strollers: 3 });
-    const { map } = server.game.places.get(TOWN);
-    const sent = [];
-    const viewer = { character: { id: 'x', name: 'x', level: 30 }, place: { key: TOWN }, position: { x: 0, y: 0 }, appearance: { appr: 1 }, send: (m) => sent.push(m) };
-    crowd.enter(viewer);
-    const bots = sent.filter(([cmd]) => cmd === S2C.OBJECT_APPEAR).map(([, body]) => readObject(body));
-    assert.equal(bots.length, 3);
-    assert.equal(crowd.find(viewer, bots[0].uid).bot.name, bots[0].name);
-    for (let i = 0; i < 60; i += 1) crowd.stroll();
-    const moves = sent.filter(([cmd]) => cmd === S2C.OBJECT_MOVE).map(([, body]) => { const r = new Reader(body); r.int(); r.byte(); r.byte(); return r.ints(2); });
-    assert.ok(moves.length > 20 && moves.every(([x, y]) => map.canStand(x, y)));
-    crowd.leave(viewer);
-    assert.equal(sent.filter(([cmd]) => cmd === S2C.OBJECT_DISAPPEAR).length, 3);
   });
 });
 

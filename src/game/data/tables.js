@@ -351,7 +351,7 @@ function parsePets(xml, skillXml) {
     });
   }
   for (const levels of kinds.values()) levels.sort((a, b) => a.level - b.level);
-  const skills = new Map([...records(skillXml, 'Sheet1')].map((r) => ({ id: num(r.skillID), name: r.skillname, prop: { type: num(r.att), value: num(r.num) } })).map((s) => [s.id, s]));
+  const skills = new Map([...records(skillXml, 'Sheet1')].map((r) => ({ id: num(r.skillID), icon: num(r.icon), name: r.skillname, prop: { type: num(r.att), value: num(r.num) } })).map((s) => [s.id, s]));
   return { kinds, skills };
 }
 

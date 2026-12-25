@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import express from 'express';
+import { PET_SKILL_DRAWINGS } from '../src/game/art/substitutes.js';
 import { Icons } from '../src/game/catalog.js';
 import { ITEM } from '../src/game/data/tables.js';
 import { missingArt } from '../src/middlewares/missing-art.js';
@@ -16,7 +18,7 @@ const items = [
 ];
 const data = {
   items: new Map(items.map((i) => [i.id, i])), ninjas: new Map([[900, { id: 900, name: 'Kiba', appr: 5002 }]]),
-  pets: { kinds: new Map([[11_001, [{ name: 'Tiểu Nhất Vĩ(1 sao)', appr: 11_012 }]], [20_001, [{ name: 'Nhất Vĩ(1 sao)', appr: 50_000 }]]]) },
+  pets: { kinds: new Map([[11_001, [{ name: 'Tiểu Nhất Vĩ(1 sao)', appr: 11_012 }]], [20_001, [{ name: 'Nhất Vĩ(1 sao)', appr: 50_000 }]]]), skills: new Map([[1, { id: 1, icon: 1051, prop: { type: 1103, value: 10 } }]]) },
 };
 const portraits = { icon: (appr) => Buffer.from(`mặt ${appr}`) };
 
@@ -30,7 +32,7 @@ describe('icon vật phẩm mà cache không có', () => {
     await mkdir(path.join(resourceDir, 'icon'), { recursive: true });
     for (const id of [500, 501, 508]) await writeFile(path.join(resourceDir, `icon/${id}.png`), `hình ${id}`);
     icons = new Icons({ resourceDir, root: '/cdn', data, recruitable: { canUse: () => true, familyOf: (id) => id }, portraits });
-    const app = express().use(missingArt(dir, { icons, portraits }));
+    const app = express().use(missingArt(dir, { icons, portraits, data }));
     server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   });
   after(async () => {
@@ -45,6 +47,13 @@ describe('icon vật phẩm mà cache không có', () => {
       508: { icon: 508 }, 509: { icon: 508 }, 9004: { drawing: '9004' },
     });
     assert.equal(icons.forGame(77_777), undefined);
+  });
+
+  it('kỹ năng linh thú không còn hình ở cấp nào thì vẽ theo chỉ số nó cộng', async () => {
+    const get = async (id) => { const r = await fetch(`http://127.0.0.1:${server.address().port}/cdn/Resource/icon/petskill/${id}.png`); return r.ok ? Buffer.from(await r.arrayBuffer()) : r.status; };
+    assert.deepEqual(await get(1051), await readFile(new URL('../src/public/icons/dove.png', import.meta.url)));
+    assert.equal(await get(1052), 404, 'không phải kỹ năng nào cả');
+    for (const name of Object.values(PET_SKILL_DRAWINGS)) assert.ok(existsSync(new URL(`../src/public/icons/${name}.png`, import.meta.url)), name);
   });
 
   it('client nhận được ảnh thật ở địa chỉ nó hỏi, trang quản lý dùng cùng một hình', async () => {

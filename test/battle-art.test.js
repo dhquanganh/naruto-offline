@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { buildBattleArt } from '../src/game/art/battle-art.js';
+import { deflateSync, inflateSync } from 'node:zlib';
+import { buildBattleArt, buildMapArt } from '../src/game/art/battle-art.js';
 import { TAG, bitmapShape, buildSwf, parseSwf, symbolsOf, timelineOf } from '../src/game/art/swf.js';
 
 const u16 = (v) => Buffer.from([v & 0xff, v >> 8]);
@@ -59,4 +60,32 @@ describe('dựng hình chiến đấu từ hình trên bản đồ', () => {
     assert.throws(() => buildBattleArt(Buffer.from('không phải swf'), [sheet(1), sheet(2)]));
     assert.throws(() => buildBattleArt(template, [swf([]), swf([])]), /không khớp/);
   });
+});
+
+describe('dựng hình trên bản đồ từ dáng đứng trong trận', () => {
+  /** Ảnh bảng màu 10x8, chỉ có một ô vuông 3x2 không trong suốt, góc trái trên ở (x, 4). */
+  const beast = (id, x) => {
+    const [width, height, row] = [10, 8, 12];
+    const pixels = Buffer.alloc(row * height);
+    for (const y of [4, 5]) pixels.fill(1, y * row + x, y * row + x + 3);
+    const colors = Buffer.from([0, 0, 0, 0, 200, 10, 10, 255]);
+    return { code: TAG.LOSSLESS2, body: Buffer.concat([u16(id), Buffer.from([3]), u16(width), u16(height), Buffer.from([1]), deflateSync(Buffer.concat([colors, pixels]))]) };
+  };
+  const built = parseSwf(buildMapArt(sheet(1), swf([beast(1, 2), beast(3, 4)])));
+
+  it('cắt viền trong suốt chung, đặt chân đúng chỗ ở mọi hướng', () => {
+    const config = built.tags.find((t) => t.code === TAG.EDIT_TEXT).body.toString();
+    const boxes = [...config.matchAll(/x=&quot;(-?\d+)&quot; y=&quot;(-?\d+)&quot; width=&quot;(\d+)&quot; height=&quot;(\d+)/g)].map((m) => m.slice(1).map(Number));
+    assert.deepEqual([boxes.length, ...new Set(boxes.map(String))], [5, '197,200,5,2'], 'hai ảnh nằm trong khoảng x 2-6, y 4-5; giữa ảnh là (5, 4)');
+  });
+
+  it('mọi hướng dùng lần lượt các ảnh, tên lớp giữ nguyên', () => {
+    const images = built.tags.filter((t) => t.code === TAG.LOSSLESS2);
+    assert.deepEqual([images.length, images.map((t) => t.body.readUInt16LE(0))], [45, Array.from({ length: 45 }, (_, i) => i + 1)]);
+    assert.deepEqual(symbolsOf(built.tags), symbolsOf(parseSwf(sheet(1)).tags));
+    const pixels = images.slice(0, 3).map((t) => [...inflateSync(t.body.subarray(8)).subarray(8, 8 + 5)]);
+    assert.deepEqual(pixels, [[1, 1, 1, 0, 0], [0, 0, 1, 1, 1], [1, 1, 1, 0, 0]]);
+  });
+
+  it('dáng đứng không có ảnh thì báo lỗi', () => assert.throws(() => buildMapArt(sheet(1), swf([])), /không có ảnh/));
 });

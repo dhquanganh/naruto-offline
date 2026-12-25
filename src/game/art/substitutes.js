@@ -17,6 +17,18 @@ export function skillIcons(id) {
   return nearest(digits(first, first + 9), id);
 }
 
+/** Năm cấp của một kỹ năng linh thú có mã hình liền nhau. */
+export function petSkillIcons(icon) {
+  const first = icon - ((icon - 1) % 5);
+  return nearest(digits(first, first + 4), icon);
+}
+
+/** Kỹ năng linh thú không còn hình ở cấp nào thì vẽ theo chỉ số nó cộng: mã chỉ số -> hình trong src/public/icons. */
+export const PET_SKILL_DRAWINGS = {
+  1: 'speed', 3: 'heart', 7: 'fist', 9: 'swirl', 11: 'eye', 13: 'swords', 15: 'shield', 17: 'shield', 19: 'shield', 21: 'shield', 23: 'impact', 25: 'rock', 27: 'skull',
+  29: 'butterfly', 31: 'target', 33: 'bricks', 35: 'bow', 45: 'swords', 47: 'shield', 1101: 'chains', 1103: 'dove', 1105: 'mute', 1107: 'bell', 1111: 'sparkles', 1123: 'blood',
+};
+
 /**
  * Icon trang bị có ba kiểu đánh số:
  *   100TSC  bậc T, ô S, màu C       -> cùng món nhưng màu khác

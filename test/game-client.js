@@ -163,7 +163,7 @@ const readNinja = (r) => {
   f.foster = r.ints(4);
   f.gates = readGates(r);
   Object.assign(f, { talents: r.list(() => r.int()), skills: r.list(() => r.int()), pet: r.str() });
-  r.ints(3); // mã và cấp linh thú, số ô ràng buộc
+  [f.petKind, f.petLevel] = r.ints(3); // rồi tới số ô ràng buộc
   f.bonds = r.list(() => ({ use: r.int(), id: r.int() }));
   return f;
 };
@@ -329,7 +329,7 @@ const readFighter = (r) => {
   f.guid = r.str();
   f.capacity = r.int();
   f.skills = r.list(() => ({ id: r.int(), name: r.str(), action: r.int(), icon: r.int(), cost: r.int(), tips: r.str(), cd: r.int(), index: r.int(), active: r.bool(), qte: r.bool() }));
-  if (r.bool()) throw new Error('chưa hỗ trợ linh thú');
+  if (r.bool()) f.pet = { id: r.int(), name: r.str(), level: r.int(), appr: r.int(), props: r.list(() => r.ints(2)) };
   return f;
 };
 const readFeedback = (r) => {

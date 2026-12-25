@@ -80,7 +80,7 @@ describe('chống giả mạo', () => {
       await mkdir(path.dirname(full), { recursive: true });
       await writeFile(full, file);
     };
-    await Promise.all(['icon/skill/10201.png', 'icon/skill/10206.png', 'creature/2/99003.swf', 'creature/1/99003.swf', 'creature/5059/99004.swf', 'icon/100101.png', 'icon/100214.png', 'icon/30205.png', 'icon/160003.png'].map(save));
+    await Promise.all(['icon/skill/10201.png', 'icon/skill/10206.png', 'creature/2/99003.swf', 'creature/1/99003.swf', 'creature/5059/99004.swf', 'creature/10014/99004.swf', 'icon/petskill/7.png', 'icon/100101.png', 'icon/100214.png', 'icon/30205.png', 'icon/160003.png'].map(save));
     const got = async (file) => {
       const res = await get(`/cdn_rus/Resource/${file}?v=1`);
       return res.status === 200 ? res.text() : res.status;
@@ -94,6 +94,9 @@ describe('chống giả mạo', () => {
     assert.equal(await got('creature/5006/99003.swf'), 404);
     assert.equal(await got('creature/5059/99000.swf'), 'creature/5059/99004.swf', 'cỡ khác của cùng nhân vật');
     assert.equal(await got('creature/5059/99003.swf'), 404, 'ảnh nửa người thì không thay bằng ảnh đầu');
+    assert.equal(await got('creature/11014/99002.swf'), 'creature/10014/99004.swf', 'vĩ thú nhỏ mượn hình của vĩ thú lớn cùng số đuôi');
+    assert.equal(await got('icon/petskill/10.png'), 'icon/petskill/7.png', 'kỹ năng linh thú, khác cấp');
+    assert.equal(await got('icon/petskill/11.png'), 404);
     assert.equal(await got('icon/100104.png'), 'icon/100101.png', 'cùng món, màu khác');
     assert.equal(await got('icon/10103.png'), 'icon/100214.png', 'đồ cũ dùng hình cùng ô');
     assert.equal(await got('icon/30207.png'), 'icon/30205.png');

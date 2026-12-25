@@ -50,7 +50,7 @@ export class Team {
     const { self, team } = traitsOf(active, this.game.data.talents);
     const worn = this.inventory.wornBy(id);
     const gear = wornEffects(worn, this.game.data);
-    const traits = { self: combine(self, gear.traits, boost.traits, ...(kekkei?.traitsOf(id, pvp) ?? []), ...(this.session.bonds?.traitsOf(id) ?? [])), team };
+    const traits = { self: combine(self, gear.traits, boost.traits, ...(kekkei?.traitsOf(id, pvp) ?? []), ...(this.session.bonds?.traitsOf(id) ?? []), ...(this.session.pets?.traitsOf(id) ?? [])), team };
     return {
       id,
       ninja,
@@ -64,7 +64,7 @@ export class Team {
       badges: () => [...talentBadges(active, this.game.data), ...gearBadges(gear.effects, this.game.data), ...(kekkei?.rowsOf(id, pvp) ?? []).flatMap((row) => rowBadge(row, this.game.data))],
       worn,
       gates: this.session.gates?.describe(id),
-      pet: this.session.pets?.guidOf(id),
+      pet: this.session.pets?.describe(id),
       bonds: this.session.bonds?.describe(id),
       foster: this.session.foster?.pointsOf(id),
     };
@@ -83,7 +83,7 @@ export class Team {
     return ids.filter(Boolean).map((id) => {
       const { ninja, name, stats, traits, badges } = this.#member(id, undefined, undefined, pvp);
       const fighter = { ...ninja, ...(id === MAIN && this.session.transform?.fighter(ninja)) };
-      return { ...fighter, ...stats, battleId: id, name, level: this.character.level, traits, badges: badges(), loadout: loadoutOf(fighter, this.game, levels) };
+      return { ...fighter, ...stats, battleId: id, name, level: this.character.level, traits, badges: badges(), loadout: loadoutOf(fighter, this.game, levels), pet: this.session.pets?.inBattle(id) };
     });
   }
 

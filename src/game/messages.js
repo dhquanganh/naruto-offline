@@ -31,7 +31,7 @@ function writeRole(w, c, hero, withGuid, status = NO_STATUS) {
 const NO_GATES = { left: 0, gates: [] };
 const NO_POINTS = [0, 0, 0, 0];
 /** member: { id, name, appr, ninja, stats, skills, worn, gates }, xem Team.members. */
-function writeStats(w, { id, name, appr, ninja, stats: s, skills, gates = NO_GATES, pet = '', bonds = [], foster = NO_POINTS }) {
+function writeStats(w, { id, name, appr, ninja, stats: s, skills, gates = NO_GATES, pet = null, bonds = [], foster = NO_POINTS }) {
   w.int(id).str(name).ints(appr, s.hp, s.chakra, ninja.school, s.speed);
   const { body, ninjutsu, genjutsu, special } = ninja.rates;
   w.ints(body, ninjutsu, genjutsu, special);
@@ -43,7 +43,7 @@ function writeStats(w, { id, name, appr, ninja, stats: s, skills, gates = NO_GAT
   w.ints(...foster); // điểm bồi dưỡng, bảng Truyền thừa cần tới
   writeGates(w, gates);
   w.list(ninja.talents, (_, t) => w.int(t)).list(skills, (_, k) => w.int(k));
-  w.str(pet).ints(0, 0); // linh thú
+  w.str(pet?.guid ?? '').ints(pet?.kind ?? 0, pet?.level ?? 0);
   return w.int(bonds.length).list(bonds, (_, b) => w.ints(b.use, b.id));
 }
 

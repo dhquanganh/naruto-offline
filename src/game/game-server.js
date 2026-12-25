@@ -78,15 +78,15 @@ export class GameServer {
   #leafWar = null;
   #tournament = null;
 
-  /** clock: giờ dùng cho sự kiện hằng tuần và ngày lễ; test đặt cố định để kết quả không đổi theo ngày chạy. strollers: số bot đi dạo trong làng. */
-  constructor({ data, resourceDir, places, allowedHosts, onUnknown = () => {}, clock = Date.now, strollers }) {
+  /** clock: giờ dùng cho sự kiện hằng tuần và ngày lễ; test đặt cố định để kết quả không đổi theo ngày chạy. */
+  constructor({ data, resourceDir, places, allowedHosts, onUnknown = () => {}, clock = Date.now }) {
     this.data = data;
     this.clock = clock;
-    this.art = new ArtLibrary(resourceDir);
+    this.art = new ArtLibrary(resourceDir, [...data.pets.kinds.values()].map(([row]) => row.appr));
     this.portraits = new Portraits(resourceDir);
     this.recruitable = new Recruitable(data, this.art);
     this.settings = new EventSettings(this);
-    this.crowd = new Crowd(this, { strollers });
+    this.crowd = new Crowd();
     this.herald = new Herald(this);
     this.dictionary = new Dictionary(this, resourceDir);
     // Thư mục game nằm trong thư mục web, nên tên của nó cũng là địa chỉ, ví dụ /cdn_rus.
@@ -176,7 +176,6 @@ export class GameServer {
   /** Dừng server. Vị trí của người đang chơi được lưu ngay, trước khi database đóng. */
   async close() {
     const closed = new Promise((resolve) => this.server.close(resolve));
-    this.crowd.stop();
     this.herald.stop();
     for (const [socket, session] of this.#connections) {
       session.dispose();

@@ -138,3 +138,45 @@ export function bitmapShape(id, bitmapId, { width, height }, { x, y, dx = 0, dy 
     body: Buffer.concat([u16(id), rect.end(), Buffer.from([1, SMOOTH_BITMAP]), u16(bitmapId), matrix.end(), Buffer.from([0]), path.end()]),
   };
 }
+
+const PALETTE = 3;
+/** Thẻ DefineBitsLossless2: { width, height, colors, step, row, data }. step: số byte một điểm ảnh; row: số byte một hàng, bảng màu thì hàng chẵn 4 byte. */
+function readBitmap(body) {
+  const [format, width, height] = [body[2], body.readUInt16LE(3), body.readUInt16LE(5)];
+  const indexed = format === PALETTE;
+  const data = inflateSync(body.subarray(indexed ? 8 : 7));
+  const colors = indexed ? data.subarray(0, (body[7] + 1) * 4) : Buffer.alloc(0);
+  return { format, width, height, colors, step: indexed ? 1 : 4, row: indexed ? (width + 3) & ~3 : width * 4, data: data.subarray(colors.length) };
+}
+
+/** Cắt viền trong suốt chung của nhiều ảnh cùng cỡ. box: khung còn lại, tính từ giữa ảnh. bodies: thân thẻ của từng ảnh đã cắt. */
+export function cropBitmap(tags) {
+  const images = tags.map(readBitmap);
+  let [left, top, right, bottom] = [Infinity, Infinity, -1, -1];
+  for (const { width, height, colors, step, row, data } of images) {
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const at = y * row + x * step;
+        if (!(step === 1 ? colors[data[at] * 4 + 3] : data[at])) continue; // bảng màu ghi độ đục ở cuối, ảnh màu đầy đủ ghi ở đầu
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+    }
+  }
+  if (right < 0) throw new Error('ảnh trống');
+  const [width, height] = [right - left + 1, bottom - top + 1];
+  const bodies = images.map(({ format, colors, step, row, data }) => {
+    const newRow = step === 1 ? (width + 3) & ~3 : width * step;
+    const pixels = Buffer.alloc(newRow * height);
+    for (let y = 0; y < height; y += 1) data.copy(pixels, y * newRow, (top + y) * row + left * step, (top + y) * row + (right + 1) * step);
+    const head = Buffer.alloc(step === 1 ? 8 : 7);
+    head[2] = format;
+    head.writeUInt16LE(width, 3);
+    head.writeUInt16LE(height, 5);
+    if (step === 1) head[7] = colors.length / 4 - 1;
+    return Buffer.concat([head, deflateSync(Buffer.concat([colors, pixels]))]);
+  });
+  return { box: { x: left - images[0].width / 2, y: top - images[0].height / 2, width, height }, bodies };
+}

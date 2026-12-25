@@ -1,6 +1,6 @@
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
-import { statsOfProp } from './equipment.js';
+import { statsOfProp, traitsOfProps } from './equipment.js';
 import { MAIN_FIGHTER_ID } from './messages.js';
 
 const FEATURE = 'bonds';
@@ -14,8 +14,6 @@ const NOT_MET = 0;
 const READY = 1;
 const ACTIVE = 2;
 const WORN = 3; // đang gắn cho một người: nút "Đang dùng", bấm vào thì client mở đúng người đó
-const RATE = 10_000;
-const TRAITS = { 1101: 'controlHit', 1103: 'resistControl', 1105: 'silenceHit', 1107: 'resistSilence' };
 
 /** Ràng buộc: có đủ những nhẫn giả của một nhóm thì kích hoạt được, rồi gắn cho một nhẫn giả để cộng chỉ số. Bảng jiban.xml. */
 export class Bonds {
@@ -55,8 +53,7 @@ export class Bonds {
     return bonus;
   }
 
-  /** Khống chế và câm lặng không phải chỉ số mà là tỉ lệ dùng lúc ra trận. Trả về một mảng túi thuộc tính. */
-  traitsOf = (id) => this.#worn(id).flatMap((bond) => bond.props).filter(({ type }) => TRAITS[type]).map(({ type, value }) => ({ [TRAITS[type]]: value / RATE }));
+  traitsOf = (id) => traitsOfProps(this.#worn(id).flatMap((bond) => bond.props));
 
   /** Ba ô để ghi trong thông tin nhẫn giả: [{ use, id }]. */
   describe = (id) => this.#slots(id).map((slot) => ({ use: slot > 0 ? USED : slot, id: Math.max(0, slot) }));

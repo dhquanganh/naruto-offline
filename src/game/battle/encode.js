@@ -29,7 +29,8 @@ function writeFighter(w, { spec, base, hp, maxHp, energy, slots, id }, guid) {
   w.ints(base.specialAttack, base.specialDefense, base.crit, base.toughness, base.hit, base.dodge, base.block, base.pierce, base.lethal);
   w.str(guid).ints(guid ? slots.length : SKILL_CAPACITY, slots.length);
   slots.forEach((slot, i) => writeSlot(w, slot, i));
-  w.bool(false); // linh thú
+  w.bool(Boolean(spec.pet));
+  if (spec.pet) w.int(spec.pet.id).str(spec.pet.name).ints(spec.pet.level, spec.pet.appr).list(spec.pet.props, (_, p) => w.ints(p.type, p.value));
 }
 
 const writeChange = (w, battle, { redDead = false, blueDead = false } = {}) =>

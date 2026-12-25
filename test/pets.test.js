@@ -4,8 +4,8 @@ import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { FRUIT, feedPrice } from '../src/game/pets.js';
 import { MATE, MATE_NEXT, PET_SHARD } from './fixtures.js';
-import { Reader, readRole } from './game-client.js';
-import { newPlayer, reloadWith, saved } from './game-player.js';
+import { Reader, readBattle, readObject, readRole } from './game-client.js';
+import { newPlayer, reloadWith, saved, server, session } from './game-player.js';
 
 const CONTRACT = 295_034;
 const state = () => JSON.parse(sql("SELECT data FROM character_features WHERE feature = 'pets'").get().data);
@@ -56,6 +56,37 @@ describe('linh thú', () => {
     const swapped = await act(again, C2S.PET_BIND, { guid: 'pet-2', fightid: 1 });
     assert.deepEqual(swapped.map((p) => p.wearer), [0, 1], 'mỗi người một linh thú');
     assert.deepEqual((await act(again, C2S.PET_UNBIND, { guid: 'pet-2' })).map((p) => p.wearer), [0, 0]);
+  });
+
+  it('bảng Nhân vật ghi đúng loài và cấp; ra trận thì thú đứng cạnh chủ, loài không có hình thì thôi', async () => {
+    const c = await player({ mate: true, pets: [{ kind: 20_005, level: 3, owner: 1 }, { owner: MATE }] });
+    const fighters = readRole(c.role).fighters;
+    assert.deepEqual([1, MATE].map((id) => fighters.find((f) => f.id === id)).map((f) => [f.pet, f.petKind, f.petLevel]), [['pet-1', 20_005, 3], ['pet-2', 1001, 1]]);
+    const [main, mate] = session().team.battleSpecs({ ids: [1, MATE] });
+    assert.deepEqual([main.pet.id, main.pet.level, main.pet.appr, mate.pet], [20_005, 3, 50_000, null]);
+    assert.ok(Math.abs(main.traits.self.controlHit - 0.0005) < 1e-9, 'thuộc tính 1101 tính trên 10.000');
+    session().fight({ foes: [{ data: session().team.battleSpecs({ ids: [MATE] })[0], ready: true }], background: '7', spoils: () => ({ reward: {}, items: [] }), won() {} });
+    const { start } = readBattle(await c.expect(S2C.BATTLE_DATA));
+    assert.deepEqual([start.red[0].pet.id, start.red[0].pet.props, start.blue[0].pet], [20_005, [[3, 3000], [1101, 5]], undefined]);
+  });
+
+  it('vĩ thú thiếu hình thì mượn của con cùng số đuôi, con khác thì không', () => {
+    const { art } = server.game;
+    assert.deepEqual([50_000, 11_012, 11_013, 10_002].map(art.canShowPet), [true, true, false, false]);
+    assert.ok(Buffer.isBuffer(art.petFile(11_012, 'd04.swf')));
+    assert.deepEqual([art.petFile(10_002, 'd04.swf'), art.isPet(10_002), art.isPet(500)], [null, true, false]);
+  });
+
+  it('nút cạnh ảnh đại diện cất thú đi rồi thả ra, chỉ số không đổi, và được nhớ', async () => {
+    const c = await player({ pets: [{ owner: 1 }] });
+    const shown = () => readObject(c.history.findLast((m) => m.cmd === S2C.OBJECT_CHANGE).body).pet;
+    const hp = session().team.members[0].stats.hp;
+    await act(c, C2S.PET_SHOW, { show: false });
+    assert.deepEqual([shown(), session().team.members[0].stats.hp], [null, hp]);
+    const again = await reloadWith(c, 'naruto', () => {});
+    assert.equal(again.self.pet, false);
+    again.send(C2S.PET_SHOW, { show: true });
+    assert.deepEqual(readObject(await again.expect(S2C.OBJECT_CHANGE)).pet.ids, [10_002, 1001, 1]);
   });
 
   it('nhẫn giả thăng cấp thì linh thú vẫn theo', async () => {
