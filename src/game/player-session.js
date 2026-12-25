@@ -311,6 +311,7 @@ export class PlayerSession {
     [C2S.RENAME]: this.#rename,
     [C2S.MERGE_ALL_GEMS]: (data) => this.workshop?.mergeAll(data),
     [C2S.GUARD_INVITE]: (data) => this.escort?.invite(data),
+    [C2S.GUARD_REPLY]: (data) => this.escort?.reply(data),
     [C2S.GUARD_CANCEL]: () => this.escort?.dismiss(),
     [C2S.GUIDE_SEEN]: (data) => this.guide?.mark(data),
     [C2S.RAID_FIGHT]: ({ id }) => this.battle || this.raids?.fight(id),

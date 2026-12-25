@@ -134,6 +134,7 @@ describe('nông trại bạn bè', () => {
     const silver = saved('naruto').silver;
     for (const pos of [0, 0, 1, 8]) await act(thief, C2S.FARM_ACT, { dotype: 6, targetname: 'sasuke', pos });
     assert.equal(saved('naruto').silver - silver, seen.fields[0].sellmoney);
+    assert.deepEqual(thief.history.filter((m) => m.cmd === S2C.SYSTEM_MESSAGE).map((m) => JSON.parse(m.body.toString()).index), [16_009, 16_008], 'hái rồi; đang được bảo vệ');
     assert.deepEqual([last(thief, S2C.FARM_FIELD).fieldinfo.leftfruitnum, last(owner, S2C.FARM_FIELD).fieldinfo.leftfruitnum, last(owner, S2C.FARM_FIELD).fieldinfo.maxfruitnum], [9, 9, 10]);
     assert.deepEqual([last(thief, S2C.FARM_STATUS).farmpt, last(thief, S2C.FARM_STATUS).farmexp], [95, 3]);
     await act(owner, C2S.FARM_LOGS, { queryname: 'sasuke' });

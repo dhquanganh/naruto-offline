@@ -4,7 +4,7 @@ import { DO, EMPTY, FIELD_LEVELS, GROWING, HOUR, RIPE, WITHERED, canPick, cropOf
 import { BotHost, playerFarm } from './farm-hosts.js';
 import { today } from './features.js';
 import { expUnit } from './formulas.js';
-import { awardHint } from './messages.js';
+import { awardHint, warning } from './messages.js';
 import { thingsOf } from './rewards.js';
 
 const FEATURE = 'farm';
@@ -27,6 +27,8 @@ const EARN = { WORK: 5, HARVEST: 10, STEAL: 3 };
 const LOG = { HARVEST: 6, LEVEL: 10, CHEST: 11 };
 const LOG_MOST = 30;
 const LOG_SILVER = -2;
+/** Mã câu cảnh báo trong bảng của game. */
+const [NOTHING_LEFT, PROTECTED, STOLEN] = [16_006, 16_008, 16_009];
 const NEW_FARM = { level: 1, exp: 0, energy: ENERGY_MAX, chest: false };
 
 /** Nông trại: trồng quả nuôi linh thú, cây kinh nghiệm, ghé ruộng bạn bè để làm giúp hay hái trộm. Giá và phần thưởng là ƯỚC LƯỢNG. */
@@ -238,7 +240,7 @@ export class Farm {
     if (!field) return;
     if (type === DO.HARVEST) {
       const crop = this.#cropOf(field, host);
-      if (!canPick(field, crop, this.name, this.now())) return void this.session.notify('Nông trại', field.thieves?.includes(this.name) ? 'Bạn đã hái trộm ô này rồi.' : 'Ô này chưa hái trộm được.');
+      if (!canPick(field, crop, this.name, this.now())) return void this.session.send(warning(field.thieves?.includes(this.name) ? STOLEN : field.state === RIPE && this.now() < protectedUntil(field) ? PROTECTED : NOTHING_LEFT));
       if (!this.#spendEnergy(buyEnergy)) return;
       const cut = steal(field, crop, this.name);
       this.#take(cut);

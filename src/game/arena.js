@@ -1,4 +1,4 @@
-import * as characterModel from '../models/character.model.js';
+import * as featureModel from '../models/feature.model.js';
 import { DID } from './activity.js';
 import * as msg from './arena-messages.js';
 import { pointsOf, titleOf } from './arena-bots.js';
@@ -10,8 +10,9 @@ import { ARENA_POINTS_LIMIT } from './data/holidays.js';
 import { today } from './features.js';
 import { expUnit, monsterReward } from './formulas.js';
 import { NEWS } from './herald.js';
-import { awardHint, fightRefused } from './messages.js';
+import { awardHint, fightRefused, letter } from './messages.js';
 import { thingsOf } from './rewards.js';
+import { characterNamed, characterOf, editAway, playing, rivalOf, teamOf } from './rivals.js';
 import { sessionFor } from './roster.js';
 import { plainName } from './text.js';
 import { PERK } from './vip.js';
@@ -37,8 +38,16 @@ export const refreshPrice = (used) => 2 + 2 * used; // theo công thức của c
 /** Điểm được khi thắng và mất khi thua, tùy đối thủ hơn hay kém mình bao nhiêu điểm. */
 export const pointsWon = (own, other) => clamp(20 + (other - own) / 20, 8, 80);
 export const pointsLost = (own, other) => clamp(12 - (other - own) / 40, 3, 20);
+/** Điểm của người bị thách đấu. */
+const changeFor = (own, { held, points }) => (held ? DEFENDED : -pointsLost(own, points));
 
-/** Đấu trường của một người chơi, tranh hạng với các tài khoản bot (arena-bots.js). */
+const DEFENDED = 5; // điểm khi chặn được người tới thách đấu
+const PLAYERS_DEALT = 2; // mỗi lượt đối thủ có tối đa mấy người thật
+const TOO_STRONG = 1.5; // không xếp người thật mạnh hơn mình chừng này lần
+const LETTER = { LOST: 1000, WON: 1001 };
+const LETTER_WAIT_MS = 8000; // đợi giao diện của client dựng xong
+
+/** Đấu trường của một người chơi, tranh hạng với các tài khoản bot (arena-bots.js) và những người chơi khác. Đối thủ là { rank } nếu là bot, { player } nếu là người thật. */
 export class Arena {
   constructor(session, { now = Date.now, random = Math.random } = {}) {
     Object.assign(this, { session, now, random, features: session.features, bots: session.game.arenaBots, title: null });
@@ -50,15 +59,23 @@ export class Arena {
 
   // ---- Thứ hạng ----
 
-  /** 1 là đứng đầu. Bằng điểm với bot thì người chơi đứng trên. */
-  get rank() {
+  /** Những người chơi khác đã từng đánh ở đấu trường: [{ id, points }]. */
+  #others = () => featureModel.everyone(FEATURE).filter(({ id, data }) => id !== this.session.character.id && data.fights > 0).map(({ id, data }) => ({ id, points: data.points }));
+
+  /** Có bao nhiêu bot trên mức điểm này. Bằng điểm thì người chơi đứng trên. */
+  #botsAbove(points) {
     let above = 0;
-    while (above < BOT_COUNT && pointsOf(above + 1) > this.state.points) above += 1;
-    return above + 1;
+    while (above < BOT_COUNT && pointsOf(above + 1) > points) above += 1;
+    return above;
   }
 
-  /** Hạng hiện trên bảng của một bot, sau khi chèn người chơi vào. */
-  #placeOf = (botRank) => botRank + Number(botRank >= this.rank);
+  /** 1 là đứng đầu. */
+  get rank() { return this.#rankAt(this.state.points); }
+  #rankAt = (points, others = this.#others()) => 1 + this.#botsAbove(points) + others.filter((o) => o.points > points).length;
+
+  /** Hạng hiện trên bảng của một bot, sau khi chèn những người chơi vào. Mình thì lúc nào cũng tính, kể cả khi chưa đánh trận nào. */
+  #placeOf = (botRank) => botRank + [this.state, ...this.#others()].filter(({ points }) => points >= pointsOf(botRank)).length;
+  #placeOfPlayer = (id, points) => this.#botsAbove(points) + 1 + [{ id: this.session.character.id, points: this.state.points }, ...this.#others()].filter((o) => o.id !== id && o.points > points).length;
   get #titleId() { return titleOf(this.state.points); }
   get #hasJoined() { return this.state.fights > 0; }
 
@@ -85,7 +102,7 @@ export class Arena {
       state.hpAt += healed * REGEN_MS;
       for (const id of Object.keys(state.hp)) state.hp[id] = Math.min(FULL, state.hp[id] + healed);
     }
-    if (!state.opponents.length || now >= state.freshAt) this.#deal();
+    if (!state.opponents.length || now >= state.freshAt || state.opponents.some((o) => o.player && !characterOf(o.player))) this.#deal();
   }
 
   // ---- Đối thủ ----
@@ -98,7 +115,17 @@ export class Arena {
     for (const part of [0.75, 0.85, 0.92, 0.97, 1.05]) add(Math.round(rank * (part + this.random() * 0.04)));
     for (let away = 1; picked.length < OPPONENTS; away += 1) { add(rank + away); if (picked.length < OPPONENTS) add(rank - away); }
     const wanted = [Math.round(rank * 0.6), rank - 1, rank + 1].concat(Array.from({ length: BOT_COUNT }, (_, i) => i + 1)).find((r) => r >= 1 && r <= BOT_COUNT && !picked.includes(r));
-    Object.assign(this.state, { opponents: picked.slice(0, OPPONENTS).map((r) => ({ rank: r, beaten: false })), wanted: { rank: wanted, beaten: false }, freshAt: this.now() + REFRESH_MS });
+    const players = this.#pickPlayers();
+    Object.assign(this.state, { opponents: [...picked.slice(0, OPPONENTS - players.length).map((r) => ({ rank: r, beaten: false })), ...players], wanted: { rank: wanted, beaten: false }, freshAt: this.now() + REFRESH_MS });
+  }
+
+  /** Người thật có sức gần mình nhất. */
+  #pickPlayers() {
+    const { session } = this;
+    const mine = session.team?.score ?? 0;
+    return this.#others().map(({ id }) => ({ id, rival: rivalOf(session.game, id) })).filter(({ rival }) => rival?.character.level >= OPEN_LEVEL)
+      .map(({ id, rival }) => ({ id, score: rival.team.score })).filter(({ score }) => score <= mine * TOO_STRONG)
+      .sort((a, b) => Math.abs(a.score - mine) - Math.abs(b.score - mine)).slice(0, PLAYERS_DEALT).map(({ id }) => ({ player: id, beaten: false }));
   }
 
   /** Đổi lượt đối thủ khác, tốn nguyên bảo. */
@@ -120,12 +147,26 @@ export class Arena {
 
   #hpOf = (id) => Math.floor(this.state.hp[id] ?? FULL);
 
-  #cardOf({ rank, beaten = false }) {
-    const bot = this.bots.get(rank);
-    const { points } = this.state;
+  /** Bot hoặc người thật, null nếu nhân vật đó không còn. */
+  #personOf({ rank, player }) {
+    if (rank) {
+      const bot = this.bots.get(rank);
+      return { ...bot, school: bot.hero.school, place: this.#placeOf(rank) };
+    }
+    const rival = rivalOf(this.session.game, player);
+    if (!rival) return null;
+    const { character: c, team, transform, features } = rival;
+    const hero = rival.game.data.ninjas.get(c.heroId);
+    const { points } = features.get(FEATURE, { points: START_POINTS });
+    return { guid: c.id, name: c.name, sex: c.sex, appr: transform.form?.appr ?? hero.appr, school: hero.school, level: c.level, score: team.score, points, place: this.#placeOfPlayer(c.id, points) };
+  }
+
+  #cardOf(target) {
+    const person = this.#personOf(target);
+    const titleId = titleOf(person.points);
     return {
-      ...bot, place: this.#placeOf(rank), title: this.#titleName(titleOf(bot.points)), school: bot.hero.school, boost: this.#boost(titleOf(bot.points)), nextBoost: this.#boost(titleOf(bot.points) + 1),
-      won: this.#pointsFor(bot.points), lost: pointsLost(points, bot.points), beaten,
+      ...person, title: this.#titleName(titleId), boost: this.#boost(titleId), nextBoost: this.#boost(titleId + 1),
+      won: this.#pointsFor(person.points), lost: pointsLost(this.state.points, person.points), beaten: target.beaten ?? false,
     };
   }
 
@@ -173,10 +214,12 @@ export class Arena {
 
   /** Những người đứng đầu, có cả người chơi nếu đủ cao. */
   #sendRanking() {
-    const { session, rank } = this;
-    const list = Array.from({ length: RANKING_SIZE }, (_, i) => this.#cardOf({ rank: i + 1 }));
-    if (rank <= RANKING_SIZE && this.#hasJoined) list.splice(rank - 1, 0, this.#ownCard());
-    session.send(msg.arenaRanking(list.slice(0, RANKING_SIZE).map((card) => ({ card, prize: this.#prizeOf(card.place) })), session.game.itemMsg));
+    const { session } = this;
+    const list = [
+      ...Array.from({ length: RANKING_SIZE }, (_, i) => ({ rank: i + 1, points: pointsOf(i + 1) })), ...this.#others().map(({ id, points }) => ({ player: id, points })),
+      ...(this.#hasJoined ? [{ own: true, points: this.state.points }] : []),
+    ].sort((a, b) => b.points - a.points || Number(Boolean(a.rank)) - Number(Boolean(b.rank))).slice(0, RANKING_SIZE);
+    session.send(msg.arenaRanking(list.map((entry) => (entry.own ? this.#ownCard() : this.#cardOf(entry))).map((card) => ({ card, prize: this.#prizeOf(card.place) })), session.game.itemMsg));
   }
 
   #ownCard() {
@@ -200,7 +243,7 @@ export class Arena {
 
   #showPlayer(name) {
     const { game } = this.session;
-    const character = characterModel.listActive().find((c) => c.name === name);
+    const character = characterNamed(name);
     if (!character) return false;
     const { character: c, team, transform, features } = sessionFor(game, character);
     const { points = 0, fights = 0 } = features.get(FEATURE, {});
@@ -225,8 +268,9 @@ export class Arena {
   challenge({ guid, iswanted }) {
     this.#refresh();
     const rank = this.bots.rankOfGuid(guid);
-    const target = iswanted ? this.state.wanted : this.state.opponents.find((o) => o.rank === rank);
-    if (!target || target.rank !== rank || target.beaten) return this.#refuse();
+    const isHere = (o) => (rank ? o.rank === rank : o.player === guid);
+    const target = [iswanted ? this.state.wanted : this.state.opponents].flat().find(isHere);
+    if (!target || target.beaten) return this.#refuse();
     return this.#fight(target, { wanted: Boolean(iswanted) });
   }
 
@@ -234,8 +278,8 @@ export class Arena {
   challengeRanked({ attack }) {
     this.#refresh();
     const rank = this.bots.rankOfGuid(attack);
-    if (!rank || rank > RANKING_SIZE) return this.#refuse();
-    return this.#fight({ rank, beaten: false }, {});
+    if (rank ? rank > RANKING_SIZE : !this.#others().some((o) => o.id === attack)) return this.#refuse();
+    return this.#fight(rank ? { rank, beaten: false } : { player: attack, beaten: false }, {});
   }
 
   #refuse(why = 'Đối thủ này không còn trong danh sách.') {
@@ -247,18 +291,19 @@ export class Arena {
     const { session, state } = this;
     if (this.#level < OPEN_LEVEL) return this.#refuse(`Đấu trường mở từ cấp ${OPEN_LEVEL}.`);
     if (session.team.formation.filter(Boolean).every((id) => this.#hpOf(id) <= 0)) return this.#refuse('Cả đội đã hết máu. Chờ hồi máu, dùng thuốc, hoặc trả nguyên bảo.');
-    const bot = this.bots.get(target.rank);
-    const delta = { won: this.#pointsFor(bot.points), lost: pointsLost(state.points, bot.points) };
+    const rival = this.#personOf(target);
+    if (!rival) return this.#refuse();
+    const delta = { won: this.#pointsFor(rival.points), lost: pointsLost(state.points, rival.points) };
     return session.fight({
-      foes: this.bots.fighters(target.rank).map((data) => ({ data, ready: true })),
+      foes: target.rank ? this.bots.fighters(target.rank).map((data) => ({ data, ready: true })) : teamOf(rivalOf(session.game, target.player)),
       background: String(BACKGROUND),
       red: (spec) => this.#hpOf(spec.battleId) > 0 && { ...spec, startHp: Math.max(1, Math.round((spec.hp * this.#hpOf(spec.battleId)) / FULL)) },
       always: true,
       pvp: true,
       spoils: (battle) => this.#spoils(battle.result === RED_WIN, wanted, target),
       award: (reward, items, itemMsg) => msg.arenaAward(reward, items, session.battle.result === RED_WIN ? delta.won : -delta.lost, itemMsg),
-      won: (battle) => this.#after(battle, bot, target, delta.won, wanted),
-      lost: (battle) => this.#after(battle, bot, target, -delta.lost, wanted),
+      won: (battle) => this.#after(battle, rival, target, delta.won, wanted),
+      lost: (battle) => this.#after(battle, rival, target, -delta.lost, wanted),
     });
   }
 
@@ -281,7 +326,7 @@ export class Arena {
     return given;
   }
 
-  #after(battle, bot, target, change, wanted) {
+  #after(battle, rival, target, change, wanted) {
     const { session, state } = this;
     const won = change > 0;
     const before = { title: this.#titleId, joined: this.#hasJoined };
@@ -303,7 +348,8 @@ export class Arena {
     }
     achievements?.streak('arenaLosses', !won);
     if (state.opponents.every((o) => o.beaten)) this.#deal();
-    this.#report({ name: bot.name, own: true, won, points: change, before: rank });
+    this.#report({ name: rival.name, own: true, won, points: change, before: rank });
+    if (target.player) this.#tellDefender(target.player, !won);
     this.#save();
     session.activity?.record(DID.ARENA);
     session.story?.happened('arena');
@@ -321,11 +367,44 @@ export class Arena {
     if (this.reported) this.session.send(msg.arenaReport(report));
   }
 
+  // ---- Bị người thật thách đấu ----
+
+  #tellDefender(id, held) {
+    const { session, state } = this;
+    const visit = { name: session.character.name, held, points: state.points };
+    const defender = playing(session.game, id);
+    if (defender) defender.arena.defended(visit);
+    else editAway(id, FEATURE, (away) => {
+      const change = changeFor(away.points, visit);
+      const report = { at: Math.floor(this.now() / 1000), name: visit.name, own: false, won: held, points: change, place: 0, trend: 0 };
+      return { ...away, points: Math.max(LOWEST_POINTS, away.points + change), reports: [...away.reports, report].slice(-REPORTS), away: (away.away ?? 0) + change };
+    });
+  }
+
+  /** visit: { name, held: có chặn được không, points: điểm của người tới }. */
+  defended({ name, held, points }) {
+    const { rank, state } = this;
+    const change = changeFor(state.points, { held, points });
+    state.points = Math.max(LOWEST_POINTS, state.points + change);
+    this.#report({ name, own: false, won: held, points: change, before: rank });
+    this.#save();
+    this.session.team.sendWallet();
+  }
+
+  /** Lúc vắng mặt có người thật tới đánh: báo tổng số điểm đã đổi bằng thư của game. */
+  #tellVisits() {
+    const { away = 0 } = this.state;
+    if (!away) return;
+    this.state.away = 0;
+    this.session.later(() => this.session.send(letter(away > 0 ? LETTER.WON : LETTER.LOST, away)), LETTER_WAIT_MS);
+  }
+
   // ---- Lúc vắng mặt ----
 
   /** Bot đứng gần tới thách đấu khi người chơi không có mặt: cứ 6 giờ một người, tối đa ba. */
   catchUp() {
     const { state, session } = this;
+    this.#tellVisits();
     const visits = Math.min(3, Math.floor((this.now() - state.seenAt) / (6 * HOUR)));
     state.seenAt = this.now();
     if (!this.#hasJoined || this.#level < OPEN_LEVEL || visits < 1) return this.#save();
@@ -337,7 +416,7 @@ export class Arena {
       const battle = new Battle({ red: session.team.battleSpecs({ pvp: true }), blue: this.bots.fighters(attacker), arts: session.team.battleArts(), data: session.game.data });
       battle.finish();
       const won = battle.result === RED_WIN;
-      const change = won ? 5 : -pointsLost(state.points, bot.points);
+      const change = changeFor(state.points, { held: won, points: bot.points });
       state.points = Math.max(LOWEST_POINTS, state.points + change);
       this.#report({ name: bot.name, own: false, won, points: change, before: rank });
     }

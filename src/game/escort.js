@@ -1,4 +1,5 @@
-import { PURSE_MAX } from '../services/character.service.js';
+import * as featureModel from '../models/feature.model.js';
+import { PURSE_MAX, addReward } from '../services/character.service.js';
 import { DID } from './activity.js';
 import { Battle, RED_WIN } from './battle/battle.js';
 import { BASE_REWARD, FAST_PRICE_MAX, GUARD_TIMES, LANDS, MAX_ROBBED, OPEN_LEVEL, PATHS, RAID_CHANCE, ROBBERIES, ROB_SHARE, SHIPS, TREASURE_RATES } from './data/escort.js';
@@ -7,7 +8,9 @@ import { BOT_COUNT, ELITE_BOTS } from './data/arena.js';
 import { profileOf } from './arena-bots.js';
 import * as escortMsg from './escort-messages.js';
 import { monsterReward } from './formulas.js';
-import { awardHint } from './messages.js';
+import { Features } from './features.js';
+import { awardHint, letter } from './messages.js';
+import { characterNamed, characterOf, editAway, playing, rivalOf, teamOf } from './rivals.js';
 import { PERK } from './vip.js';
 
 const FEATURE = 'escort';
@@ -16,7 +19,14 @@ const REFRESH_MS = 60_000; // lúc đang mở bảng thì thuyền mới ra khơ
 const LEVELS_AROUND = 6;
 const FRESH = { voyage: null, losses: 0, clean: 0 };
 
+const GUARD_SHARE = 0.1; // phần uy danh của chuyến đi mà người thật đi hộ tống được nhận
+const REMEMBERED = 20;
+/** Thư có sẵn trong bảng của game. */
+const LETTER = { ROBBED: 201, HELD: 202, INVITED: 203 };
+
 const guardKey = (name) => `guard:${name}`;
+const GUARD_TRIPS = 'guardTrips'; // số chuyến người thật đã đi hộ tống cho người khác trong ngày
+const shipKey = ({ guid, start }) => `${guid}@${start}`;
 const pathOf = (id) => PATHS.find((p) => p.id === id);
 const landOf = (id) => LANDS.find((l) => l.id === id);
 /** Thời điểm tới từng chặng, tính bằng giây kể từ lúc rời bến. */
@@ -92,11 +102,24 @@ export class Escort {
       escorts: this.#escortsLeft, robberies: this.#robberiesLeft, fastPrice: voyage ? fastPrice(this.#endOf(voyage) - this.#seconds()) : 0, paths: PATHS, lands: LANDS, ships: SHIPS,
     }));
     const { guilds, arenaBots } = session.game;
-    const own = voyage && { ...voyage, guid: c.id, name: c.name, level: c.level, guild: guilds.of(c.id)?.name, guardGuid: voyage.guard ? arenaBots.get(arenaBots.rankOfName(voyage.guard)).guid : '' };
+    const guardRank = arenaBots.rankOfName(voyage?.guard);
+    const own = voyage && { ...voyage, guid: c.id, name: c.name, level: c.level, guild: guilds.of(c.id)?.name, guardGuid: guardRank ? arenaBots.get(guardRank).guid : characterNamed(voyage.guard)?.id ?? '' };
     session.send(escortMsg.escortShips(own, this.fleet.map((s) => ({ ...s, guild: guilds.of(s.guid)?.name }))));
   }
 
-  // ---- Thuyền của bot ----
+  // ---- Thuyền của người khác ----
+
+  /** Thuyền đang chạy của những người chơi thật mà mình chưa cướp. */
+  #realShips(now) {
+    const { character, game } = this.session;
+    return featureModel.everyone(FEATURE).filter(({ id, data }) => id !== character.id && data.voyage && this.#endOf(data.voyage) > now).flatMap(({ id }) => {
+      const owner = characterOf(id);
+      const voyage = (playing(game, id)?.escort?.state ?? featureModel.list(id).get(FEATURE)).voyage;
+      if (!owner || !voyage) return [];
+      const { path, ship, treasure, start } = voyage;
+      return [{ player: id, guid: id, name: owner.name, level: owner.level, path, ship, treasure: Math.max(1, treasure), start, robbed: Number(this.state.robbed?.includes(shipKey({ guid: id, start })) ?? false) }];
+    });
+  }
 
   /** Bot ngang cấp người chơi, trừ mười người mạnh nhất. */
   #rivals() {
@@ -114,7 +137,8 @@ export class Escort {
   #refill() {
     const now = this.#seconds();
     const own = this.state.voyage?.path;
-    this.fleet = this.fleet.filter((s) => s.path !== own && this.#endOf(s) > now);
+    const real = [...new Map(this.#realShips(now).filter((s) => s.path !== own).map((s) => [s.path, s])).values()];
+    this.fleet = [...real, ...this.fleet.filter((s) => !s.player && s.path !== own && this.#endOf(s) > now && !real.some((r) => r.path === s.path))];
     for (const path of PATHS) {
       if (path.id === own || this.fleet.some((s) => s.path === path.id)) continue;
       const { rank, guid, name, level } = this.#anyRival();
@@ -136,30 +160,71 @@ export class Escort {
     session.team.inventory.take(token.item, 1);
     this.features.use('escort');
     state.voyage = { ship, path: path.id, treasure: 0, start: this.#seconds(), robbed: 0, events: this.#plan(path), guard: this.guard ?? '' };
-    if (this.guard) this.features.use(guardKey(this.guard));
+    if (this.guard) this.#useGuard(this.guard);
     this.guard = null;
     this.#save();
     this.#schedule();
     this.send();
   }
 
-  /** Mời một người bạn đi hộ tống chuyến sắp tới. Bot nhận lời ngay. */
+  /** Mời một người bạn đi hộ tống chuyến sắp tới. Bot nhận lời ngay, người thật thì nhận được thư và tự trả lời. */
   invite({ guardname: name }) {
     const { session } = this;
     if (this.state.voyage || !session.friends.has(name)) return;
-    if (!session.game.arenaBots.rankOfName(name)) return void session.notify('Hộ tống', 'Người này đang bận, hãy mời người khác.');
+    const friend = this.#friend(name);
+    if (!session.game.arenaBots.rankOfName(name) && !friend) return void session.notify('Hộ tống', `${name} không ở trong game, hoặc chưa kết bạn lại với bạn.`);
     if (this.guardsLeft(name) <= 0) return void session.notify('Hộ tống', `${name} hôm nay đã đi đủ ${GUARD_TIMES} chuyến.`);
+    this.inviting = friend ? name : null;
+    if (friend) return void friend.send(letter(LETTER.INVITED, session.character.name));
     this.guard = name;
     session.send(escortMsg.guardAnswer(true));
   }
-  dismiss() { this.guard = null; }
-  guardsLeft = (name) => (this.session.game.arenaBots.rankOfName(name) ? GUARD_TIMES - this.features.used(guardKey(name)) : 0);
+  dismiss() { Object.assign(this, { guard: null, inviting: null }); }
+
+  /** Người thật đang chơi và cũng coi mình là bạn. */
+  #friend(name) {
+    const { game, character } = this.session;
+    const friend = game.players().find((s) => s.character.name === name);
+    return friend?.friends?.has(character.name) ? friend : null;
+  }
+
+  /** Trả lời thư mời của người khác. */
+  reply({ invitedname, isagree }) {
+    const { session } = this;
+    const host = session.game.players().find((s) => s.character.name === invitedname)?.escort;
+    if (host?.inviting !== session.character.name) return void session.notify('Hộ tống', 'Lời mời này đã hết hạn.');
+    host.inviting = null;
+    if (isagree) host.guard = session.character.name;
+    else host.session.notify('Hộ tống', `${session.character.name} không đi được.`);
+    host.session.send(escortMsg.guardAnswer(isagree === true));
+  }
+
+  guardsLeft(name) {
+    if (this.session.game.arenaBots.rankOfName(name)) return GUARD_TIMES - this.features.used(guardKey(name));
+    const guard = characterNamed(name);
+    return guard ? GUARD_TIMES - this.#featuresOf(guard).used(GUARD_TRIPS) : 0;
+  }
+
+  #featuresOf = ({ id }) => playing(this.session.game, id)?.features ?? new Features(id);
+  #useGuard(name) {
+    if (this.session.game.arenaBots.rankOfName(name)) return this.features.use(guardKey(name));
+    const guard = characterNamed(name);
+    return guard && this.#featuresOf(guard).use(GUARD_TRIPS);
+  }
+
+  /** Sức của người đi hộ tống, 0 nếu không có ai. */
+  #guardScore(name) {
+    const { game } = this.session;
+    const rank = game.arenaBots.rankOfName(name);
+    if (rank) return game.arenaBots.get(rank).score;
+    const guard = name && characterNamed(name);
+    return guard ? rivalOf(game, guard.id).team.score : 0;
+  }
 
   /** Người hộ tống ra tay trước: hơn kẻ cướp càng nhiều thì càng dễ đuổi được. */
-  #guarded(voyage, raider) {
-    const { arenaBots } = this.session.game;
-    const rank = voyage.guard ? arenaBots.rankOfName(voyage.guard) : 0;
-    return rank > 0 && this.random() < 1 / (1 + (arenaBots.get(raider).score / arenaBots.get(rank).score) ** 2);
+  #guarded(voyage, raiderScore) {
+    const score = this.#guardScore(voyage.guard);
+    return score > 0 && this.random() < 1 / (1 + (raiderScore / score) ** 2);
   }
 
   /** Định trước mọi việc sẽ xảy ra, để thoát game giữa chừng thì chuyến đi vẫn chạy tiếp. at: giây kể từ lúc rời bến. */
@@ -203,7 +268,7 @@ export class Escort {
 
   #happen(voyage, { treasure, raider }) {
     if (treasure) voyage.treasure = Math.max(voyage.treasure, treasure);
-    else if (voyage.robbed < MAX_ROBBED && !this.#guarded(voyage, raider)) this.#defend(voyage, raider);
+    else if (voyage.robbed < MAX_ROBBED && !this.#guarded(voyage, this.session.game.arenaBots.get(raider).score)) this.#defend(voyage, raider);
   }
 
   /** Bot chặn cướp: hai đội tự đánh, thua thì mất một phần hàng. */
@@ -235,9 +300,22 @@ export class Escort {
       voyage.robbed && `Trên đường bị cướp ${voyage.robbed} lần.`,
       full && `Uy danh đã chạm mức tối đa ${count(PURSE_MAX)}, phần dư bị bỏ. Hãy dùng bớt.`,
     ].filter(Boolean).join('<br>'));
+    this.#payGuard(voyage, cargo);
     session.activity?.record(DID.ESCORT);
     session.achievements?.count('escort');
     session.achievements?.streak('cleanEscort', !voyage.robbed);
+  }
+
+  /** Người thật đi hộ tống được chia một phần uy danh, kể cả khi đã thoát game. */
+  #payGuard({ guard }, { fame }) {
+    const { game, character: owner } = this.session;
+    const character = guard && !game.arenaBots.rankOfName(guard) && characterNamed(guard);
+    if (!character) return;
+    const reward = { fame: Math.round(fame * GUARD_SHARE) };
+    const session = playing(game, character.id);
+    if (!session) return void addReward(character, reward);
+    session.reward(reward);
+    session.notifyLater('Hộ tống', `Thuyền của ${owner.name} đã về bến, bạn được chia ${count(reward.fame)} uy danh.`);
   }
 
   /** Trả nguyên bảo để thuyền về ngay. */
@@ -263,10 +341,21 @@ export class Escort {
     if (!target || this.#endOf(target) <= this.#seconds()) return void session.notify('Cướp thất bại', 'Thuyền này đã cập bến.');
     if (target.robbed) return void session.notify('Cướp thất bại', 'Bạn đã cướp thuyền này rồi.');
     if (!this.#robberiesLeft) return;
+    const owner = target.player ? rivalOf(game, target.player) : null;
+    const voyage = target.player && (owner?.escort?.state ?? owner?.features.get(FEATURE))?.voyage;
+    if (target.player && (voyage?.start !== target.start || voyage.robbed >= MAX_ROBBED)) return void session.notify('Cướp thất bại', 'Thuyền này đã cập bến, hoặc không còn gì để cướp.');
     this.features.use('rob');
+    if (owner && this.#guarded(voyage, session.team.score)) {
+      this.#remember(target);
+      this.#tellOwner(target, false, {});
+      session.notify('Cướp thất bại', `${voyage.guard} đi hộ tống thuyền này đã đuổi bạn đi.`);
+      return void this.send();
+    }
     const cargo = shareOf(cargoOf(target, Math.min(this.#level, target.level)), ROB_SHARE * this.#eventRate);
     const after = (won) => () => {
       if (won) target.robbed += 1;
+      if (owner) this.#remember(target);
+      if (owner) this.#tellOwner(target, won, cargo);
       session.send(escortMsg.escortRobbed({ attacker: { guid: session.character.id, name: session.character.name }, defender: target, won }));
       session.send(escortMsg.escortCounts(session.character.id, this.#robberiesLeft, this.#escortsLeft));
       session.activity?.record(DID.ROB);
@@ -276,8 +365,32 @@ export class Escort {
       this.send();
     };
     session.fight({
-      foes: game.arenaBots.fighters(target.rank).map((data) => ({ data, ready: true })), background: BACKGROUND, pvp: true,
+      foes: owner ? teamOf(owner) : game.arenaBots.fighters(target.rank).map((data) => ({ data, ready: true })), background: BACKGROUND, pvp: true,
       spoils: () => ({ reward: cargo, items: session.festival?.coins(COINS.ROB) ?? [] }), won: after(true), lost: after(false),
     });
+  }
+  /** Mỗi thuyền của người thật chỉ gặp một lần. */
+  #remember(target) {
+    target.robbed = 1;
+    this.state.robbed = [...(this.state.robbed ?? []), shipKey(target)].slice(-REMEMBERED);
+    this.#save();
+  }
+
+  #tellOwner({ player, start }, won, cargo) {
+    const { session } = this;
+    const { id: guid, name } = session.character;
+    const owner = playing(session.game, player);
+    if (owner?.escort) owner.escort.raided({ guid, name }, won, cargo);
+    else if (won) editAway(player, FEATURE, (state) => (state.voyage?.start === start ? { ...state, voyage: { ...state.voyage, robbed: state.voyage.robbed + 1 } } : state));
+  }
+
+  /** Một người chơi khác vừa tới cướp thuyền của mình. */
+  raided(thief, won, cargo) {
+    const { session, state } = this;
+    if (won && state.voyage) state.voyage.robbed += 1;
+    this.#save();
+    session.send(won ? letter(LETTER.ROBBED, thief.name, count(cargo.fame), count(cargo.silver)) : letter(LETTER.HELD, thief.name));
+    session.send(escortMsg.escortRobbed({ attacker: thief, defender: { guid: session.character.id, name: session.character.name }, won }));
+    this.send();
   }
 }

@@ -42,7 +42,7 @@ export class Friends {
     const { transform, features } = sessionFor(this.session.game, character);
     const hero = data.ninjas.get(character.heroId);
     return {
-      playername: name, level: character.level, sex: character.sex, online: Boolean(this.#playing(name)), appr: transform.form?.appr ?? hero.appr, leftescortguardnum: 0,
+      playername: name, level: character.level, sex: character.sex, online: Boolean(this.#playing(name)), appr: transform.form?.appr ?? hero.appr, leftescortguardnum: Math.max(0, this.session.escort?.guardsLeft(name) ?? 0),
       otherfriend: features.get(FEATURE, EMPTY).friends.includes(this.session.character.name),
     };
   }

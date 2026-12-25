@@ -5,7 +5,7 @@ import { C2S, S2C } from '../src/game/commands.js';
 import { Crowd } from '../src/game/crowd.js';
 import { TOWN } from '../src/game/data/world.js';
 import { Reader, readBattle, readObject } from './game-client.js';
-import { cell, last, newPlayer, reloadWith, server, session, settle, toTraining, wait } from './game-player.js';
+import { cell, last, lastJson, newPlayer, reloadWith, server, session, settle, toTraining, wait } from './game-player.js';
 
 const players = (c, from = 0) => c.history.slice(from).filter((m) => m.cmd === S2C.OBJECT_APPEAR).map((m) => readObject(m.body)).filter((o) => o.type === 1);
 const gone = (c, from) => c.history.slice(from).filter((m) => m.cmd === S2C.OBJECT_DISAPPEAR).map((m) => new Reader(m.body)).map((r) => [r.byte(), r.int()]).filter(([type]) => type === 1).map(([, uid]) => uid);
@@ -103,7 +103,7 @@ describe('đấu tập', () => {
     await settle(b);
     await settle(a);
     assert.equal(status(a)[0], 3);
-    assert.match(JSON.stringify(a.history.at(-1).body.toString()) + a.history.map((m) => m.body.toString()).join(''), /đã từ chối/);
+    assert.equal(lastJson(a, S2C.SYSTEM_MESSAGE).index, 667, 'câu "đã từ chối" trong bảng của game');
     assert.equal(session().battle, null);
   });
 
@@ -165,6 +165,7 @@ describe('đấu tập', () => {
     const again = await grown(a, 'naruto', 20);
     again.send(C2S.DUEL_ASK, { cancelOrApply: 1, sceneid: 12345 });
     await settle(again);
+    assert.equal(lastJson(again, S2C.SYSTEM_MESSAGE).index, 664);
     assert.equal(status(again), undefined);
   });
 });

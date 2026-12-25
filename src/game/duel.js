@@ -2,13 +2,15 @@ import { Battle, ENEMY_BATTLE_ID } from './battle/battle.js';
 import { encodeArtAck, encodeSkillAck, encodeStart, encodeTurn } from './battle/encode.js';
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
-import { award } from './messages.js';
+import { award, warning } from './messages.js';
 
 const TITLE = 'Khiêu chiến';
 const OPEN_LEVEL = 20; // client hiện dòng Đấu tập từ cấp này
 const ANSWER_MS = 30_000; // client tự đóng hộp mời sau chừng này
 const BOT_ANSWER_MS = 2000;
 const SLOWEST_MS = 15_000; // một bên treo máy hay mạng chậm thì bên kia không phải đợi quá lâu
+/** Mã câu cảnh báo trong bảng của game. */
+const [NOT_HERE, BUSY, REFUSED] = [664, 665, 667];
 const STATUS = { ASKING: 1, ASKED: 2, CLOSE: 3 };
 
 const invitation = (status, name = '') => [S2C.DUEL_STATUS, new BinaryWriter().int(status).str(name).end()];
@@ -116,8 +118,8 @@ export class DuelDesk {
     const found = session.game.crowd.find(session, sceneid);
     if (session.character.level < OPEN_LEVEL) return this.#refuse(`Đấu tập mở từ cấp ${OPEN_LEVEL}.`);
     if (this.#busy(session)) return undefined;
-    if (!found) return this.#refuse('Người này không còn ở đây.');
-    if (found.session && this.#busy(found.session)) return this.#refuse('Người này đang bận.');
+    if (!found) return void session.send(warning(NOT_HERE));
+    if (found.session && this.#busy(found.session)) return void session.send(warning(BUSY));
     const name = found.bot?.name ?? found.session.character.name;
     this.asking = found;
     session.send(invitation(STATUS.ASKING, name));
@@ -147,7 +149,7 @@ export class DuelDesk {
     if (!rival) return;
     this.asked = null;
     rival.duels.#close();
-    if (refuseOrStart !== 1) rival.notify(TITLE, `${session.character.name} đã từ chối.`);
+    if (refuseOrStart !== 1) rival.send(warning(REFUSED));
     else if (!this.#busy(session) && !this.#busy(rival)) new Duel(rival, session);
   }
 

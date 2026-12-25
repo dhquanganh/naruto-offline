@@ -283,6 +283,12 @@ export const updateTask = ({ quest, progress, goal }) => [
 ];
 
 export const playDrama = (id) => [S2C.PLAY_DRAMA, { dId: id, fa: false }];
+const [WARNING, LETTER] = [1, 4];
+const systemMessage = (type) => (index, ...param) => [S2C.SYSTEM_MESSAGE, { type, index, param: param.map(String) }];
+/** Dòng cảnh báo ngắn tự tắt, và thư hiện thành biểu tượng ở mép dưới màn hình. Câu chữ nằm trong bảng của game, chọn theo index. */
+export const warning = systemMessage(WARNING);
+export const letter = systemMessage(LETTER);
+
 export const messageBox = (title, tell) => [S2C.MESSAGE_BOX, { title, tell }];
 
 /** Cấp và quyền lợi VIP, theo VipPropertySrvPtl. next: kinh nghiệm cần để lên cấp kế tiếp; perk(mã) trả về giá trị ở cấp hiện tại. */

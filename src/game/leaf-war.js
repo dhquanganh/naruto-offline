@@ -5,9 +5,12 @@ import { RED_WIN } from './battle/battle.js';
 import { LEAF_WAR, POWER_UP } from './data/leaf-war.js';
 import { fightRefused, writeAward } from './messages.js';
 import { thingsOf } from './rewards.js';
+import { characterOf, editAway, playing, rivalOf, teamOf } from './rivals.js';
 
 const FEATURE = 'leafWar';
 const FULL = 10_000;
+const MEET_PLAYER = 0.35; // khả năng gặp người thật khi phe kia có người ngang tầm
+const LEVELS_APART = 20;
 const BACKGROUND = '1001';
 const MINUTE = 60_000;
 const STAGE = { WAITING: 0, FIGHTING: 1 };
@@ -98,6 +101,8 @@ export class LeafWar {
 
   /** Đối thủ ở phe kia, cấp gần nhất trong số đang rảnh. */
   rivalOf(field, person) {
+    const players = [...field.players.values()].filter((p) => p.camp !== person.camp && Math.abs(p.level - person.level) <= LEVELS_APART && characterOf(p.guid));
+    if (players.length && this.random() < MEET_PLAYER) return pickOne(players, this.random);
     const near = field.bots.filter((b) => b.camp !== person.camp).sort((a, b) => Math.abs(a.level - person.level) - Math.abs(b.level - person.level));
     return pickOne(near.slice(0, 5), this.random);
   }
@@ -161,7 +166,10 @@ export class LeafWarDesk {
   open() {
     const field = this.war.field();
     if (!field || this.session.character.level < this.#rules.level) return void this.session.notify('Đại chiến Làng Lá', 'Chiến trường chưa mở, hoặc bạn chưa đủ cấp.');
+    const isNew = !field.players.has(this.session.character.id);
     this.me = this.war.join(this.session);
+    const { streak, best } = this.#state(field);
+    if (isNew) Object.assign(this.me, { streak, best }); // server vừa khởi động lại giữa lượt
     this.#show(field);
     if (!this.watching) this.#follow();
   }
@@ -226,11 +234,12 @@ export class LeafWarDesk {
     if (!field || !this.me || session.battle) return this.#refuse('Chiến trường đã đóng.');
     const state = this.#state(field);
     const rival = war.rivalOf(field, this.me);
+    const person = rival.rank ? null : rivalOf(session.game, rival.guid);
     const hpOf = (id) => state.hp[id] ?? FULL;
     const bonus = { attack: POWER_UP.attack * state.power, special: POWER_UP.specialAttack * state.power };
     let prize = null;
     return session.fight({
-      foes: session.game.arenaBots.fighters(rival.rank).map((data) => ({ data, ready: true })),
+      foes: person ? teamOf(person) : session.game.arenaBots.fighters(rival.rank).map((data) => ({ data, ready: true })),
       background: BACKGROUND,
       red: (spec) => hpOf(spec.battleId) > 0 && {
         ...spec, startHp: Math.max(1, Math.round((spec.hp * hpOf(spec.battleId)) / FULL)), attack: spec.attack.map((v) => v + bonus.attack), specialAttack: spec.specialAttack + bonus.special,
@@ -238,7 +247,7 @@ export class LeafWarDesk {
       always: true,
       pvp: true,
       spoils: (battle) => {
-        prize = fightPrize(this.#rules, session.character.level, state.streak + 1, battle.result === RED_WIN);
+        prize = fightPrize(this.#rules, session.character.level, this.me.streak + 1, battle.result === RED_WIN);
         return { reward: prize, items: [] };
       },
       won: (battle) => this.#after(field, state, rival, battle, true, () => prize),
@@ -248,7 +257,6 @@ export class LeafWarDesk {
 
   #after(field, state, rival, battle, won, prize) {
     const { me, war, session } = this;
-    me.streak = state.streak;
     const result = won ? war.settle(me, rival) : war.settle(rival, me);
     // Thua thì được chữa lành để vào lại; thắng thì máu còn bao nhiêu giữ bấy nhiêu.
     state.hp = won ? Object.fromEntries(battle.teams.red.map((f) => [f.id, Math.floor((f.hp / f.maxHp) * FULL)])) : {};
@@ -260,9 +268,23 @@ export class LeafWarDesk {
     const reward = prize();
     for (const key of ['silver', 'fame']) state.earned[key] += reward[key];
     this.#save(state);
+    if (!rival.rank) this.#tellRival(field, rival, !won);
     session.sendProgress();
     this.#report({ winner: won ? me : rival, loser: won ? rival : me, ...result, reward });
     this.#show(field);
+  }
+
+  /** Người thật ở phe kia vừa bị mình gặp: thành tích của họ cũng đổi, dù họ có đang ở trong game hay không. */
+  #tellRival(field, rival, won) {
+    const change = (state) => (state.key !== field.key ? state : { ...state, streak: rival.streak, best: Math.max(state.best, rival.best), [won ? 'won' : 'lost']: state[won ? 'won' : 'lost'] + 1 });
+    const other = playing(this.session.game, rival.guid);
+    if (other) other.leafWar.met(field, change);
+    else editAway(rival.guid, FEATURE, change);
+  }
+
+  met(field, change) {
+    this.#save(change(this.#state(field)));
+    if (this.watching && !this.session.battle) this.#show(field);
   }
 
   /** Lượt vừa tham gia đã kết thúc: ba người có chuỗi thắng dài nhất được thêm quà. */
