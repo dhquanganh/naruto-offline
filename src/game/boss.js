@@ -11,6 +11,8 @@ const MINUTE = 60_000;
 const REVIVE_MS = 30_000;
 const POTION_MS = 60_000;
 const JUMP_MS = 15_000;
+const COUNTDOWN_SLACK = 1000; // client tự đếm ngược từng giây tròn nên có thể về 0 sớm hơn server chừng này
+const JUMP_BESIDE = 4; // ô; dịch chuyển tới cạnh chỗ boss hay đứng. Đứng trùng ô với boss thì nút tìm boss của client gọi vòng vô tận
 const CHEER_ARCANA = 25;
 const CHEER = { specialAttack: 500, attack: 300 }; // ghi trong lời mô tả nút cổ vũ
 const CHEER_MAX = 10;
@@ -149,9 +151,22 @@ export class BossEvent {
       .map((b) => ({ data: this.#data(b), at: place.map.nearest(spots[b.spot % spots.length], area), bossIndex: b.i })));
   }
 
+  /**
+   * Cả đội gục thì phải có giờ hồi sinh, tới giờ thì đầy máu. Gọi trước mọi việc cần biết máu đội: client đếm ngược xong là
+   * cho đánh ngay, có khi trước cả lần hỏi trạng thái tiếp theo; và đổi đội hình cũng có thể chỉ còn lại toàn người đã gục.
+   */
+  #rest() {
+    const { state } = this;
+    if (state.reviveAt && state.reviveAt - this.#time() <= COUNTDOWN_SLACK) Object.assign(state, { team: {}, reviveAt: 0 });
+    else if (!state.reviveAt && this.#team().every((f) => f.hp <= 0)) state.reviveAt = this.#time() + REVIVE_MS;
+    else return;
+    this.#save();
+  }
+
   send() {
     const { state, session } = this;
     if (!state.bosses.length) return;
+    this.#rest();
     const shown = [...session.monsters.values()];
     state.bosses.forEach((boss, i) => {
       const { x, y } = shown.find((m) => m.bossIndex === i) ?? session.position;
@@ -172,9 +187,9 @@ export class BossEvent {
     const { session, state } = this;
     if (!this.#window()) return this.#close();
     const boss = state.bosses[monster.bossIndex];
-    if (this.#left(state.reviveAt) || !boss || boss.hp <= 0) return undefined;
+    this.#rest();
+    if (state.reviveAt || !boss || boss.hp <= 0) return this.send();
     const startHp = Object.fromEntries(this.#team().map((f) => [f.id, f.hp]));
-    if (Object.values(startHp).every((hp) => hp <= 0)) return undefined;
     const before = boss.hp;
     let spoils;
     return session.fight({
@@ -231,7 +246,7 @@ export class BossEvent {
     boss.hp = foe.hp;
     for (const id of Object.keys(state.team)) if (!session.team.has(Number(id))) delete state.team[id];
     for (const f of battle.teams.red) state.team[f.id] = f.hp / f.maxHp;
-    if (this.#team().every((f) => f.hp <= 0)) state.reviveAt = this.#time() + REVIVE_MS;
+    this.#rest();
     const fled = FLEE_AT.find((mark) => was > mark && percent() <= mark);
     if (boss.hp <= 0) this.#killed(boss);
     else if (fled) {
@@ -303,7 +318,8 @@ export class BossEvent {
     this.#save();
     const { map, spawn } = this.session.place;
     const { spots } = this.rules;
-    this.session.teleport(map.nearest(spots[Math.floor(this.random() * spots.length)], map.connected(spawn)));
+    const [x, y] = spots[Math.floor(this.random() * spots.length)];
+    this.session.teleport(map.nearest([x - JUMP_BESIDE, y], map.connected(spawn)));
     this.send();
   }
 
@@ -315,14 +331,10 @@ export class BossEvent {
     session.send(msg.cheered(state.cheers));
   }
 
-  /** Client hỏi đều đặn khi đang ở trên bản đồ của boss; cũng là lúc kiểm tra hết giờ và hồi sinh xong. */
+  /** Client hỏi đều đặn khi đang ở trên bản đồ của boss; cũng là lúc kiểm tra hết giờ. */
   poll() {
     if (!this.#here || this.session.battle) return;
     if (!this.#window()) return void this.#close();
-    if (this.state.reviveAt && !this.#left(this.state.reviveAt)) {
-      Object.assign(this.state, { team: {}, reviveAt: 0 });
-      this.#save();
-    }
     this.send();
   }
 }

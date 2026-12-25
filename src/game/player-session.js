@@ -296,6 +296,7 @@ export class PlayerSession {
     this.workshop = null;
     this.place = null;
     this.position = null;
+    this.leftFrom = null; // chỗ đứng ngay trước khi dịch chuyển
     this.townPosition = null; // chỉ vị trí trong làng được lưu lại
     this.monsters = new Map();
     this.npcs = new Map();
@@ -483,6 +484,7 @@ export class PlayerSession {
     const place = this.game.places.get(key);
     const { map } = place;
     const saved = key === TOWN ? this.townPosition : null;
+    this.leftFrom = null;
     this.position = saved && map.canStand(saved.x, saved.y) ? saved : cellCenter(...place.spawn);
     this.place = place;
     if (key === TOWN) this.townPosition = this.position;
@@ -536,6 +538,7 @@ export class PlayerSession {
 
   /** Đưa nhân vật tới một ô khác trên bản đồ đang đứng. */
   teleport([x, y]) {
+    this.leftFrom = this.position;
     this.position = cellCenter(x, y);
     this.send(msg.adjustSelf(PLAYER_UID, this.position));
   }
@@ -616,6 +619,11 @@ export class PlayerSession {
 
   #move({ x, y, pet }) {
     if (pet || this.battle || !this.position) return;
+    if (this.leftFrom) {
+      const from = ({ x: a, y: b }) => Math.hypot(a - x, b - y);
+      if (from(this.leftFrom) < from(this.position)) return; // client báo trễ chỗ đứng trước khi dịch chuyển
+      this.leftFrom = null;
+    }
     if (!Number.isFinite(x) || !Number.isFinite(y) || !this.place.map.canStand(x, y)) {
       this.send(msg.adjustSelf(PLAYER_UID, this.position));
       return;
@@ -825,10 +833,11 @@ export class PlayerSession {
   // ---- Trận đấu ----
 
   #startBattle({ id }) {
+    if (this.battle || !this.story) return;
     const monster = this.monsters.get(id);
-    if (this.battle || !this.story || !monster?.alive) return;
-    if (this.#distanceTo(monster) > FIGHT_RANGE) return;
-    this.#fight(monster);
+    if (monster?.alive && this.#distanceTo(monster) <= FIGHT_RANGE) this.#fight(monster);
+    // Client coi như đang đánh từ lúc gửi yêu cầu. Không báo lại thì nó kẹt luôn: không đánh được nữa, nút đóng bản đồ cũng không chạy.
+    if (!this.battle) this.send(msg.fightRefused());
   }
 
   /** Phân cảnh tự gọi trận đấu, dù nhân vật đang đứng ở đâu. Từ chối thì client kẹt trong phân cảnh. */

@@ -207,6 +207,9 @@ const disappear = (type) => (uid) => [S2C.OBJECT_DISAPPEAR, new BinaryWriter().b
 export const monsterDisappear = disappear(TYPE_MONSTER);
 export const npcDisappear = disappear(TYPE_NPC);
 
+/** Từ chối một yêu cầu đánh, để client thôi chờ. Đấu trường và quái trên bản đồ dùng chung. */
+export const fightRefused = () => [S2C.FIGHT_REFUSED, { why: true }];
+
 export const adjustSelf = (uid, { x, y }) => [S2C.OBJECT_ADJUST, new BinaryWriter().int(uid).byte(TYPE_PLAYER).byte(4).ints(x, y).end()];
 
 /** items: mảng { item, count }. */

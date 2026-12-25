@@ -173,6 +173,44 @@ describe('boss thế giới', () => {
     assert.ok(tell.includes(`${award.silver} bạc`), tell);
   });
 
+  it('cả đội gục thì có giờ hồi sinh, tới giờ là đánh được ngay dù client chưa kịp hỏi lại trạng thái', async () => {
+    let c = await player();
+    await arrive(c);
+    // Cả đội gục mà không còn giờ hồi sinh nào: từng kẹt ở đây mãi.
+    c = await reloadWith(c, 'naruto', () => change({ team: { 1: 0 }, reviveAt: 0 }));
+    await ask(c, '@desert_enter');
+    await c.json(S2C.SCENE_INFO);
+    const { info, team, timers } = await poll(c);
+    assert.equal(team[0].hp, 0);
+    assert.ok(timers.rcdt > 25 && timers.rcdt <= 30, `đồng hồ ${timers.rcdt}`);
+    c.send(C2S.MOVE_END, { x: info.x, y: info.y, at: '0', pet: false });
+    c.send(C2S.BATTLE_REQUEST, { id: 1000, drama: 0 });
+    assert.deepEqual(await c.json(S2C.FIGHT_REFUSED), { why: true });
+
+    const { desert } = server.game.sessionOf(sql('SELECT id FROM users').get().id);
+    desert.state.reviveAt = Date.now() + 500; // client làm tròn giây nên đã đếm về 0
+    const { start } = await fight(c, info);
+    assert.equal(start.red[0].hp, start.red[0].maxHp);
+  });
+
+  it('dịch chuyển không rơi trúng chỗ boss, và chỗ đứng cũ client báo trễ thì bỏ qua', async () => {
+    const c = await player({ gold: 20 });
+    const { info } = await arrive(c);
+    const session = server.game.sessionOf(sql('SELECT id FROM users').get().id);
+    const old = { ...session.position };
+    session.desert.random = () => 0; // chỗ của boss đầu tiên
+    c.send(C2S.BOSS_JUMP);
+    c.send(C2S.MOVE_END, { ...old, at: '0', pet: false });
+    await poll(c);
+    const away = Math.hypot(session.position.x - info.x, session.position.y - info.y);
+    assert.ok(away >= 100 && away <= 250, `cách boss ${away}`);
+    c.send(C2S.MOVE_END, { x: info.x - 50, y: info.y, at: '0', pet: false });
+    await poll(c);
+    assert.equal(session.position.x, info.x - 50);
+    c.send(C2S.LEAVE_SCENE, {});
+    assert.equal((await c.json(S2C.SCENE_INFO)).ui, 1);
+  });
+
   it('hạ boss thì nhận thưởng lớn, boss không còn trên bản đồ', async () => {
     let c = await player();
     await arrive(c);

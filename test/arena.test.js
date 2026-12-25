@@ -102,7 +102,7 @@ describe('đấu trường', () => {
     assert.equal((await c.json(S2C.ARENA_REPORT)).againstName, target.name);
     if (result === 0) {
       c.send(C2S.ARENA_CHALLENGE, { guid: target.guid, iswanted: false });
-      await c.expect(S2C.ARENA_REFUSED);
+      await c.expect(S2C.FIGHT_REFUSED);
     }
   });
 
@@ -112,9 +112,9 @@ describe('đấu trường', () => {
     assert.notEqual(result, 0, 'hạng nhất không dễ thế');
     assert.equal(state().hp[1], 0);
     c.send(C2S.ARENA_CHALLENGE_RANKED, { attack: 'bot-1' });
-    await c.expect(S2C.ARENA_REFUSED);
+    await c.expect(S2C.FIGHT_REFUSED);
     c.send(C2S.ARENA_CHALLENGE_RANKED, { attack: 'bot-400' });
-    await c.expect(S2C.ARENA_REFUSED);
+    await c.expect(S2C.FIGHT_REFUSED);
   });
 
   it('bảng xếp hạng chèn người chơi vào đúng chỗ', async () => {

@@ -8,7 +8,7 @@ import { COINS } from './data/festival.js';
 import { ARENA_POINTS_LIMIT } from './data/holidays.js';
 import { today } from './features.js';
 import { monsterReward } from './formulas.js';
-import { awardHint } from './messages.js';
+import { awardHint, fightRefused } from './messages.js';
 import { PERK } from './vip.js';
 
 const FEATURE = 'arena';
@@ -222,7 +222,7 @@ export class Arena {
 
   #refuse(why = 'Đối thủ này không còn trong danh sách.') {
     this.session.notify('Đấu trường', why);
-    this.session.send(msg.arenaRefused());
+    this.session.send(fightRefused());
   }
 
   #fight(target, { wanted = false }) {

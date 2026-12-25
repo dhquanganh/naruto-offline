@@ -37,7 +37,6 @@ export function arenaOpponents(a) {
 export const arenaRanking = (list, { writeItem }) => [S2C.ARENA_RANKING, new BinaryWriter().list(list, (w, { card, prize }) => writeAward(writeCard(w, card), prize.reward, prize.items, writeItem)).end()];
 /** Thay cho gói thưởng thường sau trận: có thêm số điểm được hay mất. */
 export const arenaAward = (reward, items, points, { itemObject }) => [S2C.ARENA_AWARD, { award: awardObject(reward, items, itemObject), winpt: points }];
-export const arenaRefused = () => [S2C.ARENA_REFUSED, { why: true }];
 
 /** Một dòng chiến báo. own: mình đi thách đấu hay bị thách đấu; trend: 1 lên hạng, 2 xuống hạng, 0 giữ nguyên. */
 export const arenaReport = ({ at, name, own, won, points, place, trend }) => [
