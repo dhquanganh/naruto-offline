@@ -1,10 +1,11 @@
 import {
-  CREATE_PRICE, FEAST, GUILD_HALL, HONOR_PRIZES, HONOR_WAIT_MS, MAX_APPLIES, NAME_LENGTH, NOTICE_LENGTH, OPEN_LEVEL, SIGN, SIGN_HOURS, TOKEN, VICES, WEEKEND_RATE,
+  GUILD_HALL, HONOR_WAIT_MS, MAX_APPLIES, NAME_LENGTH, NOTICE_LENGTH, OPEN_LEVEL, SIGN_HOURS, TOKEN, VICES,
 } from '../data/guilds.js';
 import { TOWN } from '../data/world.js';
 import { awardHint } from '../messages.js';
 import { midnight, weekStart } from '../metrics.js';
 import { POST, rankOfKey } from './guilds.js';
+import { prizeOf } from '../rewards.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'guild';
@@ -19,6 +20,7 @@ export class GuildDesk {
     Object.assign(this, { session, now, guilds: session.game.guilds, page: 0, match: '' });
   }
 
+  get #rules() { return this.session.game.settings.get('guild'); }
   get key() { return this.session.character.id; }
   get mine() { return this.guilds.of(this.key); }
   /** Bang của mình nếu mình giữ một trong các chức này. */
@@ -84,7 +86,8 @@ export class GuildDesk {
     const refused = this.#cannotJoin() ?? (title.length < least || title.length > most || !/^[\p{L}\p{N} ]+$/u.test(title) ? `Tên bang dài từ ${least} tới ${most} ký tự, chỉ gồm chữ, số và dấu cách.` : null)
       ?? (this.guilds.table().some((r) => r.guild.name.toLowerCase() === title.toLowerCase()) ? 'Tên này đã có bang khác dùng.' : null);
     if (refused) return session.notify('Lập bang', refused);
-    if (!session.team.pay({ silver: CREATE_PRICE })) return session.notify('Lập bang', 'Lập bang tốn 1 triệu bạc.');
+    const { createPrice } = this.#rules;
+    if (!session.team.pay({ silver: createPrice })) return session.notify('Lập bang', `Lập bang tốn ${createPrice.toLocaleString('vi')} bạc.`);
     this.guilds.create(title, this.key);
     this.sendMine();
     return session.notify('Lập bang', `Bang ${title} đã thành lập. Vài người đang xin vào, xem ở mục Đơn đăng ký.`);
@@ -181,11 +184,11 @@ export class GuildDesk {
 
   // ---- Đóng góp ----
 
-  /** Cộng kinh nghiệm cho bang và cống hiến cho mình. Cuối tuần gấp đôi. */
+  /** Cộng kinh nghiệm cho bang và cống hiến cho mình. Cuối tuần được nhân lên. */
   contribute({ exp, tribute }) {
     const guild = this.mine;
     if (!guild) return;
-    const rate = [0, 6].includes(new Date(this.now()).getDay()) ? WEEKEND_RATE : 1;
+    const rate = [0, 6].includes(new Date(this.now()).getDay()) ? this.#rules.weekendRate : 1;
     this.guilds.contribute(guild.id, this.key, { exp: exp * rate, tribute: tribute * rate });
     this.session.reward({ tribute: tribute * rate });
     this.session.team.sendWallet();
@@ -210,7 +213,8 @@ export class GuildDesk {
     if (!this.mine || slot < 0 || duties.signs[slot]) return;
     duties.signs[slot] = 1;
     this.#save({ duties });
-    this.contribute(SIGN);
+    const { signExp, signTribute } = this.#rules;
+    this.contribute({ exp: signExp, tribute: signTribute });
     this.sendDuties();
   }
 
@@ -218,20 +222,22 @@ export class GuildDesk {
     const duties = this.#today();
     if (!this.mine) return;
     if (duties.feast) return void this.session.notify('Yến tiệc bang hội', 'Mỗi ngày chỉ mở được một lần.');
-    if (!this.session.team.pay({ gold: FEAST.price })) return void this.session.notify('Không đủ nguyên bảo', `Mở yến tiệc tốn ${FEAST.price} nguyên bảo hoặc phiếu.`);
+    const { feastPrice, feastExp, feastTribute } = this.#rules;
+    if (!this.session.team.pay({ gold: feastPrice })) return void this.session.notify('Không đủ nguyên bảo', `Mở yến tiệc tốn ${feastPrice} nguyên bảo hoặc phiếu.`);
     this.#save({ duties: { ...duties, feast: true } });
-    this.contribute(FEAST);
+    this.contribute({ exp: feastExp, tribute: feastTribute });
     this.sendDuties();
   }
 
   /** Góp hết số dấu ấn hiến tế đang có. */
   giveTokens() {
     const { inventory } = this.session.team;
-    const count = inventory.count(TOKEN.item);
+    const count = inventory.count(TOKEN);
     if (!this.mine) return;
     if (!count) return void this.session.notify('Dấu ấn hiến tế', 'Bạn chưa có dấu ấn nào. Hạ boss khu cấm địa của bang để kiếm.');
-    inventory.take(TOKEN.item, count);
-    this.contribute({ exp: TOKEN.exp * count, tribute: TOKEN.tribute * count });
+    inventory.take(TOKEN, count);
+    const { tokenExp, tokenTribute } = this.#rules;
+    this.contribute({ exp: tokenExp * count, tribute: tokenTribute * count });
     this.sendDuties();
   }
 
@@ -247,11 +253,12 @@ export class GuildDesk {
     this.session.send(msg.guildPowers(rows, rows.find((r) => r.guild.members[this.key])));
   }
 
-  #things = ({ reward, items }) => ({ reward, items: items.map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item) });
+  #honorPrizes = () => this.#rules.honors.map((h) => prizeOf(this.session.game, h.prize));
 
   sendHonors() {
     const rows = this.guilds.honorNow();
-    this.session.send(msg.guildHonors(rows.slice(0, HONOR_PRIZES.length).map((r, i) => ({ ...r, prize: this.#things(HONOR_PRIZES[i]) })), rows.find((r) => r.guild.members[this.key]), this.session.game.itemMsg));
+    const prizes = this.#honorPrizes();
+    this.session.send(msg.guildHonors(rows.slice(0, prizes.length).map((r, i) => ({ ...r, prize: prizes[i] })), rows.find((r) => r.guild.members[this.key]), this.session.game.itemMsg));
   }
 
   /** Quà danh dự của tuần trước, null nếu không có hoặc đã nhận. */
@@ -260,7 +267,7 @@ export class GuildDesk {
     const week = weekStart(this.now());
     if (!guild || this.#state().honorWeek === week || week - guild.members[this.key].at < HONOR_WAIT_MS) return null;
     const place = this.guilds.honorLastWeek().find((r) => r.guild.id === guild.id)?.place ?? 0;
-    return HONOR_PRIZES[place - 1] ? this.#things(HONOR_PRIZES[place - 1]) : null;
+    return this.#honorPrizes()[place - 1] ?? null;
   }
   get hasHonorPrize() { return Boolean(this.#honorPrize()); }
 

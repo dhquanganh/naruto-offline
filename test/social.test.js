@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { CREATE_PRICE, FEAST, SIGN, TOKEN, ZONE, ZONE_MAPS, expNeed, zoneFoe, zoneMapNo } from '../src/game/data/guilds.js';
+import { GUILD, TOKEN, ZONE, ZONE_MAPS, expNeed, zoneFoe, zoneMapNo } from '../src/game/data/guilds.js';
 import { GUILDS } from '../src/game/data/ranking.js';
 import { POST } from '../src/game/guild/guilds.js';
 import { Reader } from './game-client.js';
@@ -91,21 +91,21 @@ describe('bang hội', () => {
     await settle(c);
     assert.equal(last(c, S2C.GUILD_MINE).guid, 'guild-3');
     const before = session().guild.mine;
-    session().team.inventory.add(server.game.data.items.get(TOKEN.item), 7);
+    session().team.inventory.add(server.game.data.items.get(TOKEN), 7);
     c.send(C2S.GUILD_SIGN); // 12 giờ trưa thứ Tư, không phải giờ điểm danh
     for (let i = 0; i < 2; i += 1) c.send(C2S.GUILD_FEAST);
     c.send(C2S.GUILD_TOKENS);
     await settle(c);
-    assert.equal(saved('naruto').tribute, FEAST.tribute + 7 * TOKEN.tribute);
+    assert.equal(saved('naruto').tribute, GUILD.feastTribute + 7 * GUILD.tokenTribute);
     const after = session().guild.mine;
     const total = (g) => g.exp + Array.from({ length: g.level - 1 }, (_, i) => expNeed(i + 1)).reduce((a, b) => a + b, 0);
-    assert.equal(total(after) - total(before), FEAST.exp + 7);
+    assert.equal(total(after) - total(before), GUILD.feastExp + 7);
     await at(new Date(2026, 11, 19, 15, 20).getTime(), async () => { // thứ Bảy, đúng giờ
       for (let i = 0; i < 2; i += 1) c.send(C2S.GUILD_SIGN);
       await settle(c);
       const duties = lastBinary(c, S2C.GUILD_DUTIES);
       assert.deepEqual([duties.list(() => duties.int()), duties.int()], [[0, 1, 0], 1]);
-      assert.equal(saved('naruto').tribute, FEAST.tribute + 7 * TOKEN.tribute + 2 * SIGN.tribute, 'cuối tuần gấp đôi');
+      assert.equal(saved('naruto').tribute, GUILD.feastTribute + 7 * GUILD.tokenTribute + 2 * GUILD.signTribute, 'cuối tuần gấp đôi');
     });
     c.send(C2S.GUILD_INFO, { guid: '' });
     await settle(c);
@@ -123,7 +123,7 @@ describe('bang hội', () => {
     const { silver } = saved('naruto');
     for (const name of ['x', 'Bang <b>', GUILDS[0], 'Bảy Đội', 'Lần Hai']) c.send(C2S.GUILD_CREATE, { name });
     await settle(c);
-    assert.equal(silver - saved('naruto').silver, CREATE_PRICE);
+    assert.equal(silver - saved('naruto').silver, GUILD.createPrice);
     assert.deepEqual([last(c, S2C.GUILD_MINE).name, last(c, S2C.GUILD_MINE).post], ['Bảy Đội', POST.MASTER]);
     c.send(C2S.GUILD_APPLIES);
     await settle(c);

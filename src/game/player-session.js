@@ -872,6 +872,14 @@ export class PlayerSession {
     return !lost.length;
   }
 
+  /** Trang quản lý vừa sửa một sự kiện: gửi lại những phần mà client nhận một lần lúc vào game. */
+  eventsChanged() {
+    this.incomes?.refresh();
+    this.holidayLogin?.start();
+    this.bookmark?.start();
+    this.buttons?.check();
+  }
+
   knowsStep = (id) => !this.steps || this.steps.has(id);
 
   /**
@@ -1112,7 +1120,7 @@ export class PlayerSession {
     this.fight({
       foes: [{ data, card, uid: monster.uid }],
       background: this.place.map.background,
-      spoils: () => ({ reward: this.battleSpoils(data), items: card ? sparringLoot({ card, level: data.level }, this.game.data) : [] }),
+      spoils: () => ({ reward: this.battleSpoils(data), items: card ? sparringLoot({ card, level: data.level }, this.game) : [] }),
       won: (battle) => {
         this.removeMonster(monster);
         if (this.place.respawn) this.#respawn(monster);

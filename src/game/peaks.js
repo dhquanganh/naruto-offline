@@ -2,12 +2,13 @@ import * as characterModel from '../models/character.model.js';
 import * as worldModel from '../models/world.model.js';
 import { pointsOf, profileOf } from './arena-bots.js';
 import { BOT_COUNT } from './data/arena.js';
-import { PEAKS, PEAK_SHOWN, peakPrizes } from './data/incomes.js';
+import { PEAKS, PEAK_IDS, PEAK_SHOWN } from './data/incomes.js';
 import { battleScore } from './formulas.js';
 import { prizeFor } from './incomes.js';
 import { PRIZE, peakList } from './income-messages.js';
 import { MAIN_FIGHTER_ID as MAIN, awardHint } from './messages.js';
 import { Metrics, midnight, weekStart } from './metrics.js';
+import { thingsOf } from './rewards.js';
 import { sessionFor } from './roster.js';
 
 const STORE = 'peaks';
@@ -95,14 +96,13 @@ export class Peaks {
   }
 
   #prizes(session, id, place) {
-    const { data } = session.game;
-    const things = ({ items = [] } = {}) => items.map(([item, count]) => ({ item: data.items.get(item), count })).filter((i) => i.item);
-    const all = peakPrizes(id);
+    const things = (list) => thingsOf(this.game, list);
+    const all = this.game.settings.get('peaks').boards[PEAK_IDS.indexOf(id)];
     const taken = this.#taken(session, id);
     const state = (type, ok) => (taken.includes(type) ? PRIZE.TAKEN : ok && this.#isClaiming() ? PRIZE.READY : PRIZE.LOCKED);
     return {
       top: { items: things(all.top), state: state(0, place === 1) },
-      ranks: { items: things(prizeFor(all.ranks, place || Infinity) ?? all.ranks.at(-1)), state: state(1, place > 0) },
+      ranks: { items: things((prizeFor(all.ranks, place || Infinity) ?? all.ranks.at(-1)).items), state: state(1, place > 0) },
       free: { items: things(all.free), state: state(2, true) },
     };
   }
@@ -117,14 +117,14 @@ export class Peaks {
   }
 
   open(session, { id }) {
-    if (!Object.values(PEAKS).includes(id)) return;
+    if (!PEAK_IDS.includes(id)) return;
     const week = weekStart(this.now());
     const from = this.#isClaiming() ? midnight(week, -7) : week;
     session.send(peakList({ id, starts: from + CLAIM_HOURS * HOUR, ends: midnight(from, 7), claimFrom: midnight(from, 7), claimTo: midnight(from, 7) + CLAIM_HOURS * HOUR, ...this.#page(session, id) }, this.game.itemMsg));
   }
 
   claim(session, { id, type }) {
-    if (!Object.values(PEAKS).includes(id) || !TYPES[type]) return;
+    if (!PEAK_IDS.includes(id) || !TYPES[type]) return;
     const prize = this.#page(session, id).prizes[TYPES[type]];
     if (prize.state !== PRIZE.READY) return;
     const { taken = {}, week } = session.features.get(FEATURE, {});

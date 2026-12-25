@@ -1,4 +1,5 @@
 import { CURRENCY } from './currency.js';
+import { THING } from './data/fun.js';
 import { GUILD_HALL } from './data/guilds.js';
 import { ITEM } from './data/tables.js';
 import { knownProp, resalePrice } from './equipment.js';
@@ -32,9 +33,9 @@ const GOODS = [
   { id: 119_749, price: 10, currency: 'gold' },
   { id: 119_750, price: 30, currency: 'gold' },
   { id: 119_751, price: 80, currency: 'gold' },
-  { id: 250_090, price: 10, currency: 'gold' }, // Lệnh Mỹ thực
-  { id: 295_128, price: 30, currency: 'gold' }, // Ngọc trai đen
 ];
+/** Đồ của sự kiện, giá sửa ở trang quản lý. */
+const eventGoods = (settings) => [{ id: THING.FOOD_ORDER, price: settings.get('slot').orderPrice, currency: 'gold' }, { id: THING.BLACK_PEARL, price: settings.get('realm').pearlPrice, currency: 'gold' }];
 /** Thẻ mà bảng hàng của game không bán ở đâu: giá bằng số thẻ, theo hạng của nhẫn giả. */
 const CARD_PRICE = { 3: 20, 4: 100, 5: 300, 6: 600, 7: 2000, 8: 4000 };
 
@@ -46,8 +47,8 @@ const priceOf = (item, prices) => Math.round(prices[item.useLevel] * (item.slot 
 const byLevelAndSlot = (a, b) => a.item.useLevel - b.item.useLevel || a.item.slot - b.item.slot;
 const unique = (rows) => rows.filter((r, i) => rows.findIndex((o) => o.item === r.item) === i);
 
-/** Các trang hàng cho một người chơi cấp level. */
-export function shopTabs({ items, sales, recruits, ninjas }, level, recruitable) {
+/** Các trang hàng cho một người chơi cấp level. game: GameServer. */
+export function shopTabs({ data: { items, sales, recruits, ninjas }, recruitable, settings }, level) {
   const equips = [...items.values()].filter((i) => i.type === ITEM.EQUIP && i.useLevel <= level + PREVIEW_LEVELS);
   const row = (sale) => ({ ...sale, item: items.get(sale.id) });
   const fromGame = (...tabs) => tabs.flatMap((tab) => sales[tab] ?? [])
@@ -76,10 +77,10 @@ export function shopTabs({ items, sales, recruits, ninjas }, level, recruitable)
     { key: 'gem', name: 'Ngọc', rows: fromGame('Gemstone').filter((r) => r.item.type === ITEM.GEM && knownProp(r.item.prop.type)) },
     { key: 'card', name: 'Thẻ ninja', rows: [...cards, ...missing] },
     { key: 'form', name: 'Biến hình', rows: fromGame('changeshop').filter((r) => r.item.type === ITEM.BOOST) },
-    { key: 'goods', name: 'Đạo cụ', rows: unique([...GOODS.map(row).filter((r) => r.item), ...fromGame('Material').filter((r) => r.price > 0), ...crossServer]) },
+    { key: 'goods', name: 'Đạo cụ', rows: unique([...[...GOODS, ...eventGoods(settings)].map(row).filter((r) => r.item), ...fromGame('Material').filter((r) => r.price > 0), ...crossServer]) },
     { key: 'boost', name: 'Bùa, bình', rows: fromGame('Buffshop').filter((r) => r.item.type !== ITEM.EQUIP) },
-    { key: 'guild', name: 'Cống hiến', rows: fromGame('faction') },
-    { key: 'points', name: 'Đổi điểm', rows: fromGame('Integration') },
+    { key: 'guild', name: 'Cống hiến', rows: settings.get('guild').shop.map(row).filter((r) => r.item) },
+    { key: 'points', name: 'Đổi điểm', rows: settings.get('slot').shop.map((r) => row({ ...r, currency: 'points' })).filter((r) => r.item) },
   ];
   return tabs.filter((t) => t.rows.length);
 }
@@ -115,7 +116,7 @@ export class Shop {
   open({ fun }) {
     const only = TAB_OF_BUTTON[this.session.place?.key === GUILD_HALL ? 'guild' : fun]; // đứng trong tổng đàn thì nút nào cũng mở cửa hàng của bang
     const { game, character } = this.session;
-    const tabs = [...this.#eventTabs(), ...shopTabs(game.data, character.level, game.recruitable)];
+    const tabs = [...this.#eventTabs(), ...shopTabs(game, character.level)];
     const { sold } = this.inventory;
     if (sold.length) tabs.push({ key: SOLD_TAB, name: 'Chuộc lại', rows: sold.map((entry) => ({ ...entry, ...this.inventory.worth(entry), entry })) });
     this.#tabs = tabs.filter((t) => (only ? t.key === only : !OWN_SHOPS.includes(t.key))).sort((a, b) => (b.key === fun) - (a.key === fun));

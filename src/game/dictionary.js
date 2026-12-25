@@ -127,7 +127,7 @@ export class Dictionary {
     tables.delete('zhaomu');
     // Bài dạy xếp Ebisu vào đội gắn với một nhiệm vụ của server gốc, bỏ đi thì client mới chịu diễn.
     if (tables.has('xinshou')) tables.set('xinshou', tables.get('xinshou').replace('task="4022"', ''));
-    if (tables.has('notice')) tables.set('notice', withDiceRules(this.#withReloadText(tables.get('notice'))));
+    if (tables.has('notice')) tables.set('notice', this.#withEventNumbers(withDiceRules(this.#withReloadText(tables.get('notice')))));
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     const text = [...tables].map(([name, xml]) => `${xml}${name}@`).join('') + others.slice(0, closing(others)) + known.join('');
     const buffer = Buffer.from(text);
@@ -137,6 +137,11 @@ export class Dictionary {
       extras: recordsOf(zhaomu, 'toui').map((body) => `<toui>${body}</toui>`).join(''),
     };
   }
+
+  /** Giá và số lượt của sự kiện được ghi thẳng trong lời hướng dẫn, sửa ở trang quản lý thì lời cũng phải đổi theo. */
+  #withEventNumbers = (notice) => this.game.settings.phrases().reduce((text, [from, to]) => text.replace(from, to), notice);
+  /** Người vào game sau lúc này nhận bảng chữ mới. */
+  refresh() { this.#base = null; }
 
   #withReloadText = (notice) => notice.replace(
     new RegExp(`(<information>\\s*<index>${KICK_NOTICE}</index>[\\s\\S]*?<notice>)[^<]*(</notice>)`),

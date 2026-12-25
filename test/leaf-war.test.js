@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { LEAF_WAR, POWER_UP } from '../src/game/data/leaf-war.js';
+import { LEAF_WAR, LEAF_WAR_PRIZES, POWER_UP } from '../src/game/data/leaf-war.js';
 import { Reader } from './game-client.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
 
@@ -51,7 +51,7 @@ describe('Đại chiến Làng Lá', () => {
       c.send(C2S.LEAF_WAR_POWER, { type: 0 });
       c.send(C2S.LEAF_WAR_POWER, { type: 1 });
       await settle(c);
-      assert.deepEqual([self(c).power, arcana - s.character.arcana, gold - s.character.gold], [2, POWER_UP.arcana, POWER_UP.gold]);
+      assert.deepEqual([self(c).power, arcana - s.character.arcana, gold - s.character.gold], [2, LEAF_WAR_PRIZES.cheerArcana, LEAF_WAR_PRIZES.cheerGold]);
       const red = [];
       let result = 0;
       const hp = 40;

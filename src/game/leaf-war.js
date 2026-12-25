@@ -1,8 +1,9 @@
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
 import { RED_WIN } from './battle/battle.js';
-import { FIGHT_PRIZE, LEAF_WAR, POWER_UP, TOP_PRIZES } from './data/leaf-war.js';
+import { LEAF_WAR, POWER_UP } from './data/leaf-war.js';
 import { fightRefused, writeAward } from './messages.js';
+import { thingsOf } from './rewards.js';
 
 const FEATURE = 'leafWar';
 const FULL = 10_000;
@@ -26,9 +27,10 @@ const topPacket = (top) => [S2C.LEAF_WAR_TOP, new BinaryWriter().list(top, (w, p
 /** result: 0 phe mình thắng, 1 phe kia thắng, 2 và 3 là vừa chặn đứng một chuỗi thắng. */
 const reportPacket = ({ ours, theirs, result, streak, reward }) => [S2C.LEAF_WAR_REPORT, writeAward(new BinaryWriter().str(ours).str(theirs).ints(result, streak), reward, [], NO_ITEMS.writeItem).end()];
 
-const prizeOf = (level, streak, won) => {
-  const rate = won ? 1 + FIGHT_PRIZE.perStreak * Math.min(FIGHT_PRIZE.streakMost, streak - 1) : FIGHT_PRIZE.lost;
-  return { silver: Math.round(FIGHT_PRIZE.silver * level * rate), fame: Math.round(FIGHT_PRIZE.fame * level * rate) };
+/** Thưởng một trận. rules: LEAF_WAR_PRIZES hoặc bản đã sửa ở trang quản lý. */
+const fightPrize = ({ silver, fame, perStreak, lost }, level, streak, won) => {
+  const rate = won ? 1 + perStreak * Math.min(POWER_UP.streakMost, streak - 1) : lost;
+  return { silver: Math.round(silver * level * rate), fame: Math.round(fame * level * rate) };
 };
 
 /** Chiến trường chung của cả server trong một lượt: các bot của hai phe và thành tích của mọi người. */
@@ -124,6 +126,8 @@ export class LeafWarDesk {
     Object.assign(this, { session, now, random, war: session.game.leafWar, watching: false });
   }
 
+  get #rules() { return this.session.game.settings.get('leafWar'); }
+
   /** Thành tích và máu đội trong lượt này. */
   #state(field) {
     const state = this.session.features.get(FEATURE, {});
@@ -136,14 +140,14 @@ export class LeafWarDesk {
     this.#payTop();
     const open = this.war.window();
     this.session.send([S2C.LEAF_WAR_STATUS, new BinaryWriter().bool(Boolean(open)).end()]);
-    if (this.session.character.level >= LEAF_WAR.level && open) this.session.notify('Đại chiến Làng Lá', 'Chiến trường đang mở. Gặp Ibiki Morino trong làng để vào.');
+    if (this.session.character.level >= this.#rules.level && open) this.session.notify('Đại chiến Làng Lá', 'Chiến trường đang mở. Gặp Ibiki Morino trong làng để vào.');
     const wait = open ? open.until - this.now() : this.war.untilNext();
     if (wait !== null) this.session.later(() => this.start(), Math.min(wait + 500, 2 ** 31 - 1));
   }
 
   /** Hội thoại của Ibiki trong làng. */
   talk() {
-    if (this.session.character.level < LEAF_WAR.level) return { tell: `Đại chiến Làng Lá dành cho nhẫn giả từ cấp ${LEAF_WAR.level}.`, options: [] };
+    if (this.session.character.level < this.#rules.level) return { tell: `Đại chiến Làng Lá dành cho nhẫn giả từ cấp ${this.#rules.level}.`, options: [] };
     if (!this.war.window()) {
       const hours = this.war.windows.map(({ from, to }) => [from, to].map((m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`).join('-')).join(', ');
       return { tell: `Chiến trường chưa mở. Mỗi ngày có các lượt: ${hours}.`, options: [] };
@@ -156,7 +160,7 @@ export class LeafWarDesk {
 
   open() {
     const field = this.war.field();
-    if (!field || this.session.character.level < LEAF_WAR.level) return void this.session.notify('Đại chiến Làng Lá', 'Chiến trường chưa mở, hoặc bạn chưa đủ cấp.');
+    if (!field || this.session.character.level < this.#rules.level) return void this.session.notify('Đại chiến Làng Lá', 'Chiến trường chưa mở, hoặc bạn chưa đủ cấp.');
     this.me = this.war.join(this.session);
     this.#show(field);
     if (!this.watching) this.#follow();
@@ -177,7 +181,7 @@ export class LeafWarDesk {
       if (!this.watching || !field) { this.watching = false; return; }
       const { winner, loser, streak, ended } = this.war.botFight(field);
       if (!this.session.battle) {
-        this.#report({ winner, loser, streak, ended, reward: prizeOf(winner.level, streak, true) });
+        this.#report({ winner, loser, streak, ended, reward: fightPrize(this.#rules, winner.level, streak, true) });
         this.session.send(topPacket(this.war.top(field)));
       }
       this.session.later(step, LEAF_WAR.botFightMs * (0.6 + this.random() * 0.8));
@@ -200,9 +204,10 @@ export class LeafWarDesk {
     if (!field || !this.me) return;
     const state = this.#state(field);
     const { session } = this;
+    const { cheerGold, cheerArcana, cheerChance } = this.#rules;
     if (state.power >= POWER_UP.most) return void session.notify('Cổ vũ', 'Đã cổ vũ tới mức cao nhất.');
-    if (type === 1 ? session.wallet.vip.level < 4 || !session.team.pay({ gold: POWER_UP.gold }) : !session.team.pay({ arcana: POWER_UP.arcana })) return void session.notify('Cổ vũ', type === 1 ? `Cần VIP 4 và ${POWER_UP.gold} nguyên bảo.` : `Cần ${POWER_UP.arcana} bí kỹ.`);
-    if (type !== 1 && this.random() >= POWER_UP.chance) return void session.notify('Cổ vũ', 'Lần này chưa lĩnh hội được, thử lại nhé.');
+    if (type === 1 ? session.wallet.vip.level < POWER_UP.vip || !session.team.pay({ gold: cheerGold }) : !session.team.pay({ arcana: cheerArcana })) return void session.notify('Cổ vũ', type === 1 ? `Cần VIP ${POWER_UP.vip} và ${cheerGold} nguyên bảo.` : `Cần ${cheerArcana} bí kỹ.`);
+    if (type !== 1 && this.random() >= cheerChance) return void session.notify('Cổ vũ', 'Lần này chưa lĩnh hội được, thử lại nhé.');
     state.power += 1;
     this.#save(state);
     session.send(selfPacket(state));
@@ -233,7 +238,7 @@ export class LeafWarDesk {
       always: true,
       pvp: true,
       spoils: (battle) => {
-        prize = prizeOf(session.character.level, state.streak + 1, battle.result === RED_WIN);
+        prize = fightPrize(this.#rules, session.character.level, state.streak + 1, battle.result === RED_WIN);
         return { reward: prize, items: [] };
       },
       won: (battle) => this.#after(field, state, rival, battle, true, () => prize),
@@ -267,8 +272,9 @@ export class LeafWarDesk {
     this.#save({ ...state, paid: true });
     const field = war.round?.key === state.key ? war.round : null;
     const place = field ? war.top(field).findIndex((p) => p.guid === session.character.id) : -1;
-    if (!TOP_PRIZES[place]) return;
-    const items = TOP_PRIZES[place].map(([id, count]) => ({ item: session.game.data.items.get(id), count })).filter((i) => i.item);
+    const won = this.#rules.top[place];
+    if (!won) return;
+    const items = thingsOf(session.game, won.items);
     session.reward({}, items);
     session.notify('Đại chiến Làng Lá', `Bạn có chuỗi thắng dài thứ ${place + 1} trong lượt vừa rồi (${state.best} trận). Quà đã vào túi.`);
   }

@@ -135,9 +135,11 @@ export class GuildZone {
   prizeOf(zone) {
     const { level } = this.game.foeOf({ id: zoneFoe(zone, ZONE_MAPS.length - 1) });
     const { arcana, fame, silver } = monsterReward({ level });
-    const token = this.game.data.items.get(TOKEN.item);
+    const { zoneRate: rate, zoneTribute, zoneTributeStep } = this.game.settings.get('guild');
+    const scaled = (n) => Math.round(n * rate);
+    const token = this.game.data.items.get(TOKEN);
     return {
-      reward: { silver: silver * 40, arcana: arcana * 15, fame: fame * 15, exp: Math.round(expUnit(level) * 0.8), tribute: 50 + zone * 10 },
+      reward: { silver: scaled(silver * 40), arcana: scaled(arcana * 15), fame: scaled(fame * 15), exp: scaled(expUnit(level) * 0.8), tribute: zoneTribute + zone * zoneTributeStep },
       items: token ? [{ item: token, count: 2 + Math.ceil(zone / 2) }] : [],
     };
   }

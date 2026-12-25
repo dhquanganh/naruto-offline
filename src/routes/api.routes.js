@@ -27,6 +27,8 @@ export function apiRoutes(limiters) {
 
   router.use('/admin', requireRole('admin'));
   router.get('/admin/catalog', admin.catalog);
+  router.get('/admin/events', admin.listEvents);
+  router.route('/admin/events/:key').put(admin.saveEvent).delete(admin.resetEvent);
   router.route('/admin/users').get(admin.listUsers).post(admin.createUser);
   router.route('/admin/users/:id').get(admin.showUser).patch(admin.updateUser).delete(admin.deleteUser);
   router.put('/admin/users/:id/password', admin.resetPassword);

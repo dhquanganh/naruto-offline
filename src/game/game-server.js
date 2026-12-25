@@ -27,6 +27,7 @@ import { Guilds } from './guild/guilds.js';
 import { Peaks } from './peaks.js';
 import { Recruitable } from './recruitable.js';
 import { PlayerSession } from './player-session.js';
+import { EventSettings } from './settings/settings.js';
 import { TicketStore } from './tickets.js';
 import { EliteRanking } from './elite-ranking.js';
 import { WarMap } from './war-map.js';
@@ -82,6 +83,7 @@ export class GameServer {
     this.art = new ArtLibrary(resourceDir);
     this.portraits = new Portraits(resourceDir);
     this.recruitable = new Recruitable(data, this.art);
+    this.settings = new EventSettings(this);
     this.dictionary = new Dictionary(this, resourceDir);
     // Thư mục game nằm trong thư mục web, nên tên của nó cũng là địa chỉ, ví dụ /cdn_rus.
     this.icons = new Icons({ resourceDir, root: `/${path.basename(path.dirname(resourceDir))}`, data, recruitable: this.recruitable, portraits: this.portraits });

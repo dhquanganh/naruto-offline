@@ -1,6 +1,7 @@
 import { awardHint } from '../messages.js';
 import { weekStart } from '../metrics.js';
-import { BETS, OPEN, PRIZES, QUALIFIER, ZONES } from '../data/tournament.js';
+import { FINISHES, OPEN, QUALIFIER, ZONES } from '../data/tournament.js';
+import { prizeOf } from '../rewards.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'tournament';
@@ -17,7 +18,13 @@ export class TournamentDesk {
   /** bets: [{ week, stage, round, guid, name, zone, money, won }], won là null khi chưa có kết quả. prizeWeek: kỳ gần nhất đã nhận giải. */
   get state() { return { bets: [], prizeWeek: 0, ...this.session.features.get(FEATURE, {}) }; }
   #save(change) { this.session.features.set(FEATURE, { ...this.state, ...change }); }
-  #things = ({ reward, items }) => ({ reward, items: items.map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item) });
+  get #rules() { return this.session.game.settings.get('tournament'); }
+  /** depth: số vòng chung kết đã thắng, -1 là chỉ dự vòng loại. */
+  #prizeOf = (depth) => prizeOf(this.session.game, this.#rules.prizes[depth + 1].prize);
+  #betsOf(stage) {
+    const { low, middle, high } = this.#rules.bets[stage];
+    return [low, middle, high];
+  }
 
   start() {
     this.levelChanged();
@@ -55,7 +62,7 @@ export class TournamentDesk {
   }
 
   #showSignUp() {
-    this.session.send(msg.signUpInfo({ season: this.cup.season(), signed: this.cup.signed(this.#id), prize: this.#things(PRIZES[5]) }, this.session.game.itemMsg));
+    this.session.send(msg.signUpInfo({ season: this.cup.season(), signed: this.cup.signed(this.#id), prize: this.#prizeOf(FINISHES.length - 2) }, this.session.game.itemMsg));
   }
 
   signUp() {
@@ -74,7 +81,7 @@ export class TournamentDesk {
   /** Cược của mình cho trận đang nhận cược. */
   #betting(stage, round) {
     const bet = this.state.bets.find((b) => b.week === weekStart(this.now()) && b.stage === stage && (stage || b.round === round));
-    return bet ? { bet } : { options: BETS[stage] };
+    return bet ? { bet } : { options: this.#betsOf(stage) };
   }
 
   /** Đang dự giải thì xem trận của mình, bị loại hay không dự thì xem trận đầu bảng. */
@@ -88,7 +95,7 @@ export class TournamentDesk {
     const { red, blue } = this.#featured(results, round);
     this.session.send(msg.qualifierInfo({
       round: round + 1, red: this.#fighter(results, red, round), blue: this.#fighter(results, blue, round), betting: this.#betting(0, round),
-      left: results.rounds[round].length * 2, prize: this.#things(PRIZES[0]), wait: until - this.now(),
+      left: results.rounds[round].length * 2, prize: this.#prizeOf(0), wait: until - this.now(),
     }, this.session.game.itemMsg));
   }
 
@@ -138,7 +145,7 @@ export class TournamentDesk {
     if (session.character.level < OPEN.watch || !['qualifier', 'finals'].includes(phase.name)) return;
     const [stage, round] = phase.name === 'qualifier' ? [0, phase.round] : [phase.stage, 0];
     const results = cup.results();
-    const money = BETS[stage][type];
+    const money = this.#betsOf(stage)[type];
     const fighter = results.field.find((f) => f.guid === guid);
     if (!money || !fighter || this.#betting(stage, round).bet || cup.winnerOf(results, { stage, round, guid }) === null) return;
     if (!session.team.pay({ gold: money })) return void session.notify('Đặt cược', `Không đủ ${money} nguyên bảo hoặc phiếu.`);
@@ -147,7 +154,7 @@ export class TournamentDesk {
     this.#show(this.visits);
   }
 
-  /** Trận đã xong thì trả tiền: đoán đúng được gấp đôi bằng phiếu. */
+  /** Trận đã xong thì trả tiền: đoán đúng được trả gấp mấy lần bằng phiếu. */
   #settleBets() {
     const { bets } = this.state;
     if (!bets.length) return;
@@ -160,7 +167,7 @@ export class TournamentDesk {
       const results = bet.week === week ? isOver(bet) && this.cup.results() : last?.week === bet.week && last.results;
       if (!results) continue;
       bet.won = this.cup.winnerOf(results, bet) === bet.guid;
-      if (bet.won) gift += bet.money * 2;
+      if (bet.won) gift += bet.money * this.#rules.betRate;
     }
     this.#save({ bets: bets.filter((b) => b.week === week || (b.won === null && this.cup.last?.week === b.week)) });
     if (!gift) return;
@@ -177,7 +184,7 @@ export class TournamentDesk {
     const done = this.cup.phase().name === 'over' ? { week, results: this.cup.results() } : this.cup.last;
     if (!done || done.week <= prizeWeek) return null;
     const depth = this.cup.depthOf(done.results, this.#id);
-    return depth === null ? null : { week: done.week, prize: this.#things(PRIZES[depth]) };
+    return depth === null ? null : { week: done.week, prize: this.#prizeOf(depth) };
   }
   get hasPrize() { return Boolean(this.#owed()); }
 

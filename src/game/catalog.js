@@ -198,7 +198,9 @@ export class Icons {
   }
 
   /** Icon loại tiền, theo tên trong nhân vật. */
-  currency = (name) => this.#file(Number(Object.keys(CURRENCY).find((code) => CURRENCY[code] === name))) ?? '/_app/admin/glyphs/coin.svg';
+  currency = (name) => this.money(Number(Object.keys(CURRENCY).find((code) => CURRENCY[code] === name)));
+  /** code: mã loại tiền của client, cũng là mã icon của nó. */
+  money = (code) => this.#file(code) ?? '/_app/admin/glyphs/coin.svg';
 }
 
 // ---- Danh mục ----
@@ -231,7 +233,7 @@ export function buildCatalog({ data, recruitable, icons }) {
     groups: GROUPS,
     items,
     ninjas,
-    currencies: { ...Object.fromEntries(Object.values(CURRENCY).map((name) => [name, icons.currency(name)])), vipExp: '/_app/admin/glyphs/medal.svg', vigour: '/_app/admin/glyphs/food.svg' },
+    currencies: { ...Object.fromEntries(Object.values(CURRENCY).map((name) => [name, icons.currency(name)])), vipExp: '/_app/admin/glyphs/medal.svg', vigour: '/_app/admin/glyphs/food.svg', exp: icons.money(1), transform: icons.money(18) },
     quests: storyOf(),
     elites: ELITES.map(({ id, name, level }) => ({ id, name, level })),
     maxLevel: MAX_LEVEL,

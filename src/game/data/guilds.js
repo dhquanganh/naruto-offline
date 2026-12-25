@@ -6,7 +6,6 @@
 import { TOWN } from './world.js';
 
 export const OPEN_LEVEL = 28;
-export const CREATE_PRICE = 1_000_000; // bạc
 export const TOP_LEVEL = 10;
 export const VICES = 2;
 export const MAX_APPLIES = 5; // một người xin vào nhiều nhất năm bang một lúc
@@ -17,10 +16,7 @@ export const expNeed = (level) => (level >= TOP_LEVEL ? 0 : Math.round((1000 * l
 export const memberCap = (level) => 25 + level * 5;
 
 export const SIGN_HOURS = [10, 15, 20]; // mỗi lần mở một tiếng
-export const SIGN = { exp: 5, tribute: 25 };
-export const FEAST = { price: 500, exp: 200, tribute: 250 };
-export const TOKEN = { item: 259_060, exp: 1, tribute: 5 };
-export const WEEKEND_RATE = 2;
+export const TOKEN = 259_060; // Dấu ấn hiến tế
 export const BOT_DAILY_EXP = 4; // mỗi thành viên bot góp mỗi ngày
 
 export const NOTICES = ['Mỗi ngày nhớ điểm danh và mở yến tiệc.', 'Vào khu cấm địa đều đặn để bang lên cấp.', 'Chào mừng thành viên mới!', 'Đoàn kết là sức mạnh.', 'Ai rảnh thì đi Đại hải trình cùng nhau.'];
@@ -54,9 +50,18 @@ export const GUILD_PLACES = {
 /** Mỗi ngày các bang so tài một lần: hạng nhất 10 điểm danh dự, mỗi hạng kém một điểm. Quà trao vào thứ Hai cho thành viên vào bang đủ 48 giờ. */
 export const HONOR_TOP = 10;
 export const HONOR_WAIT_MS = 48 * 3_600_000;
-export const HONOR_PRIZES = [
-  { reward: { tribute: 3000, gift: 200 }, items: [[250_122, 3], [119_751, 2]] }, { reward: { tribute: 2500, gift: 150 }, items: [[250_122, 2], [119_751, 1]] }, { reward: { tribute: 2000, gift: 120 }, items: [[250_122, 1], [119_750, 2]] },
-  { reward: { tribute: 1600, gift: 100 }, items: [[250_121, 3], [119_750, 1]] }, { reward: { tribute: 1300, gift: 80 }, items: [[250_121, 2], [250_040, 2]] }, { reward: { tribute: 1000, gift: 60 }, items: [[250_121, 2], [250_040, 1]] },
-  { reward: { tribute: 800, gift: 50 }, items: [[250_121, 1], [250_040, 1]] }, { reward: { tribute: 650, gift: 40 }, items: [[250_120, 3], [250_041, 2]] }, { reward: { tribute: 550, gift: 30 }, items: [[250_120, 2], [250_041, 2]] },
-  { reward: { tribute: 500, gift: 30 }, items: [[250_120, 2], [250_041, 1]] },
-];
+
+/**
+ * Số mặc định, trang quản lý sửa được. Giá bằng bạc hoặc nguyên bảo; exp là kinh nghiệm bang, tribute là cống hiến; zone...: quà hạ boss khu cấm địa,
+ * zoneRate nhân bạc, uy danh, bí kỹ và kinh nghiệm; honors: quà của bảng danh dự theo hạng của bang.
+ */
+export const GUILD = {
+  createPrice: 1_000_000, signExp: 5, signTribute: 25, feastPrice: 500, feastExp: 200, feastTribute: 250, tokenExp: 1, tokenTribute: 5, weekendRate: 2,
+  zoneRate: 1, zoneTribute: 50, zoneTributeStep: 10,
+  honors: [
+    { reward: { tribute: 3000, gift: 200 }, items: [[250_122, 3], [119_751, 2]] }, { reward: { tribute: 2500, gift: 150 }, items: [[250_122, 2], [119_751, 1]] }, { reward: { tribute: 2000, gift: 120 }, items: [[250_122, 1], [119_750, 2]] },
+    { reward: { tribute: 1600, gift: 100 }, items: [[250_121, 3], [119_750, 1]] }, { reward: { tribute: 1300, gift: 80 }, items: [[250_121, 2], [250_040, 2]] }, { reward: { tribute: 1000, gift: 60 }, items: [[250_121, 2], [250_040, 1]] },
+    { reward: { tribute: 800, gift: 50 }, items: [[250_121, 1], [250_040, 1]] }, { reward: { tribute: 650, gift: 40 }, items: [[250_120, 3], [250_041, 2]] }, { reward: { tribute: 550, gift: 30 }, items: [[250_120, 2], [250_041, 2]] },
+    { reward: { tribute: 500, gift: 30 }, items: [[250_120, 2], [250_041, 1]] },
+  ].map((prize) => ({ prize })),
+};

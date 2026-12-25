@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { BETS, PRIZES, QUALIFIER, TIMES } from '../src/game/data/tournament.js';
+import { QUALIFIER, TIMES, TOURNAMENT } from '../src/game/data/tournament.js';
 import { weekStart } from '../src/game/metrics.js';
 import { Reader } from './game-client.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
 
+const BETS = TOURNAMENT.bets.map(({ low, middle, high }) => [low, middle, high]);
 const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
 const session = (name = 'naruto') => server.game.players().find((s) => s.character.name === name);
 const last = (c, cmd) => { const m = c.history.findLast((h) => h.cmd === cmd); return m && new Reader(m.body); };
@@ -114,7 +115,7 @@ describe('giải đấu liên server', () => {
       c.send(C2S.TOURNAMENT_WORTH);
       c.send(C2S.TOURNAMENT_ZONES);
       await settle(c);
-      assert.equal(saved('naruto').gift - gift, PRIZES[depth].reward.gift);
+      assert.equal(saved('naruto').gift - gift, TOURNAMENT.prizes[depth + 1].prize.reward.gift);
       const worth = last(c, S2C.TOURNAMENT_WORTH);
       assert.equal(worth.list(() => { worth.str(); worth.str(); return worth.int(); }).length, 20);
     });

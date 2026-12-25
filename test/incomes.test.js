@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { GIFTS, PEAKS, RACES, peakPrizes } from '../src/game/data/incomes.js';
+import { GIFTS, OPENING, PEAKS, PEAK_PRIZES, RACES } from '../src/game/data/incomes.js';
 import { Metrics, midnight, weekStart } from '../src/game/metrics.js';
 import { Reader, readItem } from './game-client.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
@@ -98,7 +98,11 @@ describe('quà nạp, quà tiêu phí', () => {
   });
 
   it('mốc nào cũng tăng dần và có quà', () => {
-    for (const { goals } of GIFTS) assert.ok(goals.every((g, i) => g.items.length && (!i || g.value > goals[i - 1].value)));
+    for (const { event, part } of GIFTS) {
+      const goals = server.game.settings.get(event)[part];
+      assert.ok(goals.every((g, i) => g.prize.items.length && (!i || g.value > goals[i - 1].value)));
+    }
+    assert.equal(OPENING.races.length, RACES.length);
     assert.equal(new Set([...GIFTS, ...RACES].map((x) => x.id)).size, GIFTS.length + RACES.length);
   });
 });
@@ -158,10 +162,8 @@ describe('bảng đỉnh cao hằng tuần', () => {
   });
 
   it('đủ phần thưởng cho mọi ô của bảng', () => {
-    for (const id of Object.values(PEAKS)) {
-      const { ranks, free } = peakPrizes(id);
-      assert.ok(ranks.every((r) => r.items.length === 3) && free.items.length === 4);
-    }
+    assert.equal(PEAK_PRIZES.boards.length, Object.keys(PEAKS).length);
+    for (const { top, ranks, free } of PEAK_PRIZES.boards) assert.ok(top.length === 1 && ranks.every((r) => r.items.length === 3) && free.length === 4);
   });
 
   it('thứ Hai chốt kết quả tuần trước, nhận mỗi phần một lần, sau 20 giờ thì thôi', async () => {

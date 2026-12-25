@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { BETS, BOARD, CELL_WEIGHTS, DICE_BOXES, HOLIDAY_LOGIN, REALM, REALM_CELLS, THANKS_DAYS, THANKS_PACKS, THING } from '../src/game/data/fun.js';
+import { BETS, BOARD, CELL_KINDS, DICE, FLOWERS, HOLIDAY_LOGIN, REALM, SLOT, THANKS, THANKS_DAYS, THING, isTextOrder } from '../src/game/data/fun.js';
 import { isRight } from '../src/game/events/dice.js';
 import { pickCell } from '../src/game/events/realm.js';
 import { roll, scoreOf } from '../src/game/events/slot.js';
@@ -25,16 +25,18 @@ const DAY = 86_400_000;
 const rich = (c, vip = 0) => reloadWith(c, 'naruto', () => sql('UPDATE characters SET gold = 100000, level = 60, vip_exp = ?').run(vip));
 
 describe('tìm mỹ vị', () => {
+  const weightOf = (cell) => SLOT.weights[CELL_KINDS.indexOf(cell)].weight;
+
   it('bàn có đủ hai mươi tư ô, ô nào cũng có tỉ lệ; Blink quay thêm ba ô, Bonus sáng năm ô liền nhau', () => {
     assert.equal(BOARD.length, 24);
-    assert.ok(BOARD.every((cell) => CELL_WEIGHTS[cell] > 0 && (typeof cell === 'string' || !cell || BETS.includes(cell))));
+    assert.ok(BOARD.every((cell) => weightOf(cell) > 0 && (typeof cell === 'string' || !cell || BETS.includes(cell))));
     for (let i = 0; i < 3000; i += 1) {
-      const cells = roll();
+      const cells = roll(SLOT.weights);
       assert.equal(cells.length, { blink: 4, bonus: 6, train: 6 }[BOARD[cells[0]]] ?? 1);
       if (cells.length === 6) for (let k = 2; k < 6; k += 1) assert.equal(cells[k], (cells[k - 1] + 23) % 24);
     }
     const bets = [1, 0, 0, 0, 0, 2, 0, 3];
-    assert.deepEqual([scoreOf([17], bets), scoreOf([0], bets), scoreOf([19, 2, 1, 0, 23, 22], bets), scoreOf([6], bets)], [500, 100, 220, 0]);
+    assert.deepEqual([[17], [0], [19, 2, 1, 0, 23, 22], [6]].map((cells) => scoreOf(cells, bets, 10)), [500, 100, 220, 0]);
   });
 
   it('đặt lệnh, đoán trúng gấp đôi, đoán sai còn một nửa, đổi điểm ở cửa hàng riêng', async () => {
@@ -42,7 +44,7 @@ describe('tìm mỹ vị', () => {
     c = await rich(c);
     give(THING.FOOD_ORDER, 10);
     const { slot } = session();
-    const cellAt = (index) => (BOARD.slice(0, index).reduce((s, x) => s + CELL_WEIGHTS[x], 0) + 0.01) / BOARD.reduce((s, x) => s + CELL_WEIGHTS[x], 0);
+    const cellAt = (index) => (BOARD.slice(0, index).reduce((s, x) => s + weightOf(x), 0) + 0.01) / BOARD.reduce((s, x) => s + weightOf(x), 0);
     slot.random = () => cellAt(2); // ô x2
     c.send(C2S.SLOT_START, { arr: [0, 0, 0, 0, 0, 0, 0, 5] });
     const result = new Reader(await c.expect(S2C.SLOT_RESULT));
@@ -78,8 +80,8 @@ describe('tìm mỹ vị', () => {
 
 describe('Lục Đạo Bí Cảnh', () => {
   it('mười tám ô; điểm chúc phúc làm giải lớn dễ trúng hơn', () => {
-    assert.equal(REALM_CELLS.length, 18);
-    const rate = (blessing) => Array.from({ length: 4000 }, () => REALM_CELLS[pickCell(blessing)][3]).filter(Boolean).length / 4000;
+    assert.equal(REALM.cells.length, 18);
+    const rate = (blessing) => Array.from({ length: 4000 }, () => REALM.cells[pickCell(REALM.cells, blessing)].big).filter(Boolean).length / 4000;
     assert.ok(rate(500) > rate(0) * 2);
   });
 
@@ -161,7 +163,7 @@ describe('Tsunade cá cược', () => {
     const r = last(c, S2C.DICE_RANKING);
     const rows = r.list(() => [r.int(), r.str()]);
     assert.ok(rows.some(([wins, name]) => wins === 10 && name === 'naruto') && rows.every(([wins], i) => !i || wins <= rows[i - 1][0]));
-    assert.equal(DICE_BOXES.length, 10);
+    assert.equal(DICE.boxes.length, 10);
   });
 
   it('mỗi ngày ba lượt', async () => {
@@ -191,7 +193,7 @@ describe('tri ân VIP', () => {
     c.send(C2S.THANKS_CLAIM, { level: 1, day: 0, id: 0 });
     c.send(C2S.THANKS_CLAIM, { level: 1, day: 1, id: 0 });
     await settle(c);
-    assert.equal(saved('naruto').gold, gold - THANKS_PACKS[0].price);
+    assert.equal(saved('naruto').gold, gold - THANKS.packs[0].price);
     assert.deepEqual(days(c), [2, 0, 0, 0, 0]);
     await at(server.game.clock() + 2 * DAY, async () => {
       c = await reloadWith(c, 'naruto', () => {});
@@ -207,8 +209,8 @@ describe('tri ân VIP', () => {
   });
 
   it('gói nào cũng đủ năm ngày, cấp càng cao càng đắt', () => {
-    assert.equal(THANKS_PACKS.length, 12);
-    assert.ok(THANKS_PACKS.every((p, i) => p.days.length === THANKS_DAYS && (!i || p.price > THANKS_PACKS[i - 1].price)));
+    assert.equal(THANKS.packs.length, 12);
+    assert.ok(THANKS.packs.every((p, i) => p.days.length === THANKS_DAYS && (!i || p.price > THANKS.packs[i - 1].price)));
   });
 });
 
@@ -229,7 +231,7 @@ describe('quà đăng nhập dịp lễ và quà lưu trang', () => {
         assert.equal(session().features.get('holidayLogin').claimed.length, ready);
       });
     }
-    assert.equal(HOLIDAY_LOGIN.length, 7);
+    assert.equal(HOLIDAY_LOGIN.days.length, 7);
   });
 
   it('quà lưu trang nhận một lần', async () => {
@@ -244,6 +246,10 @@ describe('quà đăng nhập dịp lễ và quà lưu trang', () => {
 });
 
 describe('bảng hoa', () => {
+  it('giá bốn bó đúng thứ tự mà client tự xếp', () => {
+    assert.ok(isTextOrder(FLOWERS.bouquets.map((b) => b.price)) && !isTextOrder([10, 80, 800, 7500]));
+  });
+
   const rows = (r) => r.list(() => { const name = r.str(); const [n, rank, least] = r.ints(3); return { name, count: n, rank, least, items: readAward(r) }; });
   const update = async (c) => { c.send(C2S.FLOWER_POLL); await settle(c); const r = last(c, S2C.FLOWER_UPDATE); const [sent, got] = [rows(r), rows(r)]; const log = () => r.list(() => [r.str(), r.int()]); const [sentLog, gotLog] = [log(), log()]; return { sent, got, sentLog, gotLog, left: r.list(() => r.int()), mine: r.ints(2) }; };
 

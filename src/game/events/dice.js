@@ -1,9 +1,10 @@
 import * as characterModel from '../../models/character.model.js';
-import { DICE, DICE_BOXES } from '../data/fun.js';
+import { DICE_GOAL, DICE_STEP } from '../data/fun.js';
 import { Features } from '../features.js';
 import { PRIZE } from '../income-messages.js';
 import { awardHint } from '../messages.js';
 import { midnight, weekStart } from '../metrics.js';
+import { thingsOf } from '../rewards.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'dice';
@@ -11,7 +12,7 @@ const [TURNS, KEEPS] = ['diceTurns', 'diceKeeps'];
 const RIVALS = 28;
 const RIVAL_BEST = 72; // chuỗi thắng của bot đứng đầu lúc hết tuần
 const LOG_MAX = 30;
-const BOX_STEP = 10;
+const SHOWN_TIMES = 3; // client tự lấy 3 trừ đi số lượt đã dùng để hiện số còn lại
 const WEEK_MS = 7 * 86_400_000;
 const FRESH = { streak: 0, best: 0, mine: null, failed: false, claimed: [], log: [] };
 const sum = (dice) => dice.reduce((a, b) => a + b, 0);
@@ -33,19 +34,25 @@ export class Dice {
   get state() { return this.#stateOf(this.session.features); }
   #save(change) { this.session.features.set(FEATURE, { ...this.state, ...change }); }
 
-  #price = () => Math.min(DICE.keepPriceMax, DICE.keepPrice * Math.max(1, this.session.features.used(KEEPS) - DICE.freeKeeps + 1));
+  get #rules() { return this.session.game.settings.get('dice'); }
+  #price() {
+    const { keepPrice, keepPriceMax, freeKeeps } = this.#rules;
+    return Math.min(keepPriceMax, keepPrice * Math.max(1, this.session.features.used(KEEPS) - freeKeeps + 1));
+  }
   #throw = () => Array.from({ length: 3 }, () => 1 + Math.floor(this.random() * 6));
 
   #sendState() {
     const { features } = this.session;
     const { streak, failed, mine } = this.state;
-    this.session.send(msg.diceState({ waiting: Boolean(mine) && !failed, streak, failed, keeps: Math.min(DICE.freeKeeps, features.used(KEEPS)), turns: features.used(TURNS), price: this.#price() }));
+    const { turns, freeKeeps } = this.#rules;
+    const usedOf = (most, name) => SHOWN_TIMES - Math.max(0, most - features.used(name));
+    this.session.send(msg.diceState({ waiting: Boolean(mine) && !failed, streak, failed, keeps: usedOf(freeKeeps, KEEPS), turns: usedOf(turns, TURNS), price: this.#price() }));
   }
 
   #sendBoxes() {
     const { best, claimed } = this.state;
-    this.session.send(msg.diceBoxes(DICE_BOXES.map((items, i) => {
-      const id = (i + 1) * BOX_STEP;
+    this.session.send(msg.diceBoxes(this.#rules.boxes.map(({ items }, i) => {
+      const id = (i + 1) * DICE_STEP;
       return { id, items, state: claimed.includes(id) ? PRIZE.TAKEN : best >= id ? PRIZE.READY : PRIZE.LOCKED };
     })));
   }
@@ -73,7 +80,8 @@ export class Dice {
     const { mine, failed } = this.state;
     if (failed) return this.#sendState();
     if (!mine) {
-      if (this.session.features.used(TURNS) >= DICE.turns) return this.session.notify('Hết lượt', `Mỗi ngày có ${DICE.turns} lượt thách đấu Tsunade.`);
+      const { turns } = this.#rules;
+      if (this.session.features.used(TURNS) >= turns) return this.session.notify('Hết lượt', `Mỗi ngày có ${turns} lượt thách đấu Tsunade.`);
       this.#save({ mine: this.#throw() });
     }
     this.session.send(msg.diceThrown(false, this.state.mine));
@@ -87,21 +95,21 @@ export class Dice {
     const right = isRight(mine, hers, big === 1);
     if (right) {
       const wins = streak + 1;
-      const isDone = wins >= DICE.goal;
+      const isDone = wins >= DICE_GOAL;
       this.#save({ mine: null, streak: isDone ? 0 : wins, best: Math.max(best, wins) });
       if (isDone) this.session.features.use(TURNS);
     } else this.#save({ failed: true });
     this.session.send(msg.diceThrown(right, mine, hers));
     this.#sendState();
-    if (right && (streak + 1) % BOX_STEP === 0) this.#sendBoxes();
+    if (right && (streak + 1) % DICE_STEP === 0) this.#sendBoxes();
   }
 
-  /** Vừa thua: giữ chuỗi thắng (ba lần đầu trong ngày miễn phí) hoặc bỏ, chơi lại từ đầu. */
+  /** Vừa thua: giữ chuỗi thắng (vài lần đầu trong ngày miễn phí) hoặc bỏ, chơi lại từ đầu. */
   answer({ correct }) {
     const { features, team } = this.session;
     if (!this.state.failed) return;
     if (correct === 1) {
-      if (features.used(KEEPS) >= DICE.freeKeeps && !team.pay({ gold: this.#price() })) {
+      if (features.used(KEEPS) >= this.#rules.freeKeeps && !team.pay({ gold: this.#price() })) {
         this.session.notify('Không đủ nguyên bảo', `Cần ${this.#price()} nguyên bảo hoặc phiếu để giữ chuỗi thắng.`);
         return this.#sendState();
       }
@@ -117,11 +125,11 @@ export class Dice {
   /** award: chuỗi thắng của hộp quà, 0 là nhận hết. */
   claim({ award }) {
     const { best, claimed, log } = this.state;
-    const ready = DICE_BOXES.map((items, i) => ({ id: (i + 1) * BOX_STEP, items })).filter((b) => best >= b.id && !claimed.includes(b.id) && (award === 0 || award === b.id));
+    const ready = this.#rules.boxes.map(({ items }, i) => ({ id: (i + 1) * DICE_STEP, items })).filter((b) => best >= b.id && !claimed.includes(b.id) && (award === 0 || award === b.id));
     if (!ready.length) return;
     const counts = new Map();
     for (const [id, count] of ready.flatMap((b) => b.items)) counts.set(id, (counts.get(id) ?? 0) + count);
-    const items = [...counts].map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item);
+    const items = thingsOf(this.session.game, [...counts]);
     this.#save({ claimed: [...claimed, ...ready.map((b) => b.id)], log: [...log, ...ready.map((b) => ({ wins: b.id, at: this.now() }))].slice(-LOG_MAX) });
     this.session.reward({}, items);
     this.session.send(awardHint({}, items, this.session.game.itemMsg));

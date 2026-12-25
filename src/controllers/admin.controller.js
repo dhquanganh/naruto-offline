@@ -1,3 +1,4 @@
+import { MONEY, MOST_THINGS } from '../game/settings/fields.js';
 import { register, setPassword } from '../services/auth.service.js';
 import * as characterService from '../services/character.service.js';
 import * as userService from '../services/user.service.js';
@@ -91,6 +92,16 @@ export function catalog(req, res) {
   masterOf(req);
   res.json(gameOf(req).catalog);
 }
+
+// ---- Sự kiện ----
+
+const settingsOf = (req) => {
+  masterOf(req);
+  return gameOf(req).settings;
+};
+export const listEvents = (req, res) => res.json({ events: settingsOf(req).list(), money: MONEY, mostThings: MOST_THINGS });
+export const saveEvent = (req, res) => res.json({ event: settingsOf(req).save(req.params.key, req.body) });
+export const resetEvent = (req, res) => res.json({ event: settingsOf(req).reset(req.params.key) });
 
 // ---- Nhân vật ----
 

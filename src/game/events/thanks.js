@@ -1,7 +1,8 @@
-import { THANKS_DAYS, THANKS_PACKS } from '../data/fun.js';
+import { THANKS_DAYS } from '../data/fun.js';
 import { PRIZE } from '../income-messages.js';
 import { awardHint } from '../messages.js';
 import { midnight } from '../metrics.js';
+import { thingsOf } from '../rewards.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'thanks';
@@ -22,9 +23,10 @@ export class VipThanks {
   }
   #save(packs) { this.session.features.set(FEATURE, { month: this.#month(), packs }); }
 
-  #items = (list) => list.map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item);
+  get #packs() { return this.session.game.settings.get('thanks').packs; }
+  #items = (list) => thingsOf(this.session.game, list);
   #stateOf = (pack) => (!pack ? ON_SALE : pack.taken.length < THANKS_DAYS ? BOUGHT : DONE);
-  #left = (level, pack) => THANKS_PACKS[level - 1].days.filter((_, day) => !pack.taken.includes(day));
+  #left = (level, pack) => this.#packs[level - 1].days.filter((_, day) => !pack.taken.includes(day));
 
   /** Sang tháng mới mà gói cũ còn quà thì trao nốt. */
   start() {
@@ -39,12 +41,12 @@ export class VipThanks {
 
   open() {
     const { packs } = this.state;
-    const info = THANKS_PACKS.map((p) => ({ price: p.price, items: this.#items(p.days) }));
+    const info = this.#packs.map((p) => ({ price: p.price, items: this.#items(p.days) }));
     this.session.send(msg.thanksInfo({ states: info.map((_, i) => this.#stateOf(packs[i + 1])), starts: this.#month(), ends: this.#monthEnd() - 1000, packs: info }, this.session.game.itemMsg));
   }
 
   sendDays({ level }) {
-    const pack = THANKS_PACKS[level - 1];
+    const pack = this.#packs[level - 1];
     if (!pack) return;
     const own = this.state.packs[level];
     const days = pack.days.map((thing, day) => ({
@@ -55,7 +57,7 @@ export class VipThanks {
 
   buy({ level }) {
     const { packs } = this.state;
-    const pack = THANKS_PACKS[level - 1];
+    const pack = this.#packs[level - 1];
     if (!pack || packs[level] || this.session.wallet.vip.level < level) return;
     if (!this.session.team.pay({ gold: pack.price })) return this.session.notify('Không đủ nguyên bảo', `Gói này giá ${pack.price} nguyên bảo hoặc phiếu.`);
     this.#save({ ...packs, [level]: { at: this.now(), taken: [] } });
@@ -66,7 +68,7 @@ export class VipThanks {
   claim({ level, day }) {
     const { packs } = this.state;
     const own = packs[level];
-    const thing = own && THANKS_PACKS[level - 1].days[day];
+    const thing = own && this.#packs[level - 1].days[day];
     if (!thing || own.taken.includes(day) || this.now() < midnight(own.at, day)) return;
     own.taken.push(day);
     this.#save(packs);

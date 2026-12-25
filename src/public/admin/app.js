@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { dialogButtons, field, h, openDialog, toast } from './dom.js';
+import { EventsPage } from './events/page.js';
 import { accountTab } from './tabs/account.js';
 import { createHero, heroTab } from './tabs/hero.js';
 import { itemsTab } from './tabs/items.js';
@@ -7,6 +8,7 @@ import { ninjasTab } from './tabs/ninjas.js';
 import { skillsTab } from './tabs/skills.js';
 import { storyTab } from './tabs/story.js';
 
+const EVENTS = 'su-kien'; // phần sự kiện: #/su-kien/<tên>
 const PAGE = 50;
 const REFRESH_MS = 15_000;
 const TABS = [
@@ -26,7 +28,9 @@ const search = document.querySelector('#search-users');
 const state = { users: [], total: 0, detail: null, tab: 'hero', view: null };
 export const selfId = document.body.dataset.userId;
 
+const eventList = document.querySelector('#events');
 const catalog = api('GET', '/catalog').catch((err) => ({ error: err.message }));
+const events = new EventsPage({ list: eventList, main, catalog });
 
 // ---- Danh sách tài khoản ----
 
@@ -147,16 +151,44 @@ async function open(id) {
   if (route().id === id) show(detail);
 }
 
-// ---- Địa chỉ trang: #/<mã tài khoản>/<mục> ----
+// ---- Địa chỉ trang: #/<mã tài khoản>/<mục>, hoặc #/su-kien/<sự kiện> ----
 
 const route = () => {
   const [, id = '', tab = 'hero'] = location.hash.split('/');
+  if (id === EVENTS) return { id: '', isEvents: true, event: location.hash.split('/')[2] };
   return { id, tab: TABS.some((t) => t.key === tab) ? tab : 'hero' };
 };
 export const go = (id, tab) => { location.hash = `#/${id}/${tab}`; };
 
+/** Chuyển giữa hai phần của trang: danh sách bên trái và nút đang chọn. */
+function showMode(isEvents) {
+  list.hidden = isEvents;
+  eventList.hidden = !isEvents;
+  document.querySelector('.user-tools').hidden = isEvents;
+  if (!isEvents) document.querySelector('.modes a').href = location.hash || '#/'; // quay lại thì về đúng chỗ đang xem
+  for (const a of document.querySelectorAll('.modes a')) a.setAttribute('aria-current', String(a.hash.includes(EVENTS) === isEvents));
+}
+
+async function showEvents(event) {
+  state.detail = null;
+  state.view = null;
+  try {
+    await events.open(event, () => route().isEvents);
+  } catch (err) {
+    if (route().isEvents) main.replaceChildren(h('p', { className: 'blank' }, err.message));
+  }
+}
+
+const firstUser = () => state.users.find((u) => u.id === selfId)?.id ?? state.users[0]?.id;
+
 async function follow() {
-  const { id, tab } = route();
+  const { id, tab, isEvents = false, event } = route();
+  const isNewPage = location.hash !== state.hash;
+  state.hash = location.hash;
+  showMode(isEvents);
+  if (isNewPage) main.scrollTop = 0;
+  if (isEvents) return void await showEvents(event);
+  if (!id && firstUser()) return void go(firstUser(), 'hero');
   const moved = tab !== state.tab;
   state.tab = tab;
   if (!id) {
@@ -167,7 +199,6 @@ async function follow() {
     if (moved) await draw();
   } else {
     state.view = null;
-    main.scrollTop = 0;
     try {
       await open(id);
     } catch (err) {
@@ -189,5 +220,4 @@ export async function closeUser() {
 }
 
 await loadUsers().catch(fail);
-if (!route().id && state.users.length) go(state.users.find((u) => u.id === selfId)?.id ?? state.users[0].id, 'hero');
-else await follow();
+await follow();

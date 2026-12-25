@@ -120,7 +120,7 @@ export class Campaign {
   /** Tiền sự kiện của một ải, ải có boss thì nhiều hơn. */
   #coins = (place, first) => this.session.festival?.coins((first ? COINS.STAGE_FIRST : COINS.STAGE) + (place.stage.boss ? COINS.BOSS_ROUND : 0)) ?? [];
 
-  #loot = (place, first) => stageLoot({ foes: place.foes, drops: place.drops, boss: place.stage.boss, first }, this.game.data);
+  #loot = (place, first) => stageLoot({ foes: place.foes, drops: place.drops, boss: place.stage.boss, first }, this.game);
 
   /** Qua ải. Thưởng được cộng ngay, rương chỉ để người chơi mở ra xem. */
   clear(place, stars) {

@@ -1,6 +1,7 @@
-import { GIFTS, PEAKS, RACES, RACE_PRIZES, RACE_RIVALS } from './data/incomes.js';
+import { GIFTS, PEAKS, RACES, RACE_RIVALS } from './data/incomes.js';
 import { PRIZE, RUN, incomeChanged, incomeList } from './income-messages.js';
 import { awardHint } from './messages.js';
+import { thingsOf } from './rewards.js';
 import { CLAIM_DAYS, OPENING_DAYS, midnight, weekStart } from './metrics.js';
 
 const FEATURE = 'incomes';
@@ -23,7 +24,8 @@ export class Incomes {
     this.metrics.watchers.push((metric) => this.#changed(metric));
   }
 
-  #things = (items = []) => items.map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item);
+  #things = (items) => thingsOf(this.session.game, items);
+  #settings = (key) => this.session.game.settings.get(key);
 
   // ---- Đã nhận gì ----
 
@@ -51,7 +53,7 @@ export class Incomes {
     const { key, starts, ends } = this.#periodOf(gift.period);
     const value = this.metrics.shown(gift.period, gift.metric);
     const taken = this.#taken(key, gift.id);
-    const goals = gift.goals.map((g, i) => ({ mark: i + 1, state: this.#stateOf(value >= g.value, taken.includes(i + 1)), value: g.value, reward: g.reward, items: this.#things(g.items) }));
+    const goals = this.#settings(gift.event)[gift.part].map((g, i) => ({ mark: i + 1, state: this.#stateOf(value >= g.value, taken.includes(i + 1)), value: g.value, reward: g.prize.reward, items: this.#things(g.prize.items) }));
     return { id: gift.id, name: gift.name, values: [value], starts, prizeAt: starts, ends, goals, key };
   }
 
@@ -77,31 +79,33 @@ export class Incomes {
   }
 
   /** Các đối thủ cùng khai mở, tiến đều theo số ngày đã qua. */
-  #rivals(race) {
+  #rivals(race, peak) {
     const passed = Math.min(1, (this.now() - this.metrics.openingStart) / (OPENING_DAYS * DAY));
     const grown = race.value === 'level' ? passed ** 0.5 : passed ** 1.2;
     return Array.from({ length: RACE_RIVALS }, (_, i) => ({
-      name: this.session.game.arenaBots.nameOf(FIRST_RIVAL + i * 7), value: Math.max(race.value === 'level' ? 1 : 0, Math.round(race.peak * grown * Math.max(0.05, pace(race, i)))),
+      name: this.session.game.arenaBots.nameOf(FIRST_RIVAL + i * 7), value: Math.max(race.value === 'level' ? 1 : 0, Math.round(peak * grown * Math.max(0.05, pace(race, i)))),
     }));
   }
 
   #race(race) {
+    const { races, ranks: prizes } = this.#settings('opening');
+    const { peak, goals } = races[RACES.indexOf(race)];
     const value = this.#mine(race);
     const over = this.#isOver;
     const taken = this.#taken('opening', race.id);
     const me = { name: this.session.character.name, value, me: true };
-    const table = [me, ...this.#rivals(race)].sort((a, b) => b.value - a.value || Number(Boolean(b.me)) - Number(Boolean(a.me)));
+    const table = [me, ...this.#rivals(race, peak)].sort((a, b) => b.value - a.value || Number(Boolean(b.me)) - Number(Boolean(a.me)));
     const place = value > 0 ? table.indexOf(me) + 1 : 0;
     const rank = (row, i) => {
       const mark = RANK_MARK + i + 1;
       const mine = row.me && place > 0;
-      return { mark, name: row.name, values: race.value === 'level' ? [row.value, 0] : [row.value], state: mine && over ? this.#stateOf(true, taken.includes(mark)) : PRIZE.LOCKED, items: this.#things(prizeFor(RACE_PRIZES, i + 1)?.items) };
+      return { mark, name: row.name, values: race.value === 'level' ? [row.value, 0] : [row.value], state: mine && over ? this.#stateOf(true, taken.includes(mark)) : PRIZE.LOCKED, items: this.#things(prizeFor(prizes, i + 1)?.items) };
     };
-    const ranks = table.slice(0, RACE_PRIZES.at(-1).upTo).map(rank);
+    const ranks = table.slice(0, prizes.at(-1).upTo).map(rank);
     return {
       id: race.id, place, values: race.value === 'level' ? [value, 0] : [value], starts: this.metrics.openingStart, prizeAt: this.metrics.openingEnd, ends: midnight(this.metrics.openingEnd, CLAIM_DAYS),
       state: over ? RUN.OVER : RUN.ON, ranks, specials: ranks.slice(0, SPECIALS), key: 'opening',
-      goals: race.goals.map(([need, item, count], i) => ({ mark: i + 1, state: this.#stateOf(value >= need, taken.includes(i + 1)), value: need, items: this.#things([[item, count]]) })),
+      goals: goals.map((g, i) => ({ mark: i + 1, state: this.#stateOf(value >= g.value, taken.includes(i + 1)), value: g.value, items: this.#things(g.items) })),
     };
   }
 
@@ -122,14 +126,19 @@ export class Incomes {
     return [...gifts, ...races, peak];
   }
 
+  /** Trang quản lý vừa đổi mốc hoặc quà. */
+  refresh() {
+    this.shown = this.#readyCount();
+    this.send();
+  }
+
   send() {
     for (const packet of incomeList(this.#all(), this.session.game.itemMsg)) this.session.send(packet);
   }
 
   start() {
     this.#settle();
-    this.shown = this.#readyCount();
-    this.send();
+    this.refresh();
   }
 
   #readyCount = () => this.#all().reduce((sum, i) => sum + [...(i.goals ?? []), ...(i.ranks ?? [])].filter((p) => p.state === PRIZE.READY).length, 0);

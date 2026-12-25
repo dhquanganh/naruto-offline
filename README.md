@@ -43,6 +43,9 @@ Bấm đúp **`admin.bat`**: trình duyệt mở trang quản lý, đã đăng n
 - **Nhẫn giả:** bấm vào chân dung để thêm, không cần thẻ hay cấp; chọn hạng rồi chọn bậc, từ thấp nhất tới SSS+50; xếp đội hình. Muốn thử hết thiên phú thì thêm đủ nhẫn giả, rồi bấm *Bậc tối đa cho tất cả* và *Huyết kế tối đa cho tất cả*.
 - **Kỹ năng, Cốt truyện:** đặt cấp kỹ năng và cấm thuật, chuyển tới một nhiệm vụ bất kỳ, đánh dấu phó bản tinh anh đã qua.
 - **Tài khoản:** tạo, khóa, đổi mật khẩu, đổi quyền, cho thoát game, xóa.
+- **Sự kiện** (nút ở góc trên bên trái): mười tám sự kiện, mỗi sự kiện một thẻ. Sửa được quà từng mốc, từng hạng, từng ô quay; giá, tỉ lệ, số lượt, cấp mở; thêm bớt mốc và hàng trong hai cửa hàng đổi điểm, đổi cống hiến; chọn ba nhẫn giả của Trại chiêu mộ. Quà gồm cả vật phẩm lẫn tiền và kinh nghiệm. Lưu xong là có hiệu lực ngay, *Về mặc định* đưa một sự kiện về số ban đầu.
+
+Số ô quà tối đa ở mỗi chỗ là số ô mà bảng trong game vẽ được. Vài con số nằm trong hình hoặc trong mã của client nên game vẫn ghi số cũ, trang quản lý có ghi chú ngay ở ô đó. Số ban đầu nằm trong `src/game/data`, phần đã chỉnh lưu trong database, các ô và giới hạn khai báo ở `src/game/settings/events.js`.
 
 Người đang chơi thấy thay đổi ngay trong game. Riêng tên, hình dạng, cốt truyện và phó bản thì game báo ngắt kết nối, bấm nút trong thông báo để vào lại.
 

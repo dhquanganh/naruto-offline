@@ -1,6 +1,6 @@
 import { ITEM } from './data/tables.js';
 import { boostWorks } from './boosts.js';
-import { CAMP, PEARL_CHANCE, REALM, THING } from './data/fun.js';
+import { CAMP_SCROLL, THING } from './data/fun.js';
 import { ordinaryGem } from './equipment.js';
 import { expUnit, lateBonus } from './formulas.js';
 import { giftContents } from './gift-text.js';
@@ -72,8 +72,9 @@ const SUPPLIES = [
   { id: 250_702, from: 85, base: 30, grow: 3 }, // Tinh túy vĩ thú
 ];
 
-/** Vật phẩm rơi khi thắng ở bãi luyện tập: thẻ chiêu mộ của đối thủ, cuộn thăng cấp, trang bị, rương, ngọc, mảnh, nguyên liệu. */
-export function sparringLoot({ card, level }, data, random = Math.random) {
+/** Vật phẩm rơi khi thắng ở bãi luyện tập: thẻ chiêu mộ của đối thủ, cuộn thăng cấp, trang bị, rương, ngọc, mảnh, nguyên liệu. game: GameServer, lấy bảng dữ liệu và tỉ lệ rơi của sự kiện. */
+export function sparringLoot({ card, level }, game, random = Math.random) {
+  const { data } = game;
   const { items } = data;
   const loot = [];
   if (card && random() < CARD_CHANCE) loot.push(...one(card, 1 + Math.floor(random() * 2)));
@@ -89,8 +90,9 @@ export function sparringLoot({ card, level }, data, random = Math.random) {
     loot.push(...one(pickOne(shards, random), 1 + Math.floor(random() * 3)));
   }
   if (random() < GIFT_CHANCE) loot.push(...one(pickOne(giftsOf(data).filter((i) => i.useLevel <= level), random)));
-  if (level >= REALM.level && random() < PEARL_CHANCE) loot.push(...one(items.get(THING.BLACK_PEARL)));
-  if (level >= CAMP.level && random() < CAMP.dropChance) loot.push(...one(items.get(CAMP.scroll), 1 + Math.floor(random() * 3)));
+  const [realm, camp] = ['realm', 'camp'].map((key) => game.settings.get(key));
+  if (level >= realm.level && random() < realm.pearlChance) loot.push(...one(items.get(THING.BLACK_PEARL)));
+  if (level >= camp.level && random() < camp.dropChance) loot.push(...one(items.get(CAMP_SCROLL), 1 + Math.floor(random() * 3)));
   for (const s of SUPPLIES) if (level >= s.from) loot.push(...one(items.get(s.id), Math.floor(s.base + s.grow * (level - s.from))));
   return loot;
 }
@@ -101,11 +103,11 @@ const DROP_CHANCE = 0.3;
 const BOSS_CHESTS = { [CHESTS.SILVER]: 70, [CHESTS.GOLD]: 30 };
 
 /** Rương cuối ải. drops: những món rơi riêng ở ải này; lần đầu qua ải thì chắc chắn có đủ. */
-export function stageLoot({ foes, drops, boss, first }, data, random = Math.random) {
+export function stageLoot({ foes, drops, boss, first }, game, random = Math.random) {
   const level = Math.max(...foes.map((f) => f.level));
   const loot = drops.filter(() => first || random() < DROP_CHANCE).flatMap((item) => one(item));
-  if (boss) loot.push(...one(data.items.get(weighted(BOSS_CHESTS, random))));
-  return [...loot, ...sparringLoot({ level }, data, random)];
+  if (boss) loot.push(...one(game.data.items.get(weighted(BOSS_CHESTS, random))));
+  return [...loot, ...sparringLoot({ level }, game, random)];
 }
 
 /** Vật phẩm thưởng khi gom đủ sao của một chương, theo mốc 0, 1, 2. */

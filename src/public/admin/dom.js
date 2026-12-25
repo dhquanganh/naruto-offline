@@ -12,6 +12,11 @@ export function h(tag, props = {}, ...children) {
 }
 
 export const number = (n) => Number(n).toLocaleString('vi');
+/** Số viết gọn cho vừa góc của một ô hình. */
+export function short(n) {
+  const [size, unit] = n >= 1e9 ? [1e9, ' tỷ'] : n >= 1e6 ? [1e6, 'tr'] : n >= 1e5 ? [1e3, 'k'] : [1, ''];
+  return `${(size === 1 ? n : Math.floor((n / size) * 10) / 10).toLocaleString('vi')}${unit}`;
+}
 /** Đọc số người dùng gõ, bỏ qua dấu chấm ngăn cách. */
 export const readNumber = (text) => Number(String(text).replace(/\D/g, ''));
 /** Bỏ dấu và chữ hoa để tìm "ngoc" cũng ra "Ngọc". */
@@ -58,8 +63,8 @@ export const field = (label, control) => h('label', { className: 'field' }, h('s
  * Mở hộp thoại. build(close) trả về các phần tử bên trong form; submit chạy khi bấm nút chính hoặc Enter.
  * Lỗi từ submit hiện ngay trong hộp thoại, xong thì hộp thoại đóng.
  */
-export function openDialog(build, submit) {
-  const dialog = h('dialog', { onclose: () => dialog.remove() });
+export function openDialog(build, submit, { wide = false } = {}) {
+  const dialog = h('dialog', { className: wide ? 'wide' : '', onclose: () => dialog.remove() });
   const error = h('p', { className: 'error', role: 'alert', hidden: true });
   const form = h('form', {
     method: 'dialog',

@@ -9,6 +9,8 @@ export function weekStart(time) {
   const d = new Date(time);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime();
 }
+/** Số thứ tự của tuần, để những thứ xoay vòng theo tuần biết tới lượt nào. */
+export const weekNo = (time) => Math.round(weekStart(time) / (7 * 86_400_000));
 /** 0 giờ của ngày cách đó days ngày. Cộng theo lịch để không lệch khi đổi giờ. */
 export const midnight = (time, days = 0) => { const d = new Date(time); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime(); };
 

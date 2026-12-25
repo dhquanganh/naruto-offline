@@ -16,16 +16,22 @@ export const TIMES = {
 export const QUALIFIER = { field: 64, rounds: 12, losses: 3, places: 32 };
 export const WINS_NEEDED = 2; // ba trận thắng hai
 export const ZONES = ['S1 Làng Lá', 'S2 Làng Cát', 'S3 Làng Mây', 'S4 Làng Sương Mù', 'S5 Làng Đá', 'S6 Làng Mưa', 'S7 Làng Âm Thanh', 'S8 Làng Cỏ'];
-/** Mức cược theo giai đoạn: vòng loại, 1/16 ... chung kết. */
-export const BETS = [[10, 50, 100], [20, 100, 200], [20, 100, 200], [50, 200, 500], [50, 200, 500], [100, 500, 1000]];
+/** Các giai đoạn đặt cược, và thành tích để xếp giải: số vòng chung kết đã thắng, thêm mức đầu là chỉ dự vòng loại. */
+export const BET_STAGES = ['Vòng loại', 'Vòng 1/16', 'Vòng 1/8', 'Tứ kết', 'Bán kết', 'Chung kết'];
+export const FINISHES = ['Bị loại ở vòng loại', 'Vào vòng 32 người', 'Vào vòng 16 người', 'Vào tứ kết', 'Vào bán kết', 'Á quân', 'Vô địch'];
 
-/** Giải theo thành tích: số vòng chung kết đã thắng, từ dưới lên; -1 là chỉ dự vòng loại. */
-export const PRIZES = {
-  '-1': { reward: { gift: 50, fame: 20_000 }, items: [[250_040, 1], [250_120, 2]] },
-  0: { reward: { gift: 150, fame: 60_000 }, items: [[250_040, 3], [250_121, 3]] },
-  1: { reward: { gift: 250, fame: 100_000 }, items: [[250_040, 4], [250_122, 1]] },
-  2: { reward: { gift: 400, fame: 200_000 }, items: [[250_122, 3], [250_504, 5]] },
-  3: { reward: { gift: 700, fame: 400_000 }, items: [[250_122, 5], [250_504, 10]] },
-  4: { reward: { gift: 1200, fame: 800_000 }, items: [[250_122, 8], [250_506, 8], [119_751, 5]] },
-  5: { reward: { gift: 2500, fame: 2_000_000 }, items: [[250_122, 15], [250_506, 20], [250_702, 300], [119_751, 10]] },
+const prize = (reward, ...items) => ({ prize: { reward, items } });
+/** Số mặc định, trang quản lý sửa được. betRate: đoán đúng được trả gấp mấy lần; bets: ba mức cược của từng giai đoạn; prizes: giải theo FINISHES. */
+export const TOURNAMENT = {
+  betRate: 2,
+  bets: [[10, 50, 100], [20, 100, 200], [20, 100, 200], [50, 200, 500], [50, 200, 500], [100, 500, 1000]].map(([low, middle, high]) => ({ low, middle, high })),
+  prizes: [
+    prize({ gift: 50, fame: 20_000 }, [250_040, 1], [250_120, 2]),
+    prize({ gift: 150, fame: 60_000 }, [250_040, 3], [250_121, 3]),
+    prize({ gift: 250, fame: 100_000 }, [250_040, 4], [250_122, 1]),
+    prize({ gift: 400, fame: 200_000 }, [250_122, 3], [250_504, 5]),
+    prize({ gift: 700, fame: 400_000 }, [250_122, 5], [250_504, 10]),
+    prize({ gift: 1200, fame: 800_000 }, [250_122, 8], [250_506, 8], [119_751, 5]),
+    prize({ gift: 2500, fame: 2_000_000 }, [250_122, 15], [250_506, 20], [250_702, 300], [119_751, 10]),
+  ],
 };

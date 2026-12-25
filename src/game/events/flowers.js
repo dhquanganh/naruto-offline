@@ -1,10 +1,11 @@
 import * as characterModel from '../../models/character.model.js';
 import * as featureModel from '../../models/feature.model.js';
 import * as worldModel from '../../models/world.model.js';
-import { BOUQUETS, BOUQUETS_PER_DAY, FLOWER_RANKS } from '../data/fun.js';
+import { BOUQUETS } from '../data/fun.js';
 import { Metrics, midnight, weekStart } from '../metrics.js';
 import { Features } from '../features.js';
 import { awardHint } from '../messages.js';
+import { prizeOf } from '../rewards.js';
 import * as msg from './messages.js';
 
 const STORE = 'flowers';
@@ -27,6 +28,7 @@ export class FlowerBoard {
   }
 
   now = () => this.game.clock();
+  get #prizes() { return this.game.settings.get('flowers').ranks; }
   forget() { this.#cache = null; }
 
   #bots(kind, last) {
@@ -50,7 +52,7 @@ export class FlowerBoard {
       const metrics = playing?.metrics ?? new Metrics({ features: new Features(c.id) }, { now: this.now });
       return { name: c.name, character: c.id, count: last ? metrics.lastWeek(METRIC[kind]) : metrics.get('week', METRIC[kind]) };
     });
-    return [...players, ...this.#bots(kind, last)].filter((r) => r.count > 0).sort((a, b) => b.count - a.count).slice(0, FLOWER_RANKS.length);
+    return [...players, ...this.#bots(kind, last)].filter((r) => r.count > 0).sort((a, b) => b.count - a.count).slice(0, this.#prizes.length);
   }
 
   /** Năm hạng đầu của tuần này. */
@@ -64,7 +66,7 @@ export class FlowerBoard {
   lastPlace(kind, character) {
     const rows = this.#rank(kind, true);
     const at = rows.findIndex((r) => r.character === character);
-    return at >= 0 && rows[at].count >= FLOWER_RANKS[at].least ? at + 1 : 0;
+    return at >= 0 && rows[at].count >= this.#prizes[at].least ? at + 1 : 0;
   }
 
   /** Bot vừa nhận hoa. */
@@ -85,12 +87,19 @@ export class Flowers {
 
   get state() { return this.session.features.get(FEATURE, { sentLog: [], gotLog: [], claimed: 0 }); }
   #save(change) { this.session.features.set(FEATURE, { ...this.state, ...change }); }
-  #things = ({ reward, items }) => ({ reward, items: items.map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item) });
-  #left = () => BOUQUETS.map((b) => BOUQUETS_PER_DAY - this.session.features.used(`flower${b.count}`));
+  get #rules() { return this.session.game.settings.get('flowers'); }
+  #things = (prize) => prizeOf(this.session.game, prize);
+  /** Bốn loại bó hoa kèm giá và quà. */
+  get #bouquets() { return this.#rules.bouquets.map((b, i) => ({ ...BOUQUETS[i], ...b, prize: this.#things(b.prize) })); }
+  #left() {
+    const { perDay } = this.#rules;
+    return BOUQUETS.map((b) => Math.max(0, perDay - this.session.features.used(`flower${b.count}`)));
+  }
 
   #view() {
     const { metrics } = this.session;
-    const rows = (list) => list.map((r, i) => ({ ...r, rank: i + 1, least: FLOWER_RANKS[i].least, prize: this.#things(FLOWER_RANKS[i]) }));
+    const { ranks } = this.#rules;
+    const rows = (list) => list.map((r, i) => ({ ...r, rank: i + 1, least: ranks[i].least, prize: this.#things(ranks[i]) }));
     const { sent, got } = this.board.tables();
     const { sentLog, gotLog } = this.state;
     return { left: this.#left(), sent: rows(sent), got: rows(got), sentLog, gotLog, mySent: metrics.shown('week', METRIC.sent), myGot: metrics.shown('week', METRIC.got) };
@@ -98,8 +107,7 @@ export class Flowers {
 
   open() {
     const starts = weekStart(this.now());
-    const bouquets = BOUQUETS.map((b) => ({ ...b, prize: this.#things(b) }));
-    this.session.send(msg.flowerInfo({ starts, now: this.now(), ends: midnight(starts, 7), bouquets, ...this.#view() }, this.session.game.itemMsg));
+    this.session.send(msg.flowerInfo({ starts, now: this.now(), ends: midnight(starts, 7), bouquets: this.#bouquets, ...this.#view() }, this.session.game.itemMsg));
     this.update();
   }
 
@@ -107,10 +115,11 @@ export class Flowers {
 
   give({ name, num }) {
     const { session } = this;
-    const bouquet = BOUQUETS.find((b) => b.count === num);
+    const { perDay } = this.#rules;
+    const bouquet = this.#bouquets.find((b) => b.count === num);
     if (!bouquet || !session.friends.has(name)) return undefined;
     const used = `flower${num}`;
-    const refused = session.character.level < bouquet.level ? `Bó ${num} bông cần cấp ${bouquet.level}.` : session.features.used(used) >= BOUQUETS_PER_DAY ? 'Mỗi loại hoa mỗi ngày chỉ gửi được ba lần.' : null;
+    const refused = session.character.level < bouquet.level ? `Bó ${num} bông cần cấp ${bouquet.level}.` : session.features.used(used) >= perDay ? `Mỗi loại hoa mỗi ngày chỉ gửi được ${perDay} lần.` : null;
     if (refused) return session.notify('Tặng hoa', refused);
     const { inventory } = session.team;
     if (inventory.count(bouquet.item)) inventory.take(bouquet.item, 1);
@@ -118,7 +127,7 @@ export class Flowers {
     session.features.use(used);
     session.metrics.add(METRIC.sent, num);
     this.#save({ sentLog: [{ name, count: num }, ...this.state.sentLog].slice(0, LOG_MAX) });
-    const prize = this.#things(bouquet);
+    const { prize } = bouquet;
     session.reward(prize.reward, prize.items);
     session.send(awardHint(prize.reward, prize.items, session.game.itemMsg));
     this.#deliver(name, num);
@@ -157,7 +166,7 @@ export class Flowers {
     const week = weekStart(this.now());
     if (this.state.claimed === week) return [];
     this.lastWeek = this.lastWeek?.week === week ? this.lastWeek : { week, places: ['sent', 'got'].map((kind) => this.board.lastPlace(kind, this.session.character.id)) };
-    return this.lastWeek.places.map((place) => (place ? this.#things(FLOWER_RANKS[place - 1]) : null));
+    return this.lastWeek.places.map((place) => (place ? this.#things(this.#rules.ranks[place - 1]) : null));
   }
   get mail() { return this.#prizes().map(Boolean); }
 

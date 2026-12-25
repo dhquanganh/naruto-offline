@@ -15,6 +15,6 @@ export async function api(method, path, body) {
     throw new Error('Phiên đăng nhập đã hết hạn.');
   }
   const data = res.status === 204 ? null : await res.json();
-  if (!res.ok) throw new Error(data.error.message);
+  if (!res.ok) throw Object.assign(new Error(data.error.message), { details: data.error.details ?? [] }); // details: ô nào sai
   return data;
 }
