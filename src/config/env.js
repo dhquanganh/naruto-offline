@@ -12,7 +12,7 @@ const schema = z.object({
   DB_FILE: z.string().min(1).default('data/game.db'),
   ALLOWED_HOSTS: z
     .string()
-    .default('www.narutoinfinity.online,narutoinfinity.online,localhost,127.0.0.1')
+    .default('localhost,127.0.0.1')
     .transform((s) => s.split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)),
   SESSION_TTL_HOURS: z.coerce.number().positive().max(24 * 365).default(168),
   COOKIE_SECURE: z.stringbool().default(false),

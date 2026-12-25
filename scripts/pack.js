@@ -8,90 +8,23 @@
  * Chạy lại thì chỉ cập nhật phần mã và những file game còn thiếu, tài khoản trong bản đóng gói được giữ nguyên.
  */
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync } from 'node:fs';
-import { copyFile, cp, mkdir, readFile, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { copyFile, cp, mkdir, readdir, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import { DatabaseSync } from 'node:sqlite';
 import { ROOT } from '../src/config/env.js';
 import { StartError } from '../src/start-server.js';
+import { copyDatabase } from './accounts.js';
 import { missingFiles } from './game-files.js';
 import { ask, getLauncher } from './launcher.js';
 import { prepareConfig } from './running.js';
-import { unzip } from './unzip.js';
+import { BUILD, EXE, PACKAGE, downloadElectron, placeShell } from './shell.js';
 
-const ELECTRON = {
-  version: '11.5.0',
-  url: 'https://github.com/electron/electron/releases/download/v11.5.0/electron-v11.5.0-win32-x64.zip',
-  sha256: 'bf444cebb0936206f8eacf1cd32a2910eefd3ed945183a5c471f1aa08666ed2b',
-};
-const BUILD = path.join(ROOT, 'build');
-const EXE = 'Naruto Offline.exe';
-const FLASH = 'pepflashplayer.dll';
-const ICON = 'Page_icon.ico'; // hình của launcher
 const SERVER_SCRIPTS = ['admin-link.js', 'embedded.js'];
-const LOCALES = /^locales\/(?!en-US|vi)/; // bản dịch giao diện trình duyệt, chỉ giữ hai thứ tiếng
 const GIGABYTE = 1024 ** 3;
 const SPACE_NEEDED = 1.5 * GIGABYTE;
 const megabytes = (bytes) => `${Math.round(bytes / 1024 ** 2)} MB`;
 
 // ---- Từng phần ----
-
-async function hashOf(file) {
-  const hash = createHash('sha256');
-  await pipeline(createReadStream(file), hash);
-  return hash.digest('hex');
-}
-
-/** Tải Electron về build/, lần sau dùng lại. Sai mã kiểm thì bỏ, không dùng. */
-async function downloadElectron(folder) {
-  const target = path.join(folder, path.basename(ELECTRON.url));
-  if (existsSync(target) && (await hashOf(target)) === ELECTRON.sha256) return target;
-  console.log(`Đang tải Electron ${ELECTRON.version} (khoảng 75 MB) ...`);
-  await mkdir(folder, { recursive: true });
-  const part = `${target}.part`;
-  try {
-    const res = await fetch(ELECTRON.url);
-    if (!res.ok) throw new Error(`máy chủ trả lời ${res.status}`);
-    await pipeline(Readable.fromWeb(res.body), createWriteStream(part));
-  } catch (err) {
-    throw new StartError(`Không tải được Electron (${err.cause?.code ?? err.message}). Hãy kiểm tra mạng rồi chạy lại, hoặc tự tải file này bỏ vào ${folder}:\n  ${ELECTRON.url}`);
-  }
-  if ((await hashOf(part)) !== ELECTRON.sha256) {
-    await rm(part);
-    throw new StartError('File Electron tải về không đúng mã kiểm nên đã xóa. Hãy chạy lại.');
-  }
-  await rename(part, target);
-  return target;
-}
-
-/** Tìm một file trong thư mục launcher, kể cả trong các thư mục con trực tiếp. */
-async function findIn(dir, name) {
-  const folders = (await readdir(dir, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => path.join(dir, d.name));
-  return [dir, ...folders].map((d) => path.join(d, name)).find((f) => existsSync(f)) ?? null;
-}
-
-async function placeElectron(out, zip) {
-  const stamp = path.join(out, 'version'); // Electron tự kèm file này
-  if (existsSync(path.join(out, EXE)) && existsSync(stamp) && (await readFile(stamp, 'utf8')).trim().replace(/^v/, '') === ELECTRON.version) return;
-  console.log('Đang giải nén Electron ...');
-  await unzip(zip, out, (name) => !LOCALES.test(name) && name !== 'resources/default_app.asar');
-  await rename(path.join(out, 'electron.exe'), path.join(out, EXE));
-}
-
-async function placeClient(out, launcherDir) {
-  const app = path.join(out, 'resources', 'app');
-  await rm(app, { recursive: true, force: true });
-  await cp(path.join(ROOT, 'client'), app, { recursive: true });
-  const icon = await findIn(launcherDir, ICON);
-  if (icon) await copyFile(icon, path.join(app, 'icon.ico'));
-  const flash = await findIn(launcherDir, FLASH);
-  if (!flash) throw new StartError(`Không thấy ${FLASH} trong ${launcherDir}. File này đi kèm launcher, hãy tải lại launcher.`);
-  await mkdir(path.join(out, 'flash'), { recursive: true });
-  await copyFile(flash, path.join(out, 'flash', FLASH));
-}
 
 async function placeServer(out, nodeExe) {
   const server = path.join(out, 'server');
@@ -130,31 +63,18 @@ async function syncFolder(from, to) {
   return { copied, bytes };
 }
 
-/** Bản sao trọn vẹn của database, kể cả khi server đang chạy. */
-async function copyDatabase(from, to) {
-  await mkdir(path.dirname(to), { recursive: true });
-  const db = new DatabaseSync(from, { readOnly: true });
-  try {
-    db.prepare('VACUUM INTO ?').run(to);
-  } finally {
-    db.close();
-  }
-}
-
 // ---- Cả gói ----
 
-/** electronZip, nodeExe: file cho Windows; wantsAccounts(): có chép tài khoản và nhân vật sang không, chỉ hỏi khi bản đóng gói chưa có. */
+/** electronZip(), launcherDir(): xem placeShell; nodeExe: node.exe cho Windows; wantsAccounts(): có chép tài khoản và nhân vật sang không, chỉ hỏi khi bản đóng gói chưa có. */
 export async function pack({ out, config, launcherDir, electronZip, nodeExe, wantsAccounts }) {
-  await mkdir(out, { recursive: true });
-  await placeElectron(out, electronZip);
-  await placeClient(out, launcherDir);
+  const exe = await placeShell(out, { electronZip, launcherDir });
   await placeServer(out, nodeExe);
   console.log('Đang chép file game, lần đầu mất vài phút ...');
   const { copied, bytes } = await syncFolder(path.join(config.gameFilesDir, config.gameRoot), path.join(out, 'server', 'game-files', config.gameRoot));
   console.log(`File game: ${megabytes(bytes)}, vừa chép ${copied} file.`);
   const db = path.join(out, 'server', 'data', 'game.db');
   if (!existsSync(db) && existsSync(config.dbFile) && (await wantsAccounts())) await copyDatabase(config.dbFile, db);
-  return path.join(out, EXE);
+  return exe;
 }
 
 async function main() {
@@ -166,13 +86,12 @@ async function main() {
   const { bavail, bsize } = await statfs(ROOT);
   if (bavail * bsize < SPACE_NEEDED) throw new StartError(`Ổ đĩa chỉ còn ${megabytes(bavail * bsize)}, cần trống khoảng ${megabytes(SPACE_NEEDED)}.`);
 
-  const out = path.join(BUILD, 'NarutoOffline');
   const exe = await pack({
-    out, config, launcherDir: path.dirname(await getLauncher()), electronZip: await downloadElectron(BUILD), nodeExe: process.execPath,
+    out: PACKAGE, config, launcherDir: async () => path.dirname(await getLauncher()), electronZip: downloadElectron, nodeExe: process.execPath,
     wantsAccounts: async () => !/^(k|n)/i.test(await ask('\nChép cả tài khoản và nhân vật đang có sang bản đóng gói? Đưa cho người khác thì nên chọn không.\n(Enter = có, k = không)\n> ')),
   });
-  await writeFile(path.join(out, 'server', 'game-files', 'DOC-TRUOC.txt'), 'File game và Flash có bản quyền của nhà phát hành. Chỉ dùng riêng, đừng đăng lên mạng.\r\n');
-  console.log(`\nXong. Chép cả thư mục này sang máy khác rồi bấm đúp "${EXE}":\n  ${out}`);
+  await writeFile(path.join(PACKAGE, 'server', 'game-files', 'DOC-TRUOC.txt'), 'File game và Flash có bản quyền của nhà phát hành. Chỉ dùng riêng, đừng đăng lên mạng.\r\n');
+  console.log(`\nXong. Chép cả thư mục này sang máy khác rồi bấm đúp "${EXE}":\n  ${PACKAGE}`);
   spawn('explorer.exe', ['/select,', exe], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
 }
 

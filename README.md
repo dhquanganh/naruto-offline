@@ -1,6 +1,6 @@
 # naruto-offline-server
 
-Server chạy trên máy cá nhân cho launcher Naruto Infinity, chơi một mình hoặc cùng bạn bè: Node.js, Express 5, SQLite, kiến trúc MVC.
+Naruto Infinity chạy trên máy cá nhân, có server và client riêng, chơi một mình hoặc cùng bạn bè: Node.js, Express 5, SQLite, kiến trúc MVC.
 
 **Chơi được:** trọn cốt truyện 18 chương, phó bản tinh anh và phó bản ẩn, chiêu mộ và thăng cấp nhẫn giả, trang bị, thiên phú, linh thú, biến hình, boss thế giới, đấu trường, Đại hải trình, tháp, bang hội, giải đấu, sự kiện tuần, ngày lễ và mọi sự kiện có biểu tượng trên màn hình chính. Những chỗ cần người chơi khác thì có 500 bot, và nhiều người vào chung một server thì gặp nhau thật: trong làng, đấu tập, đấu trường, Đại chiến Làng Lá, cướp và hộ tống thuyền, nông trại.
 
@@ -14,15 +14,17 @@ Server chạy trên máy cá nhân cho launcher Naruto Infinity, chơi một mì
 1. Cài [Node.js](https://nodejs.org) bản 22.13 trở lên. Không cần cài database: SQLite có sẵn trong Node.
 2. Bấm đúp **`play.bat`**.
 
-Lần đầu, cửa sổ lệnh sẽ hướng dẫn từng bước:
+Game mở trong **client riêng** (*Naruto Offline*), không dùng cửa sổ của launcher gốc. Lần đầu, cửa sổ lệnh sẽ hướng dẫn từng bước:
 
-- **Launcher:** kéo file `NarutoInfinityClient.exe` thả vào cửa sổ (tự tìm nếu launcher nằm cạnh thư mục này). Đường dẫn được nhớ trong `launcher-path.txt`, xóa file đó để chọn lại.
+- **Launcher gốc:** chỉ cần để lấy file game và Flash, không bị sửa gì. Kéo file `NarutoInfinityClient.exe` thả vào cửa sổ (tự tìm nếu launcher nằm cạnh thư mục này). Đường dẫn được nhớ trong `launcher-path.txt`, xóa file đó để chọn lại.
 - **File game:** cần **cả hai nguồn**. Phần lấy từ cache của launcher là tự động. Phần còn lại, gồm bản đồ làng và màn hình tạo nhân vật, thì bạn kéo thư mục `cdn_rus` (trong `swf_cache`) thả vào.
-- **File hosts:** nếu Windows chưa trỏ `www.narutoinfinity.online` về máy này, nó sẽ xin quyền quản trị để thêm.
+- **Client riêng:** tự tải Electron (75 MB) rồi dựng vào `build/client`, khoảng 170 MB.
 
-Từ lần sau chỉ cần bấm đúp. Giữ cửa sổ lệnh mở khi chơi, nó tự đóng khi bạn thoát launcher.
+Từ lần sau chỉ cần bấm đúp. Giữ cửa sổ lệnh mở khi chơi, nó tự đóng khi bạn thoát game. Đăng nhập được client nhớ lại; tài khoản và nhân vật vẫn nằm trong `data/game.db`.
 
-Mật khẩu ở đây nên khác mật khẩu ở server thật. Muốn chơi lại server thật thì mở `C:\Windows\System32\drivers\etc\hosts` bằng Notepad quyền quản trị, xóa dòng `127.0.0.1 www.narutoinfinity.online`, rồi mở launcher như bình thường.
+**Launcher gốc vào thẳng server thật như lúc mới cài.** Bản cũ của `play.bat` từng thêm dòng `127.0.0.1 www.narutoinfinity.online` vào file hosts của Windows để launcher vào server trên máy này. Bản mới thấy dòng đó thì gỡ đi, Windows sẽ hỏi quyền quản trị một lần. Muốn tự gỡ thì mở `C:\Windows\System32\drivers\etc\hosts` bằng Notepad quyền quản trị rồi xóa dòng đó.
+
+Mật khẩu ở đây nên khác mật khẩu ở server thật.
 
 Cache chỉ có những gì bạn từng mở trong game. Nhân vật, bản đồ hay kỹ năng chưa từng xem sẽ thiếu hình. Quái không có hình ở đâu cả thì hiện thành quả trứng, chạm vào vẫn đánh được.
 Không đưa file game lên GitHub: chúng có bản quyền, và cache có thể chứa thông tin đăng nhập.
@@ -38,14 +40,14 @@ npm start
 
 Trước đó, chép thư mục `cdn_rus` (bên trong có `Game`, `Resource`, `version`) vào `game-files/`. Khi đủ file, cửa sổ lệnh hiện `Game chạy ở cổng 9010`.
 
-## Client riêng để chép sang máy khác
+## Chép sang máy khác
 
-Bấm đúp **`dong-goi.bat`** trên máy đang chơi được. Lần đầu nó tải Electron (75 MB) rồi gom mọi thứ vào `build/NarutoOffline`, khoảng 700 MB. Chép cả thư mục đó sang máy Windows 64-bit nào cũng được, bấm đúp **`Naruto Offline.exe`** là chơi: không cần launcher, cache, Node.js, file hosts hay quyền quản trị.
+Bấm đúp **`dong-goi.bat`** trên máy đang chơi được. Nó gom client, server và file game vào `build/NarutoOffline`, khoảng 700 MB. Chép cả thư mục đó sang máy Windows 64-bit nào cũng được, bấm đúp **`Naruto Offline.exe`** là chơi: không cần launcher, cache, Node.js hay quyền quản trị.
 
 - **Game giống hệt** vì vẫn dùng `Client.swf` và Flash của launcher, chỉ thay khung cửa sổ. Hình nào chưa có trong `game-files` thì ở đây cũng chưa có.
 - **Menu Game:** tải lại, đổi tài khoản, thêm cửa sổ để chơi tài khoản khác cùng lúc. **Menu Server:** trang quản lý, cài đặt.
 - **Chơi chung nhiều máy:** trên máy chủ, mở *Server > Cài đặt*, sửa thành `cho-may-khac-vao = co`, mở lại game rồi xem địa chỉ ở *Server > Địa chỉ cho máy khác vào*. Trên máy còn lại, ghi địa chỉ đó vào dòng `may-chu`. Mật khẩu đi qua mạng không mã hóa, nên chỉ dùng trong mạng nhà hoặc mạng riêng như Tailscale.
-- **Dữ liệu:** tài khoản và nhân vật của bản đóng gói nằm riêng trong `server/data`, không dùng chung với `play.bat`.
+- **Dữ liệu:** tài khoản và nhân vật của bản đóng gói nằm riêng trong `server/data`, không dùng chung với `play.bat`. Nếu bạn từng chơi bằng bản đóng gói mà nhân vật ở đó khác, `play.bat` hỏi một lần xem chơi tiếp bộ nào; bộ còn lại vẫn được giữ.
 - **Cập nhật:** đóng game rồi chạy lại `dong-goi.bat`. Nó chỉ thay phần mã và thêm file game còn thiếu, tài khoản trong bản đóng gói được giữ nguyên.
 
 Thư mục này chứa file game và Flash có bản quyền: dùng riêng giữa các máy của bạn thì được, đừng đăng lên mạng.

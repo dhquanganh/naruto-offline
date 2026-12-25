@@ -1,24 +1,26 @@
-// Chạy bằng play.bat: chuẩn bị mọi thứ, mở server, mở launcher, và tắt server khi đóng launcher.
+// Chạy bằng play.bat: chuẩn bị mọi thứ, mở server, mở client riêng, và tắt server khi đóng client.
 import { spawn, spawnSync } from 'node:child_process';
-import { lookup } from 'node:dns/promises';
-import { statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ROOT } from '../src/config/env.js';
 import { StartError, startServer, stopOnExit } from '../src/start-server.js';
+import { chooseAccounts } from './accounts.js';
 import { copyGameFolder, findGameFolder, missingFiles } from './game-files.js';
+import { restoreLauncher } from './hosts.js';
 import { importCache } from './import-cache.js';
 import { ask, getLauncher } from './launcher.js';
 import { alreadyRunning, prepareConfig } from './running.js';
+import { BUILD, EXE, PACKAGE, downloadElectron, hasShell, placeShell } from './shell.js';
 
-const GAME_DOMAIN = 'www.narutoinfinity.online'; // launcher luôn gọi tên miền này
-const WINDOWS = process.platform === 'win32';
+/** Chỉ có phần vỏ: server, file game và tài khoản dùng ngay của dự án. Bản đầy đủ để chép sang máy khác thì ở PACKAGE. */
+const CLIENT = path.join(BUILD, 'client');
 
 const isDir = (p) => statSync(p, { throwIfNoEntry: false })?.isDirectory() ?? false;
 
 // ---- File game ----
 
-async function prepareGameFiles(config, launcher) {
+async function prepareGameFiles(config, launcherDirOf) {
   const gameDir = path.join(config.gameFilesDir, config.gameRoot);
   if (!missingFiles(gameDir).length) return;
   console.log('\nLần đầu chạy: chuẩn bị file game.');
@@ -27,7 +29,7 @@ async function prepareGameFiles(config, launcher) {
     console.log(`Đang chép ${folder} ...`);
     await copyGameFolder(folder, gameDir);
   };
-  const launcherDir = path.dirname(launcher);
+  const launcherDir = await launcherDirOf();
   // Cả những chỗ hay bị chép nhầm, như game-files/swf_cache hay game-files/cdn_rus/cdn_rus.
   const places = [path.join(gameDir, config.gameRoot), path.join(config.gameFilesDir, 'swf_cache'), ROOT, path.dirname(ROOT), launcherDir, path.dirname(launcherDir)];
   for (const place of places) {
@@ -59,68 +61,43 @@ async function prepareGameFiles(config, launcher) {
   console.log('Đã đủ file game.');
 }
 
-// ---- File hosts ----
-
-const pointsHere = async () => {
-  try {
-    return (await lookup(GAME_DOMAIN, { family: 4 })).address === '127.0.0.1';
-  } catch {
-    return false;
-  }
-};
-
-async function prepareHosts() {
-  if (await pointsHere()) return;
-  console.log(`\nWindows chưa trỏ ${GAME_DOMAIN} về máy này, nên launcher sẽ vào server thật.`);
-  const manual = `Tự thêm dòng này vào file hosts (xem README) rồi chạy lại:\n  127.0.0.1 ${GAME_DOMAIN}`;
-  if (!WINDOWS) throw new StartError(manual);
-  const answer = await ask('Thêm một dòng vào file hosts để sửa? Windows sẽ hỏi quyền quản trị. (Enter = có, k = không)\n> ');
-  if (/^(k|n)/i.test(answer)) throw new StartError(manual);
-  const script = path.join(ROOT, 'scripts', 'add-hosts.ps1').replaceAll("'", "''");
-  spawnSync(
-    'powershell.exe',
-    ['-NoProfile', '-Command', `Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File "${script}"'`],
-    { stdio: 'inherit' },
-  );
-  for (let i = 0; i < 10; i += 1) {
-    if (await pointsHere()) return;
-    await sleep(500);
-  }
-  throw new StartError(`Chưa sửa được file hosts. ${manual}`);
-}
-
 // ---- Chạy ----
 
-const isRunning = (exe) =>
-  WINDOWS && spawnSync('tasklist', ['/FI', `IMAGENAME eq ${path.basename(exe)}`, '/NH'], { encoding: 'utf8' }).stdout?.toLowerCase().includes(path.basename(exe).toLowerCase());
+/** Còn cửa sổ nào của client không. Bản đóng gói mở riêng cũng tính, vì cùng tên file. */
+const isOpen = () => process.platform === 'win32' && spawnSync('tasklist', ['/FI', `IMAGENAME eq ${EXE}`, '/NH'], { encoding: 'utf8' }).stdout?.toLowerCase().includes(EXE.toLowerCase());
 
-async function runLauncher(exe) {
-  const child = spawn(exe, [], { cwd: path.dirname(exe), stdio: 'ignore' });
+/** fresh: server vừa mở, cửa sổ nào còn sót từ lần trước thì phải vào lại. */
+const clientArgs = ({ port }, fresh) => [`--naruto-server=127.0.0.1:${port}`, `--naruto-project=${ROOT}`, `--naruto-node=${process.execPath}`, ...(fresh ? ['--naruto-fresh'] : [])];
+
+async function runClient(exe, config) {
+  const child = spawn(exe, clientArgs(config, true), { cwd: path.dirname(exe), stdio: 'ignore' });
   await new Promise((resolve, reject) => {
     child.once('exit', resolve);
-    child.once('error', (err) => reject(new StartError(`Không mở được launcher: ${err.message}`)));
+    child.once('error', (err) => reject(new StartError(`Không mở được game: ${err.message}`)));
   });
-  // "Xóa cache" trong launcher làm nó tự mở lại, nên phải chắc là không còn cửa sổ nào.
-  do await sleep(2000);
-  while (isRunning(exe));
+  // Đang có sẵn một cửa sổ thì file vừa chạy chỉ gọi cửa sổ đó lên rồi thoát ngay.
+  while (isOpen()) await sleep(2000);
 }
 
 async function main() {
   const config = prepareConfig();
-  const launcher = await getLauncher();
-  await prepareGameFiles(config, launcher);
-  await prepareHosts();
+  const launcherDir = async () => path.dirname(await getLauncher());
+  await prepareGameFiles(config, launcherDir);
+  restoreLauncher();
 
   if (await alreadyRunning(config)) {
     console.log('\nServer đang chạy sẵn ở cửa sổ khác. Nếu vừa thêm file game, hãy đóng cửa sổ đó rồi chạy lại.');
-    spawn(launcher, [], { cwd: path.dirname(launcher), stdio: 'ignore', detached: true }).unref();
+    const exe = hasShell(CLIENT) ? path.join(CLIENT, EXE) : await placeShell(CLIENT, { electronZip: downloadElectron, launcherDir });
+    spawn(exe, clientArgs(config, false), { cwd: CLIENT, stdio: 'ignore', detached: true }).unref();
     return;
   }
+  const exe = await placeShell(CLIENT, { electronZip: downloadElectron, launcherDir });
+  await chooseAccounts({ own: config.dbFile, packed: path.join(PACKAGE, 'server', 'data', 'game.db'), hasPlayed: existsSync(path.join(PACKAGE, 'nhat-ky.txt')), ask });
   const { stop } = await startServer(config);
   stopOnExit(stop);
-  console.log('\nĐang mở game. Giữ cửa sổ này mở khi chơi, nó sẽ tự đóng khi bạn thoát launcher.');
+  console.log('\nĐang mở game. Giữ cửa sổ này mở khi chơi, nó sẽ tự đóng khi bạn thoát game.');
   try {
-    await runLauncher(launcher);
+    await runClient(exe, config);
   } finally {
     await stop();
   }

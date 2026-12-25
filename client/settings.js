@@ -29,4 +29,14 @@ function parseSettings(text) {
   return { server: { host: host.toLowerCase(), port: Number(port) }, shared: false };
 }
 
-module.exports = { DEFAULT_TEXT, GAME_PORT, WEB_PORT, parseSettings };
+/**
+ * play.bat mở client bằng các tham số này để dùng server đang chạy ở thư mục dự án, thay cho server nằm cùng client.
+ * Trả về null nếu không có, không thì { host, port, project, node, fresh }. fresh: server vừa mở nên trang game cũ phải tải lại.
+ */
+function parseLaunch(argv) {
+  const value = (name) => { const found = argv.find((a) => a.startsWith(`--naruto-${name}=`)); return found && found.slice(found.indexOf('=') + 1); };
+  const [, host, port] = ADDRESS.exec(value('server') || '') || [];
+  return host && port ? { host, port: Number(port), project: value('project'), node: value('node'), fresh: argv.includes('--naruto-fresh') } : null;
+}
+
+module.exports = { DEFAULT_TEXT, GAME_PORT, WEB_PORT, parseLaunch, parseSettings };

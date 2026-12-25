@@ -1,12 +1,13 @@
 /*
- * Client riêng cho Naruto Offline: một cửa sổ Electron 11 (bản cuối còn chạy được Flash) mở server nằm cùng thư mục, hoặc server ở máy khác.
+ * Client riêng cho Naruto Offline: một cửa sổ Electron 11 (bản cuối còn chạy được Flash) mở server nằm cùng thư mục, server ở máy khác, hoặc server của play.bat.
  * Thư mục hoàn chỉnh do scripts/pack.js tạo ra. Electron 11 dùng Node 12 nên file ở đây viết theo kiểu CommonJS.
  */
+const { spawn } = require('child_process');
 const { BrowserWindow, Menu, app, dialog, session, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { ServerProcess, localAddresses } = require('./server-process');
-const { DEFAULT_TEXT, WEB_PORT, parseSettings } = require('./settings');
+const { DEFAULT_TEXT, WEB_PORT, parseLaunch, parseSettings } = require('./settings');
 
 const NAME = 'Naruto Offline';
 const HOME = path.dirname(process.execPath);
@@ -23,6 +24,7 @@ const LEAST_SIZE = { minWidth: 1000, minHeight: 600 };
 const server = new ServerProcess(path.join(HOME, 'server'), LOG_FILE);
 const windows = new Map(); // số thứ tự cửa sổ -> BrowserWindow
 let settings = { server: null, shared: false };
+let launch = parseLaunch(process.argv); // khác null là do play.bat mở, xem settings.js
 let origin = null; // địa chỉ server, null khi chưa sẵn sàng
 
 app.setPath('userData', DATA);
@@ -31,6 +33,8 @@ app.commandLine.appendSwitch('ppapi-flash-version', FLASH_VERSION);
 
 // ---- Cửa sổ ----
 
+/** URL tự bỏ cổng 80, nên phải viết địa chỉ của mình theo đúng kiểu đó thì so mới khớp. */
+const originOf = ({ host, port }) => new URL(`http://${host}:${port}`).origin;
 const isOurs = (url) => {
   try { return new URL(url).origin === origin; } catch (err) { return false; }
 };
@@ -45,6 +49,7 @@ function showNotice(win, error) {
 }
 const showGame = (win) => win.loadURL(`${origin}/play`).catch((err) => {
   if (err.code === 'ERR_ABORTED') return undefined; // trang tự chuyển sang màn hình đăng nhập
+  if (launch) return showNotice(win, 'Server đã tắt. Hãy đóng game rồi chạy lại play.bat, và giữ cửa sổ lệnh của nó mở trong lúc chơi.');
   return showNotice(win, `Không vào được server ${origin.replace('http://', '')}. Hãy kiểm tra máy chủ đang bật và tường lửa của nó.`);
 });
 
@@ -104,11 +109,12 @@ async function start() {
   tellAll();
   try {
     if (!fs.existsSync(FLASH)) throw new Error('Thiếu file Flash trong thư mục flash. Hãy đóng gói lại client.');
-    settings = readSettings();
-    if (settings.server) origin = `http://${settings.server.host}:${settings.server.port}`;
+    if (!launch) settings = readSettings();
+    if (launch) origin = originOf(launch);
+    else if (settings.server) origin = originOf(settings.server);
     else {
       const port = await server.start({ shared: settings.shared, onexit: () => { origin = null; tellAll('Server vừa tắt. Xem nhat-ky.txt để biết lý do.'); } });
-      origin = `http://127.0.0.1:${port}`;
+      origin = originOf({ host: '127.0.0.1', port });
     }
   } catch (err) {
     origin = null;
@@ -139,6 +145,13 @@ async function switchAccount() {
 
 /** Trang quản lý cần trình duyệt mới hơn Electron 11, nên mở bằng trình duyệt của máy. */
 async function openAdmin() {
+  if (launch) {
+    const failed = () => inform('Chưa mở được trang quản lý', 'Hãy bấm đúp admin.bat trong thư mục của play.bat để xem lý do.');
+    // Làm đúng như bấm admin.bat: script đó thấy server đang chạy thì chỉ mở trình duyệt.
+    spawn(launch.node, ['--disable-warning=ExperimentalWarning', path.join('scripts', 'admin.js'), '--no-server'], { cwd: launch.project, windowsHide: true, stdio: 'ignore' })
+      .on('error', failed).on('exit', (code) => code && failed());
+    return;
+  }
   try { shell.openExternal(await server.adminLink()); } catch (err) { inform('Chưa mở được trang quản lý', err.message); }
 }
 
@@ -159,10 +172,10 @@ function setMenu() {
     { label: 'Hiển thị', submenu: [{ label: 'Toàn màn hình', accelerator: 'F11', role: 'togglefullscreen' }] },
     { label: 'Server', submenu: [
       { label: 'Trang quản lý', enabled: isLocal, click: openAdmin },
-      { label: 'Địa chỉ cho máy khác vào', enabled: isLocal, click: showAddress },
+      ...(launch ? [] : [{ label: 'Địa chỉ cho máy khác vào', enabled: isLocal, click: showAddress }]),
       { type: 'separator' },
-      { label: 'Cài đặt', click: () => shell.openPath(SETTINGS_FILE) },
-      { label: 'Mở thư mục game', click: () => shell.openPath(HOME) },
+      ...(launch ? [] : [{ label: 'Cài đặt', click: () => shell.openPath(SETTINGS_FILE) }]),
+      { label: 'Mở thư mục game', click: () => shell.openPath(launch ? launch.project : HOME) },
     ] },
   ]));
 }
@@ -171,7 +184,12 @@ function setMenu() {
 
 if (!app.requestSingleInstanceLock()) app.quit(); // hai server cùng ghi một database thì hỏng dữ liệu
 else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (event, argv) => {
+    const again = parseLaunch(argv);
+    if (launch && again) {
+      launch = again;
+      if (again.fresh) start(); // play.bat vừa mở lại server
+    }
     const win = focused();
     if (!win) return;
     if (win.isMinimized()) win.restore();

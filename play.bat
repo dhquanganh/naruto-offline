@@ -1,5 +1,5 @@
 @echo off
-rem Bam dup de choi: mo server roi mo launcher. Phan xu ly nam trong scripts\play.js
+rem Bam dup de choi: mo server roi mo client rieng. Phan xu ly nam trong scripts\play.js
 setlocal
 title Naruto Offline
 cd /d "%~dp0"

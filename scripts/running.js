@@ -10,10 +10,12 @@ export function prepareConfig() {
   return loadConfig();
 }
 
+const BUSY_MS = 5000; // server đang nạp game thì trả lời chậm; còn không có server thì biết ngay
+
 /** Server đã chạy ở cửa sổ khác chưa. */
 export async function alreadyRunning({ port }) {
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/healthz`, { signal: AbortSignal.timeout(1500) });
+    const res = await fetch(`http://127.0.0.1:${port}/healthz`, { signal: AbortSignal.timeout(BUSY_MS) });
     return (await res.json()).ok === true;
   } catch {
     return false;

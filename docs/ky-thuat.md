@@ -16,7 +16,7 @@ src/
   public/       CSS và JavaScript phía trình duyệt; admin/ là trang quản lý: tabs/ cho tài khoản, events/ cho sự kiện
   utils/        mật khẩu, kiểm tra dữ liệu, lớp lỗi
   game/         server game qua socket TCP
-scripts/        phần sau các file .bat: play.js, admin.js, pack.js (đóng gói), embedded.js (server chạy kèm client riêng)
+scripts/        phần sau các file .bat: play.js, admin.js, pack.js (đóng gói), shell.js (dựng phần vỏ của client), embedded.js (server chạy kèm bản đóng gói), hosts.js (trả launcher gốc về như ban đầu)
 client/         client riêng trên Electron 11, viết kiểu CommonJS vì Electron này dùng Node 12
 ```
 
@@ -77,8 +77,9 @@ Mật khẩu và token được ẩn, nhưng dữ liệu nhị phân và chữ t
 
 ## Lưu ý khi viết tiếp
 
-- Launcher đọc chữ trên mọi trang nó tải: thấy `OK200` thì mở trang đăng nhập, thấy `FAIL` thì mở `/startpage.php`. Không trang HTML nào được chứa hai chuỗi này.
-- Launcher dùng Chromium 79, nên JavaScript và CSS của trang phải chạy được trên bản đó (ví dụ chưa có `?.`).
+- `play.bat` mở client bằng các tham số `--naruto-...` (`parseLaunch` trong `client/settings.js`) để dùng server và database của dự án. Bản đóng gói không có tham số nào nên tự mở server nằm cùng thư mục.
+- Launcher gốc không còn được dùng để chơi, nhưng server vẫn trả lời được nó. Launcher đọc chữ trên mọi trang nó tải: thấy `OK200` thì mở trang đăng nhập, thấy `FAIL` thì mở `/startpage.php`. Không trang HTML nào được chứa hai chuỗi này.
+- Client riêng dùng Chromium 87, launcher gốc dùng Chromium 79. Các trang hiện viết theo bản 79 (ví dụ không dùng `?.`).
 - Trận đấu do server tính, client chỉ phát lại. Công thức gốc không có trong client, nên `formulas.js` là ước lượng.
 - Vị trí quái và NPC cũng không có trong client. Trong ải, quái đứng đúng chỗ nhân vật đó xuất hiện trong phân cảnh; ải không có phân cảnh thì `game-server.js` tự chọn ô đi được.
 - Bảng dữ liệu (nhân vật, quái, kỹ năng, vật phẩm...) nằm trong `Resource/ui/newshare/CompressXML.swf`, thực chất là XML nén zlib.

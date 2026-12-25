@@ -1,4 +1,5 @@
 // Chạy bằng admin.bat: mở trang quản lý trong trình duyệt, đã đăng nhập sẵn. Server chưa chạy thì mở luôn.
+// Menu của client cũng gọi file này, kèm --no-server: chạy ẩn nên không được tự mở thêm server.
 import { spawn } from 'node:child_process';
 import { closeDb, openDb } from '../src/config/db.js';
 import { StartError, startServer, stopOnExit } from '../src/start-server.js';
@@ -15,10 +16,11 @@ function openBrowser(url) {
 async function main() {
   const config = prepareConfig();
   const running = await alreadyRunning(config);
+  if (!running && process.argv.includes('--no-server')) throw new StartError('Server đã tắt.');
   if (!running) stopOnExit((await startServer(config)).stop);
   else {
     const { status } = await fetch(`http://127.0.0.1:${config.port}/admin/login`);
-    if (status === 404) throw new StartError('Server đang chạy là bản cũ, chưa có trang quản lý. Hãy đóng cửa sổ server và launcher rồi chạy lại.');
+    if (status === 404) throw new StartError('Server đang chạy là bản cũ, chưa có trang quản lý. Hãy đóng game và cửa sổ server rồi chạy lại.');
     openDb(config.dbFile);
   }
 
