@@ -82,7 +82,8 @@ export class Gestures {
     return true;
   }
 
-  #reward(arcana) {
+  #reward(base) {
+    const arcana = Math.round(base * (this.session.holiday?.rate('gesture') ?? 1));
     this.session.reward({ arcana });
     this.session.send(sceneMsg.awardHint({ arcana }, [], this.session.game.itemMsg));
   }

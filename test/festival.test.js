@@ -10,7 +10,7 @@ import { BOOST_FLAT, EVENT_COINS, SCROLL } from './fixtures.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
 
 const data = () => server.game.data; // server chỉ có khi test bắt đầu chạy
-const now = () => festivalAt(data().festivals, Date.now());
+const now = () => festivalAt(data().festivals, server.game.clock());
 const DAY = 24 * 3_600_000;
 const count = (id) => sql('SELECT COALESCE(SUM(count), 0) AS n FROM items WHERE item_id = ?').get(id).n;
 const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };

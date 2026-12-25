@@ -26,8 +26,9 @@ export const COINS = {
   ACTIVITY: [20, 30, 50, 70, 100, 150], // theo từng mốc điểm hoạt động
   STAGE_FIRST: 30, STAGE: 8, // ải cốt truyện, cả đánh lẫn càn quét
   ELITE: 8, RAID: 8, TOWER: 6,
+  BOSS_ROUND: 20, // cộng thêm khi hạ boss cuối của ải, phó bản, và cứ mười tầng tháp
   EXPEDITION: [60, 90, 130], // theo độ khó
-  BOSS: 10, BOSS_KILL: 100,
+  BOSS: 15, BOSS_KILL: 200, // boss thế giới: mỗi trận, và khi hạ
   ARENA_WIN: 15, ARENA_LOSS: 5,
   ESCORT: 25, ROB: 10,
 };

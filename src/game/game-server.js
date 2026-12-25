@@ -54,8 +54,10 @@ export class GameServer {
   #connections = new Map();
   #catalog = null;
 
-  constructor({ data, resourceDir, places, allowedHosts, onUnknown = () => {} }) {
+  /** clock: giờ dùng cho sự kiện hằng tuần và ngày lễ; test đặt cố định để kết quả không đổi theo ngày chạy. */
+  constructor({ data, resourceDir, places, allowedHosts, onUnknown = () => {}, clock = Date.now }) {
     this.data = data;
+    this.clock = clock;
     this.art = new ArtLibrary(resourceDir);
     this.portraits = new Portraits(resourceDir);
     this.recruitable = new Recruitable(data, this.art);

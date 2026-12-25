@@ -60,7 +60,7 @@ export class HiddenRaids {
   }
 
   #drops = (difficulty) => this.#items(DROPS.slice(0, difficulty + 1).flatMap((d) => d.also ?? []).concat([DROPS[difficulty].ticket]));
-  #roll = (difficulty, first) => [...this.#drops(difficulty).filter(() => first || this.random() < DROP_CHANCE), ...(this.session.festival?.coins(COINS.RAID) ?? [])];
+  #roll = ({ chapter, difficulty, index }, first) => [...this.#drops(difficulty).filter(() => first || this.random() < DROP_CHANCE), ...(this.session.festival?.coins(COINS.RAID + (index === chapter.difficulties[difficulty].length - 1 ? COINS.BOSS_ROUND : 0)) ?? [])];
 
   #fullPrize(sections, difficulty) {
     const level = this.#levelOf(sections.at(-1));
@@ -114,11 +114,11 @@ export class HiddenRaids {
     const { game } = session;
     const place = this.#find(id);
     if (!place || !this.#isOpen(place) || !session.wallet.hasVigour()) return;
-    const { section, difficulty } = place;
+    const { section } = place;
     session.fight({
       foes: section.foes.map((foe) => ({ data: game.data.monsters.get(foe) })),
       background: String(section.background),
-      spoils: () => ({ reward: this.#passPrize(section), items: this.#roll(difficulty, !this.starsOf(id)) }),
+      spoils: () => ({ reward: this.#passPrize(section), items: this.#roll(place, !this.starsOf(id)) }),
       won: (battle) => {
         session.wallet.spendVigour();
         this.#won(place, battle);
@@ -166,7 +166,7 @@ export class HiddenRaids {
     session.send(raidMsg.raidSweepStarted(id, rounds));
     for (let i = 0; i < rounds; i += 1) {
       const reward = this.#passPrize(place.section);
-      const items = this.#roll(place.difficulty, false);
+      const items = this.#roll(place, false);
       session.wallet.spendVigour();
       const fits = session.gain(reward, items);
       session.send(msg.award(reward, [], session.game.itemMsg));

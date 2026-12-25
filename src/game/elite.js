@@ -115,6 +115,9 @@ export class EliteTrials {
   /** Cấp của một cửa. Cửa cuối chỉ hơn cấp mở phó bản một chút, để còn kịp hạn thưởng gấp ba. */
   #levelAt = (elite, round) => elite.level + Math.round((LEVELS_ABOVE * round) / (this.#total(elite) - 1));
 
+  /** Tiền sự kiện của một cửa, cửa cuối có boss nên nhiều hơn. */
+  #coins = (elite, round) => this.session.festival?.coins(COINS.ELITE + (round === this.#total(elite) - 1 ? COINS.BOSS_ROUND : 0)) ?? [];
+
   fight(id) {
     this.#refresh();
     const { session, game } = this;
@@ -132,7 +135,7 @@ export class EliteTrials {
     session.fight({
       foes: foes.map((data) => ({ data })),
       background: elite.background,
-      spoils: () => ({ reward: { ...session.battleSpoils({ level }), transform: eliteTransform(level) }, items: session.festival?.coins(COINS.ELITE) ?? [] }),
+      spoils: () => ({ reward: { ...session.battleSpoils({ level }), transform: eliteTransform(level) }, items: this.#coins(elite, cleared) }),
       won: () => {
         session.wallet.spendVigour();
         if (this.#state(id).lineup !== lineup) return; // trận kéo qua nửa đêm, phó bản đã làm lại từ đầu
@@ -211,7 +214,7 @@ export class EliteTrials {
     for (let round = this.#state(id).claimed + 1; round <= total; round += 1) {
       if (round > cleared) {
         const spoils = session.battleSpoils({ level: this.#levelAt(elite, round - 1) });
-        const coins = session.festival?.coins(COINS.ELITE) ?? [];
+        const coins = this.#coins(elite, round - 1);
         session.gain(spoils, coins);
         session.send(eliteMsg.sweepSpoils(spoils, coins, game.itemMsg));
         this.#save(id, { cleared: round });

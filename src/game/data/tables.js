@@ -2,6 +2,7 @@ import { CURRENCY } from '../currency.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { inflateSync } from 'node:zlib';
+import { RATE_ROWS } from './holidays.js';
 
 /*
  * Bảng dữ liệu của game nằm trong CompressXML.swf (thật ra là XML nén zlib, các bảng nối nhau
@@ -352,6 +353,11 @@ const minutesOf = (time = '') => time.split(':').reduce((sum, part) => sum * 60 
 /** Lịch sự kiện trong bảng mở bằng icon đồng hồ. from, to: phút trong ngày; mapId: khu vực sự kiện dẫn tới. */
 const parseEvent = (r) => ({ name: r.name.replace(/<[^>]*>/g, ''), from: minutesOf(r.stime), to: minutesOf(r.etime), mapId: num(r.mapid) });
 
+/** Bảng nhân thưởng của game -> Map: hoạt động -> hệ số. Lấy số client hiện trong bảng, ví dụ "Tỷ lệ thưởng: 200%". */
+function parseHolidayRates(rows) {
+  return new Map(rows.filter((r) => RATE_ROWS[r.index]).map((r) => [RATE_ROWS[r.index], Number((r.uiwords.match(/(\d+)\s*%/) ?? r.tips.match(/(\d+)\s*%/))?.[1] ?? 100) / 100]));
+}
+
 /** Phó bản ẩn: chương -> độ khó -> màn. Bảng này ghi dữ liệu trong thuộc tính của thẻ, khác các bảng còn lại. */
 function parseRaids(xml = '') {
   const attrs = (text) => Object.fromEntries([...text.matchAll(/([\w]+)="([^"]*)"/g)].map(([, key, value]) => [key, unescape(value)]));
@@ -406,6 +412,7 @@ export function parseGameData(tables) {
     road: [...records(table('hyzl'), 'hyzl')].map(parseRoadTask).filter((t) => t.steps.length),
     timetable: [...records(table('dingshihuodong'), 'Sheet1')].map(parseEvent),
     raids: parseRaids(table('mystical')),
+    holidayRates: parseHolidayRates([...records(table('duobeijiangli'), 'Sheet1')].map((r) => ({ index: num(r.index), tips: r.tips ?? '', uiwords: r.uiwords ?? '' }))),
     transforms: parseTransforms(table('apprnew')),
     items: new Map([
       ...byId(item, '材料', parseItem(ITEM.MATERIAL)),

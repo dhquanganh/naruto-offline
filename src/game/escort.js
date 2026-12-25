@@ -44,6 +44,7 @@ export class Escort {
   #save = () => this.features.set(FEATURE, this.state);
   #seconds = () => Math.floor(this.now() / 1000);
   get #level() { return this.session.character.level; }
+  get #holidayRate() { return this.session.holiday?.rate('escort') ?? 1; }
   get #escortsLeft() { return Math.max(0, this.session.wallet.perk(PERK.ESCORTS) - this.features.used('escort')); }
   get #robberiesLeft() { return Math.max(0, ROBBERIES - this.features.used('rob')); }
   #endOf = ({ path, start }) => start + lengthOf(pathOf(path));
@@ -194,7 +195,7 @@ export class Escort {
     const { session, state } = this;
     const { voyage } = state;
     state.voyage = null;
-    const cargo = shareOf(cargoOf(voyage, this.#level), 1 - ROB_SHARE * voyage.robbed);
+    const cargo = shareOf(cargoOf(voyage, this.#level), (1 - ROB_SHARE * voyage.robbed) * this.#holidayRate);
     const coins = session.festival?.coins(COINS.ESCORT) ?? [];
     session.reward(cargo, coins);
     session.send(awardHint(cargo, coins, session.game.itemMsg));
@@ -228,7 +229,7 @@ export class Escort {
     if (target.robbed) return void session.notify('Cướp thất bại', 'Bạn đã cướp thuyền này rồi.');
     if (!this.#robberiesLeft) return;
     this.features.use('rob');
-    const cargo = shareOf(cargoOf(target, Math.min(this.#level, target.level)), ROB_SHARE);
+    const cargo = shareOf(cargoOf(target, Math.min(this.#level, target.level)), ROB_SHARE * this.#holidayRate);
     const after = (won) => () => {
       if (won) target.robbed += 1;
       session.send(escortMsg.escortRobbed({ attacker: { guid: session.character.id, name: session.character.name }, defender: target, won }));

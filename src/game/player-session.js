@@ -24,8 +24,10 @@ import { Features } from './features.js';
 import { Farm } from './farm.js';
 import { Festival } from './festival.js';
 import { Foster } from './foster.js';
+import { Funds } from './funds.js';
 import { Gates } from './gates.js';
 import { Gestures } from './gestures.js';
+import { Holiday } from './holiday.js';
 import { HokageRoad } from './hokage-road.js';
 import { LoginGifts } from './login-gifts.js';
 import { HIRE_CARD, USABLES, isHireCard } from './usables.js';
@@ -48,7 +50,7 @@ import { Workshop } from './workshop.js';
 // Bảng Nhiệm vụ là nơi nhận thưởng nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước.
 const OPENED_UIS = [
   UI.FORMATION, UI.PACKET, UI.ROLE, UI.SKILL, UI.TASK, UI.RECRUIT, UI.STRENGTHEN, UI.STORE, UI.SHOP, UI.GEM,
-  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.CLOCK, UI.ESCORT, UI.ESCORT_PATH, UI.RAID, UI.RAID_INFO, UI.RAID_CHEST, UI.ARENA, UI.ARENA_RANKING, UI.ARENA_STREAK, UI.ARENA_REPORT, UI.CLUB, UI.CLUB_B, UI.CLUB_A, UI.CLUB_S, UI.BONDS, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
+  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.CLOCK, UI.ESCORT, UI.ESCORT_PATH, UI.RAID, UI.RAID_INFO, UI.RAID_CHEST, UI.GROWTH_FUND, UI.HOLIDAY_FUND, UI.ARENA, UI.ARENA_RANKING, UI.ARENA_STREAK, UI.ARENA_REPORT, UI.CLUB, UI.CLUB_B, UI.CLUB_A, UI.CLUB_S, UI.BONDS, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
 ];
 const RESPAWN_MS = 15_000;
 const NOTICE_WAIT_MS = 7000;
@@ -186,6 +188,9 @@ export class PlayerSession {
     [C2S.ESCORT_FINISH]: () => this.escort?.finishNow(),
     [C2S.ESCORT_END_WAIT]: () => this.escort?.finishNow(),
     [C2S.ESCORT_ROB]: (data) => this.battle || this.escort?.rob(data),
+    [C2S.FUND]: (data) => this.funds?.open(data),
+    [C2S.FUND_BUY]: (data) => this.funds?.buy(data),
+    [C2S.FUND_CLAIM]: (data) => this.funds?.claim(data),
     [C2S.TRANSFORMS]: () => this.transform?.send(),
     [C2S.TRANSFORM_BUY]: () => this.transform?.buyPoints(),
     [C2S.TRANSFORM_TRAIN]: () => this.transform?.train(),
@@ -262,6 +267,8 @@ export class PlayerSession {
     this.farm = null;
     this.features = null;
     this.wallet = null;
+    this.holiday = null;
+    this.funds = null;
     this.festival = null;
     this.gates = null;
     this.transform = null;
@@ -283,6 +290,7 @@ export class PlayerSession {
     this.npcs = new Map();
     this.battle = null;
     this.notices = [];
+    this.news = null;
     this.timers = new Set();
     this.disposed = false;
   }
@@ -394,7 +402,9 @@ export class PlayerSession {
     this.road = new HokageRoad(this);
     this.loginGifts = new LoginGifts(this);
     this.wallet = new Wallet(this);
-    this.festival = this.game.data.festivals.length ? new Festival(this) : null;
+    this.holiday = new Holiday(this, { now: this.game.clock });
+    this.funds = new Funds(this, { now: this.game.clock });
+    this.festival = this.game.data.festivals.length ? new Festival(this, { now: this.game.clock }) : null;
     this.gates = new Gates(this);
     this.transform = new Transform(this);
     this.foster = new Foster(this);
@@ -424,6 +434,7 @@ export class PlayerSession {
     const isNew = !this.townPosition && !this.story.log.states.size && this.character.level === 1;
     if (!isNew) this.enterPlace(TOWN);
     else this.story.visit(PROLOGUE.place, [PROLOGUE.drama], () => this.enterPlace(TOWN));
+    this.news = [];
     this.activity.record(DID.LOGIN);
     this.loginGifts.start();
     this.desert.watch();
@@ -432,6 +443,9 @@ export class PlayerSession {
     this.raids.send();
     this.escort.resume();
     this.festival?.start();
+    this.holiday.start();
+    this.funds.start();
+    this.#tellNews();
     this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
     if (this.team.owned.size) this.story.happened('recruit'); // có đồng đội từ trước thì nhiệm vụ chiêu mộ coi như xong
   }
@@ -634,14 +648,24 @@ export class PlayerSession {
     return !lost.length;
   }
 
+  /** Client chỉ có một hộp thông báo, cái sau đè cái trước. Lúc vào game có thể có nhiều tin nên gom lại thành một. */
   notify(title, text) {
-    this.send(msg.messageBox(title, text));
+    if (this.news) this.news.push([title, text]);
+    else this.send(msg.messageBox(title, text));
+  }
+
+  #tellNews() {
+    const { news } = this;
+    this.news = null;
+    if (news.length === 1) this.notify(...news[0]);
+    else if (news.length) this.notify('Tin mới', news.map(([title, text]) => `[${title}]<br>${text}`).join('<br><br>'));
   }
 
   sendProgress() {
     this.send(msg.levelExp(this.character));
     this.team.refresh();
     this.raids?.levelChanged();
+    this.funds?.levelChanged();
     this.achievements?.refresh();
   }
 

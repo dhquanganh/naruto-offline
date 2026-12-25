@@ -10,7 +10,7 @@ const MONEY = {
   'uy danh': 'fame', 'uy tín': 'fame', 'danh vọng': 'fame',
   'bí kỹ': 'arcana', 'điểm bí kỹ': 'arcana', 'điểm kĩ năng': 'arcana', 'điểm kỹ năng': 'arcana', 'kinh nghiệm': 'exp', 'điểm chiêu mộ': 'cards',
   'tinh lực': 'vigour', 'điểm tinh thần': 'vigour', 'điểm vip': 'vipExp', 'kinh nghiệm vip': 'vipExp',
-  'sức mạnh biến hình': 'transform', 'điểm biến thân': 'transform', 'cuộn chiêu mộ': 'cards', 'mảnh bát môn': 'gateShards', 'năng lượng bát môn': 'gateChakra', 'secret art value': 'arcana', prestige: 'fame',
+  'sức mạnh biến hình': 'transform', 'điểm biến thân': 'transform', 'cuộn chiêu mộ': 'cards', 'điểm tìm kiếm kate': 'cards', 'quà tiền mặt': 'gift', 'mảnh bát môn': 'gateShards', 'năng lượng bát môn': 'gateChakra', 'secret art value': 'arcana', prestige: 'fame',
 };
 const SCROLL = { b: 250_501, a: 250_502, s: 250_503, ss: 250_504, sss: 250_506 };
 /** Cùng một món nhưng bản dịch gọi nhiều tên. */
@@ -35,6 +35,18 @@ const ALIASES = [
   // Bản dịch của game để nguyên âm Hán Việt hoặc dịch qua tiếng khác: ki bán hồn là liên kết linh hồn, Kate là món ngon (mỹ thực).
   [/^(ki bán hồn|dây buộc linh hồn)$/, () => 250_505],
   [/^(lệnh bài tìm kiếm kate)$/, () => 250_090],
+  [/^cuộn ninja cấp (b|a|s)$/, (rank) => SCROLL[rank]],
+  [/^(khế ước s)$/, () => 295_103],
+  [/^hợp đồng triệu hồi (s|ss)$/, (rank) => ({ s: 295_103, ss: 295_104 })[rank]],
+  [/^khế ước vĩ thú (a)$/, () => 295_102],
+  [/^(giao ước linh hồn)$/, () => 250_505],
+  [/^(chứng nhận giao ước)$/, () => 119_738],
+  [/^(thẻ phong ấn)$/, () => 250_017],
+  [/^(trái cây linh thú)$/, () => 250_018],
+  [/^(rượu gạo lên men)$/, () => 250_016],
+  [/^(mì ramen)$/, () => 260_034],
+  [/^mì ramen (100) điểm tinh thần$/, () => 260_032],
+  [/^đá quý (?:hp|sức khỏe) cấp (7)$/, () => 160_406],
   [/^(ngọc 3 phẩy)$/, () => 119_789],
   [/^(coupon)$/, () => 250_055],
   [/^khế ước vĩ thú (s|ss)$/, (rank) => ({ s: 295_103, ss: 295_104 })[rank]],
@@ -47,7 +59,7 @@ const ENTRY = /([^\n*:：]+?)\s*[*x×]\s*(\d[\d., ]*)(triệu)?/gi;
 const MILLION = 1_000_000;
 /** Hộp chỉ cho một món trong danh sách, không phải tất cả. */
 const PICK_ONE = /chứa một trong|ngẫu nhiên vật phẩm từ danh sách/i;
-const EVENT_COIN = 'xu sk'; // tiền của sự kiện đang diễn ra
+const EVENT_COIN = /^(xu sk|mũ giáng sinh|lệnh zongzi)$/; // tiền sự kiện: tên chung, và tên của vài kỳ cũ không còn cửa hàng
 
 const indexes = new WeakMap();
 function indexOf(items) {
@@ -78,7 +90,7 @@ export function giftContents({ id, tips }, items, { random = Math.random, coin =
 function read({ name, count }, id, items, coin) {
   if (!count) return null;
   if (MONEY[name]) return { money: MONEY[name], count };
-  const alias = name === EVENT_COIN ? coin : ALIASES.map(([pattern, pick]) => pattern.exec(name) && pick(pattern.exec(name)[1])).find(Boolean);
+  const alias = EVENT_COIN.test(name) ? coin : ALIASES.map(([pattern, pick]) => pattern.exec(name) && pick(pattern.exec(name)[1])).find(Boolean);
   const item = items.get(alias) ?? indexOf(items).get(name);
   return item && item.id !== id ? { item, count } : null;
 }

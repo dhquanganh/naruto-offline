@@ -117,6 +117,9 @@ export class Campaign {
     } else this.session.notify('Chưa mở', 'Hãy qua các ải trước và làm tiếp nhiệm vụ chính.');
   }
 
+  /** Tiền sự kiện của một ải, ải có boss thì nhiều hơn. */
+  #coins = (place, first) => this.session.festival?.coins((first ? COINS.STAGE_FIRST : COINS.STAGE) + (place.stage.boss ? COINS.BOSS_ROUND : 0)) ?? [];
+
   #loot = (place, first) => stageLoot({ foes: place.foes, drops: place.drops, boss: place.stage.boss, first }, this.game.data);
 
   /** Qua ải. Thưởng được cộng ngay, rương chỉ để người chơi mở ra xem. */
@@ -125,7 +128,7 @@ export class Campaign {
     const best = this.starsOf(stage.id);
     this.session.achievements?.count(`stage:${stage.id}`);
     const reward = clearReward(levelOf(place.foes), { boss: stage.boss, first: !best });
-    const items = [...this.#loot(place, !best), ...(this.session.festival?.coins(best ? COINS.STAGE : COINS.STAGE_FIRST) ?? [])];
+    const items = [...this.#loot(place, !best), ...this.#coins(place, !best)];
     if (stars > best) {
       this.stars.set(stage.id, stars);
       this.store.saveStars(this.session.character.id, stage.id, stars);
@@ -196,7 +199,7 @@ export class Campaign {
     for (let i = 0; i < rounds; i += 1) {
       const fight = place.foes.map(monsterReward).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
       const pass = clearReward(levelOf(place.foes), { boss: place.stage.boss });
-      const loot = [...this.#loot(place, false), ...(session.festival?.coins(COINS.STAGE) ?? [])];
+      const loot = [...this.#loot(place, false), ...this.#coins(place, false)];
       const items = sell ? loot.filter(({ item }) => !(item.type === ITEM.EQUIP && item.tier === CHEAP_TIER)) : loot;
       pass.silver += loot.filter((l) => !items.includes(l)).reduce((sum, { item, count: n }) => sum + resalePrice(item) * n, 0);
       session.wallet.spendVigour();

@@ -194,7 +194,8 @@ export class BossEvent {
   #spoils(boss, damage) {
     const share = (Math.max(0, damage) / boss.maxHp) * 25 * this.rules.toughness;
     const { exp, silver, fame } = monsterReward({ level: this.#data(boss).level });
-    return { reward: { exp: Math.round(exp * share), silver: Math.round(silver * share), fame: Math.round(fame * share) }, items: this.session.festival?.coins(COINS.BOSS) ?? [] };
+    const reward = { exp: Math.round(exp * share), silver: Math.round(silver * share), fame: Math.round(fame * share) };
+    return { reward: this.session.holiday?.boost(this.key, reward) ?? reward, items: this.session.festival?.coins(COINS.BOSS) ?? [] };
   }
 
   /** Các thành tựu về boss chỉ tính ở Hoang mạc. */
@@ -240,6 +241,7 @@ export class BossEvent {
       .map(([id, count]) => ({ item: items.get(id), count })).filter((i) => i.item);
     const { festival } = session;
     if (festival) found.push(...festival.coins(COINS.BOSS_KILL), ...festival.jades(JADES.BOSS_KILL));
+    found.push(...(session.holiday?.bossGift() ?? []));
     session.reward(rules.reward, found);
     session.send(sceneMsg.awardHint(rules.reward, found, this.game.itemMsg));
     this.#achieve('shukakuKill');

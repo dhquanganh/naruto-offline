@@ -3,7 +3,7 @@
 Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
 **Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, 11 phó bản tinh anh, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, nguyên bảo và VIP, tinh lực, 7 chiến dịch, boss Hoang mạc và Akatsuki, phó bản ẩn 8 chương, Đại hải trình (hộ tống tìm kho báu), 96 thành tựu, đấu trường 500 bot, tháp 100 tầng, bát môn, biến hình, linh thú, nông trại, ràng buộc, kết ấn, bồi dưỡng, rút thẻ, việc và quà hằng ngày, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
-**Chưa có:** quỹ trưởng thành và các sự kiện theo ngày lễ. **Không làm được một mình:** bang hội, bang chiến, đấu liên server, bạn bè. Bấm vào những chỗ này sẽ không có phản hồi.
+**Không làm được một mình:** bang hội, bang chiến, đấu liên server, bạn bè. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Chơi trên Windows
 
@@ -128,11 +128,21 @@ Danh sách, mốc và phần thưởng lấy từ bảng `chengjiu.xml` của ga
 
 Trang *Sự kiện* của Cửa hàng, giống bản gốc: 24 sự kiện nối nhau, mỗi tuần một cái, 0 giờ thứ Hai (giờ máy) tự chuyển. Hàng, giá và số lượng mỗi món đọc từ bảng `npcsell` của game; bản gốc đổi mỗi nửa tháng. VIP 4, 6, 9 có thêm một trang riêng.
 
-- **Tiền sự kiện** mỗi kỳ một loại (Chuông năm mới, Xu Trâu, Táo...). Nhặt ở ải, càn quét, phó bản tinh anh và phó bản ẩn, tháp, chiến dịch, boss, đấu trường, Đại hải trình, quà online, quà đăng nhập mỗi ngày và mốc điểm hoạt động. Mua bằng nguyên bảo cũng được, và nạp nguyên bảo thì được tặng thêm.
+- **Tiền sự kiện** mỗi kỳ một loại (Chuông năm mới, Xu Trâu, Táo...). Nhặt ở ải, càn quét, phó bản tinh anh và phó bản ẩn, tháp, chiến dịch, boss, đấu trường, Đại hải trình, quà online, quà đăng nhập mỗi ngày và mốc điểm hoạt động. Boss cho nhiều hơn hẳn: 200 khi hạ boss thế giới, thêm 20 cho boss cuối của ải và phó bản. Mua bằng nguyên bảo cũng được, và nạp nguyên bảo thì được tặng thêm.
 - Hết sự kiện thì tiền cũ đổi sang tiền mới 1 ăn 1, ở món đầu tiên của trang. Chỉ đổi được tiền của kỳ liền trước.
 - *Ngọc bội ba tầng* (chiến dịch, boss, phó bản tinh anh) đổi Quà Cầu; 15.000 *Coupon* bấm đúp đổi được huy hiệu VIP của sự kiện, mỗi kỳ một lần.
 - Số tiền rơi ở từng nơi là ước lượng, chỉnh trong `data/festival.js`. Không bán hoa (chỉ để tặng bạn) và hai mã kinh nghiệm VIP giá gần như cho không.
-- Icon của 15 loại tiền không có trong file game nên dùng hình tự vẽ trong `src/public/icons`, từ phông Noto Color Emoji (giấy phép OFL).
+- Icon của 15 loại tiền và các hộp quà lễ không có trong file game nên dùng hình tự vẽ trong `src/public/icons`, từ phông Noto Color Emoji (giấy phép OFL).
+
+## Ngày lễ và các quỹ
+
+- **Ngày lễ:** Tết Dương lịch, Tết Nguyên Đán, Tình nhân, 8/3, 30/4 và 1/5, Đoan Ngọ, Quốc khánh, Trung thu, sinh nhật Naruto (10/10), Halloween, Giáng sinh. Ngày âm lịch tự tính theo giờ Việt Nam. Trong dịp lễ:
+  - mỗi ngày đăng nhập được một hộp quà lễ của game (Quà Tết, Bánh Trung thu, Thuyền Rồng, Cây Giáng sinh...);
+  - kết ấn, chiêu tài, đấu trường, Đại hải trình và đánh boss được nhân thưởng, hệ số lấy từ bảng `duobeijiangli` của game, bấm biểu tượng *phần thưởng* ở hàng trên để xem;
+  - hạ boss Hoang mạc hay Akatsuki rơi thêm một hộp quà lễ.
+- **Quỹ trưởng thành** (cấp 10, biểu tượng *LV*): mua một trong hai gói bằng nguyên bảo, lên tới từng mốc cấp thì nhận lại phiếu, tổng cộng gấp ba hoặc bốn lần giá. Mỗi nhân vật mua một lần; mốc đã qua thì nhận được ngay.
+- **Quỹ ngày lễ:** chỉ bán trong dịp lễ, nhận lại phiếu theo số ngày đăng nhập kể từ hôm mua, hết lễ vẫn nhận tiếp. Lễ sau mua lại được.
+- Lịch lễ và quà ở `data/holidays.js`, giá và mốc của quỹ ở `data/funds.js` (ước lượng).
 
 ## Trang bị, cửa hàng và vật phẩm
 
@@ -183,6 +193,7 @@ src/
     escort.js           Đại hải trình; tuyến, đảo và mức thưởng ở data/escort.js
     achievements.js     thành tựu; danh sách ở data/achievements.js
     festival.js         sự kiện hằng tuần; nơi rơi tiền và mốc thời gian ở data/festival.js
+    holiday.js          ngày lễ (data/holidays.js), âm lịch ở lunar.js; funds.js là hai quỹ (data/funds.js)
     gates.js            bát môn và luyện tinh thể; transform.js là biến hình; pets.js là linh thú; farm.js là nông trại
     bonds.js            ràng buộc; foster.js là bồi dưỡng; gestures.js là kết ấn; club.js là câu lạc bộ rút thẻ
     activity.js         điểm tiên phong, điểm danh; hokage-road.js là việc hằng ngày; login-gifts.js là quà đăng nhập và online
@@ -265,6 +276,8 @@ npm run user -- full-ninja <tên>
 - Trận đấu treo ở màn hình đen nếu thiếu hình nền. Bản đồ không có hình nền riêng thì `data/maps.js` chọn cảnh giống nhất.
 - Đừng gửi `CLOSE_NPC_DIALOG` rồi mới gửi câu nói tiếp: đóng hộp thoại là client quên NPC đang nói và bỏ qua câu sau. Khung hội thoại chỉ hiện ba dòng lời nói và ba dòng lựa chọn.
 - Bảng Đại hải trình giữ chung giờ đến cho mọi thuyền trên cùng tuyến, nên mỗi tuyến chỉ có một thuyền, và phải gửi lại tuyến trước mỗi lần gửi thuyền.
+- Vài bảng (xếp hạng đấu trường, hai quỹ) chỉ nghe trả lời sau khi tải xong giao diện, nên lần mở đầu server gửi nhắc lại vài lần.
+- Client chỉ có một hộp thông báo, cái sau đè cái trước: lúc vào game mọi `notify` được gom thành một.
 - Mã nhiệm vụ và mã ải được lưu trong database, đừng đổi mã đã phát hành.
 - Khi đổi bản đồ phải báo từng NPC và quái biến mất, client không tự dọn.
 - Trận nào cũng phải gửi gói phần thưởng trước kết quả, kể cả khi thua, nếu không client kẹt ở màn hình K.O.

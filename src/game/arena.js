@@ -5,6 +5,7 @@ import { Battle, RED_WIN } from './battle/battle.js';
 import { statsOfProp } from './equipment.js';
 import { BOT_COUNT, FIRST_TITLE, OPEN_LEVEL, OPPONENTS, RANKING_SIZE, RANK_PRIZES, START_POINTS, STREAKS, TITLE_POINTS } from './data/arena.js';
 import { COINS } from './data/festival.js';
+import { ARENA_POINTS_LIMIT } from './data/holidays.js';
 import { today } from './features.js';
 import { monsterReward } from './formulas.js';
 import { awardHint } from './messages.js';
@@ -119,7 +120,7 @@ export class Arena {
     const { points } = this.state;
     return {
       ...bot, place: this.#placeOf(rank), title: this.#titleName(titleOf(bot.points)), school: bot.hero.school, boost: this.#boost(titleOf(bot.points)), nextBoost: this.#boost(titleOf(bot.points) + 1),
-      won: pointsWon(points, bot.points), lost: pointsLost(points, bot.points), beaten,
+      won: this.#pointsFor(bot.points), lost: pointsLost(points, bot.points), beaten,
     };
   }
 
@@ -194,6 +195,14 @@ export class Arena {
 
   // ---- Đánh ----
 
+  /** Điểm được khi thắng. Dịp lễ thì người còn ít điểm được nhân thêm. */
+  #pointsFor(other) {
+    const { points } = this.state;
+    return Math.round(pointsWon(points, other) * (points <= ARENA_POINTS_LIMIT ? this.session.holiday?.rate('arenaPoints') ?? 1 : 1));
+  }
+
+  #festive = (activity, reward) => this.session.holiday?.boost(activity, reward) ?? reward;
+
   /** iswanted: đánh người đang bị truy nã. */
   challenge({ guid, iswanted }) {
     this.#refresh();
@@ -221,7 +230,7 @@ export class Arena {
     if (this.#level < OPEN_LEVEL) return this.#refuse(`Đấu trường mở từ cấp ${OPEN_LEVEL}.`);
     if (session.team.formation.filter(Boolean).every((id) => this.#hpOf(id) <= 0)) return this.#refuse('Cả đội đã hết máu. Chờ hồi máu, dùng thuốc, hoặc trả nguyên bảo.');
     const bot = this.bots.get(target.rank);
-    const delta = { won: pointsWon(state.points, bot.points), lost: pointsLost(state.points, bot.points) };
+    const delta = { won: this.#pointsFor(bot.points), lost: pointsLost(state.points, bot.points) };
     return session.fight({
       foes: this.bots.fighters(target.rank).map((data) => ({ data, ready: true })),
       background: String(BACKGROUND),
@@ -352,7 +361,7 @@ export class Arena {
   #items = (list = []) => list.map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item);
   #prizeOf(rank) {
     const { fame, silver, gift, items } = RANK_PRIZES[this.#tierOf(rank)];
-    return { reward: { fame: fame * this.#level, silver: silver * this.#level, gift }, items: this.#items(items) };
+    return { reward: this.#festive('arenaRank', { fame: fame * this.#level, silver: silver * this.#level, gift }), items: this.#items(items) };
   }
 
   #give({ reward, items }) {
@@ -373,7 +382,7 @@ export class Arena {
   }
 
   #streaks = () => STREAKS.map((s, i) => ({ ...s, id: i + 1, state: this.state.claimed.includes(i + 1) ? 2 : Number(this.state.bestStreak >= s.wins) }));
-  #streakPrize = ({ exp = 0, silver = 0, items }) => ({ reward: { exp: exp * this.#level, silver: silver * this.#level }, items: this.#items(items) });
+  #streakPrize = ({ exp = 0, silver = 0, items }) => ({ reward: this.#festive('arenaStreak', { exp: exp * this.#level, silver: silver * this.#level }), items: this.#items(items) });
   #sendStreaks = () => this.session.send(msg.arenaStreaks(this.#streaks().map((s) => ({ ...s, prize: this.#streakPrize(s) })), this.session.game.itemMsg));
 
   claimStreak({ prizeid }) {

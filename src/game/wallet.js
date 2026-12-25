@@ -113,7 +113,7 @@ export class Wallet {
     this.features.use('cat');
     this.session.activity?.record(DID.CAT);
     this.session.achievements?.count('cat');
-    const reward = { silver: catSilver(this.character.level, used) };
+    const reward = { silver: Math.round(catSilver(this.character.level, used) * (this.session.holiday?.rate('cat') ?? 1)) };
     addReward(this.character, reward);
     this.session.achievements?.earned(reward);
     this.session.team.sendWallet();

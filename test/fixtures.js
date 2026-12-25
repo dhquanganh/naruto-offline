@@ -148,6 +148,7 @@ const TABLES = {
     xml('藏宝图', { 编号: 230001, 道具名: 'Sách', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1 }),
     xml('晶石', { 编号: 120001, 道具名: 'Tinh thể', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1, 查克拉: 30, 碎片: 0 }),
     xml('图鉴卡', { 编号: 300000, 道具名: 'Thẻ hình', Icon编号: 1, 出售类型: -9, 道具价格: 5, 可叠加上限: 3, 怪物Appr: 1028, 属性1: 37, 数值1: 2 }),
+    ...[295115, 295116, 295117, 295184, 295137, 295138, 295139, 295209, 301231].map((id) => script(id)),
     ...[...EVENT_COINS, 250055, 119789, 250019, 250090, 295147, SCROLL, 250502, 250503, 250504, 250506, 291011, 250040, 250041, 250042, 250101, 259002, 250095].map((id) => script(id)),
     script(259001),
     script(250801, { 使用等级: 40 }),
@@ -180,6 +181,8 @@ const TABLES = {
   })),
   dingshihuodong: [['Hoang mạc Lục Đạo', '09:00', '09:30', 18], ['Hoang mạc Lục Đạo', '18:00', '18:30', 18], ['Akatsuki: Deidara, Sasori', '14:00', '14:30', 730]]
     .map(([name, stime, etime, mapid], i) => xml('Sheet1', { index: i + 1, name, icon: 1, stime, etime, uiwords: '', tips: '', Uiindex: 0, levelmin: 1, levelmax: 999, mapid })),
+  duobeijiangli: [[1, 250], [2, 125], [3, 200], [4, 200], [5, 200], [6, 200], [7, 200], [9, 300], [10, 300]]
+    .map(([index, rate]) => xml('Sheet1', { index, name: 'Việc', icon: 1, uiwords: `Tỷ lệ thưởng: ${rate}%`, tips: 'Thưởng thêm', Uiindex: 0 })),
   mystical: [
     { id: 1, difficulties: [[[1, 600_000], [2, 600_001]]] },
     { id: 2, difficulties: [[[12, 600_002], [13, 600_003]], [[24, 600_004, 600_005]]] },

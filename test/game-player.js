@@ -20,6 +20,7 @@ before(async () => {
   server.env = await startTestServer();
   const { dir } = await server.env.start();
   server.game = await GameServer.load({
+    clock: () => new Date(2026, 11, 16, 12).getTime(), // một ngày thường, không có lễ
     resourceDir: await writeGameFiles(dir),
     allowedHosts: ['localhost', '127.0.0.1'],
     onUnknown: (m) => server.unknown.push(m),
