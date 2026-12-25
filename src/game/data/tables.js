@@ -291,6 +291,7 @@ function parseFestivals(xml) {
 
 const SALE_TABS = [
   'Gemstone', 'Material', 'Buffshop', 'Integration', 'Crossserver', // ngọc, nguyên liệu, bùa, đổi điểm, liên server
+  'faction', // cửa hàng cống hiến của bang
   'changeshop', // thẻ biến hình, đổi bằng Mặt nạ biến thân
   'fcard', 'xiaocard', 'wuyingcard', 'SSScard', // thẻ chiêu mộ: thường, Akatsuki, Ngũ Ảnh, SSS
   'Equiplevel60', 'Equiplevel80', 'Equiplevel100', 'Equiplevel120',

@@ -73,7 +73,7 @@ describe('hướng dẫn tân thủ', () => {
     const c = await reloadWith(await beginner(), 'naruto', (id) => {
       at(19)(id);
       for (const quest of [4000, 2, 3, 4, 5]) sql('INSERT OR REPLACE INTO character_quests VALUES (?, ?, 0, 1)').run(id, quest);
-      sql("INSERT OR REPLACE INTO character_features VALUES (?, 'guide', ?)").run(id, JSON.stringify({ opened: UNLOCKS.slice(0, 6).map((u) => u.ui), seen: {} }));
+      sql("INSERT OR REPLACE INTO character_features VALUES (?, 'guide', ?)").run(id, JSON.stringify({ opened: UNLOCKS.slice(0, UNLOCKS.findIndex((u) => u.ui === UI.ACTIVITY) + 1).map((u) => u.ui), seen: {} }));
     });
     await settle(c);
     const find = () => session().story.log.find(9101);

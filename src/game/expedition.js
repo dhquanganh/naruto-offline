@@ -17,6 +17,7 @@ const BASE_HP = 5000;
 const HP_BY_RANK = { 3: 200, 4: 500, 5: 1000, 6: 2500, 7: 2500, 8: 2500 }; // đồng đội hạng C, B, A, S trở lên
 const FIGHT_HP = 900; // máu mất nếu cả đội mất sạch máu trong một trận
 const LOSS_HP = 1000;
+export const CAMPAIGN = { FULL, FIGHT_HP, LOSS_HP }; // khu cấm địa của bang dùng chung cách tính máu
 const HEAL = 3000;
 const HEAL_PRICE = 50;
 const RESET_PRICE = 200;
@@ -47,14 +48,14 @@ export class Expeditions {
   #save = () => this.features.set(FEATURE, this.state);
 
   /** Ống máu lúc đầu ngày. */
-  #fullHp() {
+  fullHp() {
     const { ninjas } = this.game.data;
     return Math.min(FULL, [...this.session.team.owned].reduce((sum, id) => sum + (HP_BY_RANK[ninjas.get(id).rank] ?? 0), BASE_HP));
   }
 
   /** Sang ngày mới thì máu đầy lại và mọi chiến dịch mở lại. full: ống máu đầu ngày. */
   #refresh() {
-    const full = this.#fullHp();
+    const full = this.fullHp();
     if (this.state.day !== this.day()) Object.assign(this.state, { day: this.day(), hp: full, full, bought: 0, resets: 0, runs: {} });
     else if (full > (this.state.full ?? full)) Object.assign(this.state, { hp: this.state.hp + full - this.state.full, full }); // vừa có thêm đồng đội
     else return;
@@ -214,7 +215,7 @@ export class Expeditions {
   /** 70 điểm cho máu còn lại, 30 điểm cho số hiệp trung bình mỗi trận. */
   #score({ fights, turns }) {
     const pace = turns / Math.max(1, fights);
-    return Math.round(70 * Math.min(1, this.state.hp / this.#fullHp()) + 30 * Math.min(1, Math.max(0, (45 - pace) / 30)));
+    return Math.round(70 * Math.min(1, this.state.hp / this.fullHp()) + 30 * Math.min(1, Math.max(0, (45 - pace) / 30)));
   }
 
   #pass() {

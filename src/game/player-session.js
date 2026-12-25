@@ -28,6 +28,7 @@ import { Features } from './features.js';
 import { Farm } from './farm.js';
 import { Festival } from './festival.js';
 import { Foster } from './foster.js';
+import { Friends } from './friends.js';
 import { Funds } from './funds.js';
 import { Gates } from './gates.js';
 import { Gestures } from './gestures.js';
@@ -53,6 +54,8 @@ import { Bookmark, HolidayLogin } from './events/login.js';
 import { SecretRealm } from './events/realm.js';
 import { Slot } from './events/slot.js';
 import { VipThanks } from './events/thanks.js';
+import { GuildDesk } from './guild/desk.js';
+import { GuildZone } from './guild/zone.js';
 import { Shop } from './shop.js';
 import { Story } from './story.js';
 import { Talents } from './talents.js';
@@ -230,6 +233,39 @@ export class PlayerSession {
     [C2S.THANKS_CLAIM]: (data) => this.thanks?.claim(data),
     [C2S.HOLIDAY_LOGIN]: (data) => this.holidayLogin?.claim(data),
     [C2S.BOOKMARK_GIFT]: () => this.bookmark?.claim(),
+    [C2S.TALK]: (data) => this.friends?.talk(data),
+    [C2S.FRIEND_ADD]: (data) => this.friends?.add(data),
+    [C2S.FRIEND_REMOVE]: (data) => this.friends?.remove(data),
+    [C2S.BLOCK]: (data) => this.friends?.block(data),
+    [C2S.UNBLOCK]: (data) => this.friends?.unblock(data),
+    [C2S.FRIENDS]: () => this.friends?.send(),
+    [C2S.INBOX]: () => this.friends?.readInbox(),
+    [C2S.GUILD_CREATE]: (data) => this.guild?.create(data),
+    [C2S.GUILD_INFO]: (data) => this.guild?.info(data),
+    [C2S.GUILD_VICE_ADD]: (data) => this.guild?.addVice(data),
+    [C2S.GUILD_VICE_REMOVE]: (data) => this.guild?.removeVice(data),
+    [C2S.GUILD_APPLIES]: () => this.guild?.applies(),
+    [C2S.GUILD_APPLY]: (data) => this.guild?.apply(data),
+    [C2S.GUILD_LIST]: (data) => this.guild?.list(data),
+    [C2S.GUILD_WITHDRAW]: (data) => this.guild?.withdraw(data),
+    [C2S.GUILD_PERMIT]: (data) => this.guild?.permit(data),
+    [C2S.GUILD_KICK]: (data) => this.guild?.kick(data),
+    [C2S.GUILD_MASTER]: (data) => this.guild?.giveMaster(data),
+    [C2S.GUILD_EXIT]: () => this.battle || this.guild?.exit(),
+    [C2S.GUILD_HALL]: () => this.guild?.enterHall(),
+    [C2S.GUILD_NOTICE]: (data) => this.guild?.setNotice(data),
+    [C2S.GUILD_REJECT]: (data) => this.guild?.reject(data),
+    [C2S.GUILD_POWERS]: () => this.guild?.sendPowers(),
+    [C2S.GUILD_SIGN]: () => this.guild?.signIn(),
+    [C2S.GUILD_DUTIES]: () => this.guild?.sendDuties(),
+    [C2S.GUILD_TOKENS]: () => this.guild?.giveTokens(),
+    [C2S.GUILD_FEAST]: () => this.guild?.feast(),
+    [C2S.GUILD_HONORS]: () => this.guild?.sendHonors(),
+    [C2S.GUILD_HONOR_PRIZE]: () => this.guild?.claimHonor(),
+    [C2S.ZONE_INFO]: () => this.zone?.send(),
+    [C2S.ZONE_ENTER]: () => this.zone?.enter(),
+    [C2S.ZONE_HEAL]: () => this.zone?.heal(),
+    [C2S.ZONE_PRIZE]: () => this.battle || this.zone?.claim(),
     [C2S.GUIDE_SEEN]: (data) => this.guide?.mark(data),
     [C2S.RAID_FIGHT]: ({ id }) => this.battle || this.raids?.fight(id),
     [C2S.RAID_CHEST]: (data) => this.raids?.claimChest(data),
@@ -336,6 +372,10 @@ export class PlayerSession {
     this.holidayLogin = null;
     this.bookmark = null;
     this.buttons = null;
+    this.friends = null;
+    this.guild = null;
+    this.guildShop = null;
+    this.zone = null;
     this.wallet = null;
     this.holiday = null;
     this.funds = null;
@@ -391,6 +431,7 @@ export class PlayerSession {
     this.akatsuki?.stop();
     this.war?.stop();
     this.arena?.stop();
+    this.friends?.stop();
     this.#clearTimers();
     this.#savePosition();
   }
@@ -517,7 +558,7 @@ export class PlayerSession {
     this.farm = new Farm(this);
     this.achievements = new Achievements(this);
     this.battleTest = new BattleTest(this);
-    const clock = { now: this.game.clock };
+    const clock = { now: () => this.game.clock() };
     this.slot = new Slot(this);
     this.realm = new SecretRealm(this, clock);
     this.dice = new Dice(this, clock);
@@ -525,6 +566,10 @@ export class PlayerSession {
     this.holidayLogin = new HolidayLogin(this, clock);
     this.bookmark = new Bookmark(this);
     this.buttons = new EventButtons(this);
+    this.friends = new Friends(this, clock);
+    this.guild = new GuildDesk(this, clock);
+    this.guildShop = { talk: () => this.shop.open({ fun: 'guild' }) }; // hội thoại của thủ kho trong tổng đàn
+    this.zone = new GuildZone(this, clock);
     const { inventory, pay } = this.team;
     this.shop = new Shop({ session: this, inventory, pay });
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
@@ -549,6 +594,8 @@ export class PlayerSession {
     this.incomes.start();
     for (const event of [this.realm, this.thanks, this.holidayLogin, this.bookmark]) event.start();
     this.buttons.check();
+    this.friends.start();
+    this.guild.start();
     this.#tellNews();
     this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
     if (this.team.owned.size) this.story.happened('recruit'); // có đồng đội từ trước thì nhiệm vụ chiêu mộ coi như xong
@@ -570,8 +617,9 @@ export class PlayerSession {
 
   // ---- Bản đồ ----
 
-  enterPlace(key) {
-    const place = this.game.places.get(key);
+  /** changes: thay vài thứ của bản đồ, như mã bản đồ của từng bậc khu cấm địa. */
+  enterPlace(key, changes = {}) {
+    const place = { ...this.game.places.get(key), ...changes };
     const { map } = place;
     const saved = key === TOWN ? this.townPosition : null;
     this.leftFrom = null;
@@ -592,6 +640,7 @@ export class PlayerSession {
     for (const m of this.monsters.values()) this.send(msg.monsterAppear(m));
     this.story?.placeEntered(place);
     if (place.expedition) this.expeditions.placeEntered(place);
+    else if (place.zone) this.zone.placeEntered(place);
     else if (place.event) this.#bossEvent.placeEntered(place);
   }
 
@@ -733,6 +782,7 @@ export class PlayerSession {
   #clickNpc({ id, command }) {
     const npc = this.npcs.get(id);
     if (npc?.shown && this.place.expedition && !this.battle) return this.expeditions.talk(npc, command);
+    if (npc?.shown && this.place.zone && !this.battle) return this.zone.talk(npc, command);
     if (npc?.shown && this.story && !this.battle) this.story.clickNpc(npc, command);
   }
 
@@ -936,8 +986,9 @@ export class PlayerSession {
   }
 
   /** Điều kiện riêng của vài món (xem usables.js). Trả về lý do nếu chưa dùng được; tiền mở hộp bị trừ ở bước cuối. */
-  #cannotOpen({ id }, { vip = 0, daily, heal, cost = 0, refused }) {
+  #cannotOpen({ id }, { vip = 0, daily, heal, cost = 0, refused, needsBoost }) {
     if (refused) return refused;
+    if (needsBoost && !this.team.boosts.active.some((b) => b.id === needsBoost)) return `Phải đang đeo ${this.game.data.boosts.get(needsBoost)?.name ?? 'huy hiệu bậc dưới'} thì mới nâng cấp được.`;
     if (this.wallet.vip.level < vip) return `Cần VIP ${vip}.`;
     if (daily && this.features.used(`item${id}`) >= daily) return 'Hôm nay đã dùng hết lượt.';
     if (heal && !this.expeditions.heal(heal)) return 'Chỉ dùng được khi máu chiến dịch chưa đầy.';
@@ -979,7 +1030,7 @@ export class PlayerSession {
   #fight(monster) {
     const { data, card } = monster;
     if (monster.bossIndex !== undefined) return this.#bossEvent.fight(monster);
-    if (monster.squad !== undefined) return this.expeditions.fight(monster);
+    if (monster.squad !== undefined) return (this.place.zone ? this.zone : this.expeditions).fight(monster);
     this.fight({
       foes: [{ data, card, uid: monster.uid }],
       background: this.place.map.background,

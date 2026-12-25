@@ -2,7 +2,7 @@ import * as msg from './war-messages.js';
 
 const RESEND_MS = 8000;
 
-/** Hộp thư thưởng (biểu tượng đỏ ở góc trên): gom những phần thưởng đang chờ nhận của boss thế giới và Đại chiến Nhẫn giả. */
+/** Hộp thư thưởng (biểu tượng đỏ ở góc trên): gom những phần thưởng đang chờ nhận của boss thế giới, Đại chiến Nhẫn giả, bang hội và các sự kiện. */
 export class Mailbox {
   constructor(session) {
     this.session = session;
@@ -17,8 +17,8 @@ export class Mailbox {
 
   /** Báo số thư của từng loại, chỉ khi có thay đổi. again: gửi lại dù không đổi. */
   send(again = false) {
-    const { desert, akatsuki, war } = this.session;
-    const counts = { desert: desert.prizes, akatsuki: akatsuki.prizes, war: Number(war.hasMail) };
+    const { desert, akatsuki, war, guild, zone } = this.session;
+    const counts = { desert: desert.prizes, akatsuki: akatsuki.prizes, war: Number(war.hasMail), honor: Number(guild.hasHonorPrize), zone: Number(zone.hasPrize) };
     const key = Object.values(counts).join();
     if (key === this.sent && !again) return;
     this.sent = key;

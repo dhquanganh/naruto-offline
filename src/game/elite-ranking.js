@@ -2,10 +2,11 @@ import { pointsOf, profileOf } from './arena-bots.js';
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
 import { BOT_COUNT } from './data/arena.js';
-import { GUILDS, RANK, RANKING_SHOWN } from './data/ranking.js';
+import { RANK, RANKING_SHOWN } from './data/ranking.js';
 import { roster } from './roster.js';
 
 const SAMPLES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 45, 60, 80, 100, 130, 160, 200, 240, 280, 320, 360, 400, 430, 460, 480, BOT_COUNT];
+const INT_MAX = 2_147_483_647;
 const POOL = 30; // mười người mạnh nhất chắc chắn nằm trong chừng này hạng đầu
 const ranks = Array.from({ length: BOT_COUNT }, (_, i) => i + 1);
 
@@ -26,7 +27,6 @@ export class EliteRanking {
     this.game = game;
   }
 
-  #guildOf = (rank) => GUILDS[(rank * 7 + Math.floor(rank / GUILDS.length)) % GUILDS.length];
   #bot = (rank) => this.game.arenaBots.get(rank);
 
   /** Lực chiến ước lượng của từng hạng bot. */
@@ -44,29 +44,27 @@ export class EliteRanking {
   }
 
   powerOfBot = (rank) => this.#botScores[rank - 1];
-  guildRows = () => this.#guilds();
 
   /** Những bot có thể lọt vào mười hạng đầu. */
   #botRows(value) {
     return ranks.slice(0, POOL).map((rank) => {
       const { guid, name, hero } = this.#bot(rank);
-      return { guid, name, param: hero.school, text: this.#guildOf(rank), ...value(rank) };
+      return { guid, name, param: hero.school, text: this.game.guilds.of(guid)?.name ?? '', ...value(rank) };
     });
   }
 
-  #guilds() {
-    const guilds = new Map(GUILDS.map((name) => [name, { guid: name, name, param: 0, total: 0 }]));
-    ranks.forEach((rank, i) => {
-      const guild = guilds.get(this.#guildOf(rank));
-      guild.param += 1;
-      guild.total += this.#botScores[i];
-    });
-    return [...guilds.values()].sort((a, b) => b.total - a.total).map((g) => ({ ...g, text: String(Math.round(g.total)), value: Math.round(g.total) }));
-  }
+  #guilds = () => this.game.guilds.table().map(({ guild, power }) => {
+    const value = Math.min(INT_MAX, power);
+    return { guid: guild.id, name: guild.name, param: Object.keys(guild.members).length, text: String(value), value };
+  });
 
   /** Gửi một trang của bảng cho một người chơi. */
   sendTo(session, rankid) {
-    if (rankid === RANK.GUILD) return session.send(rankList(rankid, this.#guilds().slice(0, RANKING_SHOWN), 0, 0));
+    if (rankid === RANK.GUILD) {
+      const guilds = this.#guilds();
+      const own = guilds.findIndex((g) => g.guid === this.game.guilds.of(session.character.id)?.id);
+      return session.send(rankList(rankid, guilds.slice(0, RANKING_SHOWN), guilds[own]?.value ?? 0, own + 1));
+    }
     // value: số hiện trên bảng; tie: bằng nhau thì xét tiếp số này; bots: số đó của mọi bot, theo hạng.
     const page = {
       [RANK.LEVEL]: { player: (p) => ({ value: p.level, tie: p.score }), bot: (rank) => ({ value: profileOf(rank).level, tie: this.#botScores[rank - 1] }) },
@@ -75,7 +73,7 @@ export class EliteRanking {
     }[rankid];
     if (!page) return undefined;
     const higher = (a, b) => b.value - a.value || b.tie - a.tie;
-    const players = roster(this.game).map((p) => ({ guid: p.id, name: p.name, param: p.school, text: '', ...page.player(p) })).filter((p) => p.value > 0);
+    const players = roster(this.game).map((p) => ({ guid: p.id, name: p.name, param: p.school, text: this.game.guilds.of(p.id)?.name ?? '', ...page.player(p) })).filter((p) => p.value > 0);
     const top = [...players, ...this.#botRows(page.bot)].sort(higher).slice(0, RANKING_SHOWN);
     const mine = players.find((p) => p.guid === session.character.id);
     const above = mine ? [...players, ...ranks.map(page.bot)].filter((other) => higher(other, mine) < 0).length : 0;

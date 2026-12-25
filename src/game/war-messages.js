@@ -42,8 +42,8 @@ export const warToday = ({ reward, items }, { writeItem }) => [S2C.WAR_TODAY, wr
 export const warOpened = () => [S2C.WAR_OPENED, {}];
 
 const PRIZE_KINDS = 21;
-/** Hộp thư thưởng của game có 21 loại; bản này dùng ba loại: "Phần thưởng Hoang mạc Lục Đạo", "Gói sự kiện" và tài nguyên Đại chiến Nhẫn giả. */
-const PRIZE_AT = { desert: 2, akatsuki: 3, war: 13 };
+/** Hộp thư thưởng của game có 21 loại; bản này dùng: "Phần thưởng Hoang mạc Lục Đạo", "Gói sự kiện", tài nguyên Đại chiến Nhẫn giả, danh dự và cấm địa của bang, bảng hoa, mua chung. */
+const PRIZE_AT = { desert: 2, akatsuki: 3, honor: 7, zone: 12, war: 13, flowersSent: 17, flowersGot: 18, groupBuy: 20 };
 export const allPrizes = (counts) => [
   S2C.ALL_PRIZES, new BinaryWriter().ints(...Array.from({ length: PRIZE_KINDS }, (_, i) => counts[Object.keys(PRIZE_AT).find((kind) => PRIZE_AT[kind] === i)] ?? 0)).end(),
 ];

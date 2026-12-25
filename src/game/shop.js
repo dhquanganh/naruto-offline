@@ -1,4 +1,5 @@
 import { CURRENCY } from './currency.js';
+import { GUILD_HALL } from './data/guilds.js';
 import { ITEM } from './data/tables.js';
 import { knownProp, resalePrice } from './equipment.js';
 import { Slot } from './events/slot.js';
@@ -77,15 +78,16 @@ export function shopTabs({ items, sales, recruits, ninjas }, level, recruitable)
     { key: 'form', name: 'Biến hình', rows: fromGame('changeshop').filter((r) => r.item.type === ITEM.BOOST) },
     { key: 'goods', name: 'Đạo cụ', rows: unique([...GOODS.map(row).filter((r) => r.item), ...fromGame('Material').filter((r) => r.price > 0), ...crossServer]) },
     { key: 'boost', name: 'Bùa, bình', rows: fromGame('Buffshop').filter((r) => r.item.type !== ITEM.EQUIP) },
+    { key: 'guild', name: 'Cống hiến', rows: fromGame('faction') },
     { key: 'points', name: 'Đổi điểm', rows: fromGame('Integration') },
   ];
   return tabs.filter((t) => t.rows.length);
 }
 
 /** Nút cửa hàng nằm trong các bảng khác: Chiêu mộ, Biến hình, Đấu trường. Mỗi nút chỉ mở trang của nó. */
-const TAB_OF_BUTTON = { cardshop: 'card', changeshop: 'form', epshop: 'rare', Jfshop: 'points' };
+const TAB_OF_BUTTON = { cardshop: 'card', changeshop: 'form', epshop: 'rare', Jfshop: 'points', guild: 'guild' };
 const SOLD_TAB = 'sold';
-const OWN_SHOPS = ['form', 'points']; // những trang chỉ mở từ nút riêng: khung cửa hàng chỉ đủ chỗ cho mười trang
+const OWN_SHOPS = ['form', 'points', 'guild']; // những trang chỉ mở từ nút riêng: khung cửa hàng chỉ đủ chỗ cho mười trang
 
 /** Cửa hàng đang mở của một người chơi. */
 export class Shop {
@@ -111,7 +113,7 @@ export class Shop {
   }
 
   open({ fun }) {
-    const only = TAB_OF_BUTTON[fun];
+    const only = TAB_OF_BUTTON[this.session.place?.key === GUILD_HALL ? 'guild' : fun]; // đứng trong tổng đàn thì nút nào cũng mở cửa hàng của bang
     const { game, character } = this.session;
     const tabs = [...this.#eventTabs(), ...shopTabs(game.data, character.level, game.recruitable)];
     const { sold } = this.inventory;

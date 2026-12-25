@@ -100,6 +100,7 @@ const TABLES = {
     ...storyMonsters().map(monster),
     ...eliteRounds,
     ...[1, 2, 3, 4].map((i) => monster(200_000 + i)),
+    ...[0, 10].flatMap((zone) => [1, 2, 3, 4, 5, 6, 7].map((i) => monster(210_000 + zone + i).replace(/<等级>\d+/, '<等级>50'))), // hai bậc khu cấm địa
     ...Array.from({ length: 7 }, (_, i) => monster(600_000 + i).replace(/<等级>\d+/, '<等级>30.5')),
     ...[[1, 'Shukaku'], [9011, 'Deidara'], [9012, 'Sasori']].flatMap(([bossid, name], k) => [30, 60, 90, 120].map((等级) => monster(60_000 + k * 1000 + 等级).replaceAll('怪物属性', '世界boss').replace(/<名字>[^<]*/, `<名字>${name} (boss)`).replace(/<等级>\d+/, `<bossid>${bossid}</bossid><等级>${等级}`))),
   ],
@@ -152,7 +153,7 @@ const TABLES = {
     xml('晶石', { 编号: 120001, 道具名: 'Tinh thể', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1, 查克拉: 30, 碎片: 0 }),
     xml('图鉴卡', { 编号: 300000, 道具名: 'Thẻ hình', Icon编号: 1, 出售类型: -9, 道具价格: 5, 可叠加上限: 3, 怪物Appr: 1028, 属性1: 37, 数值1: 2 }),
     ...[295115, 295116, 295117, 295184, 295137, 295138, 295139, 295209, 301231].map((id) => script(id)),
-    ...[...EVENT_COINS, 250055, 119789, 250019, 250090, 295147, 295128, 250013, 250120, 250121, 250122, 250200, 250701, 250702, SCROLL, 250502, 250503, 250504, 250506, 291011, 250040, 250041, 250042, 250101, 259002, 250095].map((id) => script(id)),
+    ...[...EVENT_COINS, 250055, 119789, 250019, 250090, 295147, 295128, 259050, 259060, 119737, 295146, 295148, 295149, 250013, 250120, 250121, 250122, 250200, 250701, 250702, SCROLL, 250502, 250503, 250504, 250506, 291011, 250040, 250041, 250042, 250101, 259002, 250095].map((id) => script(id)),
     script(259001),
     script(250801, { 使用等级: 40 }),
     ...[0, 1, 2, 3, 4, 5].map((slot) => equip(slot * 100 + 1, slot, slot ? {} : { 产出副本ID: '132|149' })),
@@ -205,7 +206,7 @@ const TABLES = {
       ...[[coin, 15_000, 1, before], [BOOST_FLAT, 10, 10_000, coin], [SCROLL, 5, 20, coin], [250_502, 100, 2000, -12], [295_147, 30, 36, coin]].map((r, i) => eventSale(`guoqing${code}`, i + 1, ...r)),
       ...[4, 6, 9].flatMap((tier) => [[coin, tier * 1000, 1, before], [1998, 1_000_000, 10_000, -2], [SCROLL, tier, 20, coin]].map((r, i) => eventSale(`VIP${tier}shop${code}`, i + 1, ...r))),
     ]),
-    sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6), sale('SSScard', MATE_NEXT, 1, -6), sale('changeshop', FORM_CARD, 10, 269_950), sale('EquipVIP50', RECIPE, 30, TSU)],
+    sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6), sale('SSScard', MATE_NEXT, 1, -6), sale('faction', 259_050, 100, -16), sale('faction', GEM_ATTACK, 20, -16), sale('changeshop', FORM_CARD, 10, 269_950), sale('EquipVIP50', RECIPE, 30, TSU)],
 };
 export const COMPRESS_XML = Object.entries(TABLES).map(([name, rows]) => `<config>${rows.join('')}</config>${name}\r\n`).join('@');
 

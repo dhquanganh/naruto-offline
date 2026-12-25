@@ -12,6 +12,7 @@ import { ArtLibrary } from './data/art.js';
 import { loadGameData } from './data/tables.js';
 import { BOSS_PLACES } from './data/boss.js';
 import { EXPEDITION_PLACES } from './data/expeditions.js';
+import { GUILD_PLACES, ZONE_MAPS, zoneFoe } from './data/guilds.js';
 import { MAP_UI, PLACES } from './data/world.js';
 import { CHAPTERS, stageKey } from './data/chapters.js';
 import { Dictionary } from './dictionary.js';
@@ -19,6 +20,7 @@ import { GameMaster } from './game-master.js';
 import { createItemWriter } from './item-messages.js';
 import { rankItems, starItems } from './loot.js';
 import { planPace } from './pace.js';
+import { Guilds } from './guild/guilds.js';
 import { Peaks } from './peaks.js';
 import { Recruitable } from './recruitable.js';
 import { PlayerSession } from './player-session.js';
@@ -65,6 +67,7 @@ export class GameServer {
   #warMap = null;
   #ranking = null;
   #peaks = null;
+  #guilds = null;
 
   /** clock: giờ dùng cho sự kiện hằng tuần và ngày lễ; test đặt cố định để kết quả không đổi theo ngày chạy. */
   constructor({ data, resourceDir, places, allowedHosts, onUnknown = () => {}, clock = Date.now }) {
@@ -112,10 +115,12 @@ export class GameServer {
     const mapOf = (res) => maps.get(res) ?? maps.set(res, load(res)).get(res);
     const [data, ...places] = await Promise.all([
       loadGameData(resourceDir),
-      ...[...Object.entries(PLACES), ...Object.entries(EXPEDITION_PLACES), ...Object.entries(BOSS_PLACES), ...stages].map(async ([key, place]) => [key, { ...place, key, map: await mapOf(place.res) }]),
+      ...[...Object.entries(PLACES), ...Object.entries(EXPEDITION_PLACES), ...Object.entries(BOSS_PLACES), ...Object.entries(GUILD_PLACES), ...stages].map(async ([key, place]) => [key, { ...place, key, map: await mapOf(place.res) }]),
     ]);
     await Promise.all(data.tower.map(async (floor) => { floor.background = String(await backgroundOf(resourceDir, floor.scene)); }));
     await fixRaidBackgrounds(resourceDir, data.raids);
+    data.zones = 0; // số bậc khu cấm địa có đủ quái trong bảng dữ liệu
+    while (ZONE_MAPS.every((_, step) => data.monsters.has(zoneFoe(data.zones + 1, step)))) data.zones += 1;
     return new GameServer({ data, resourceDir, places: new Map(places), ...options });
   }
 
@@ -203,6 +208,12 @@ export class GameServer {
   get peaks() {
     this.#peaks ??= new Peaks(this);
     return this.#peaks;
+  }
+
+  /** Mọi bang hội. */
+  get guilds() {
+    this.#guilds ??= new Guilds(this);
+    return this.#guilds;
   }
 
   get ranking() {

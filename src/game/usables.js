@@ -12,6 +12,7 @@ import { expUnit } from './formulas.js';
  *   heal               máu chiến dịch được hồi, tính trên 10.000;
  *   refused            lý do chưa dùng được;
  *   panel              mã bảng của client sẽ mở ra, vật phẩm không mất;
+ *   needsBoost         mã bùa phải đang có, sẽ được thay bằng boost;
  *   vip, daily         cấp VIP tối thiểu và số lần dùng mỗi ngày.
  * Con số nào có trong mô tả thì lấy đúng, còn lại là ước lượng.
  */
@@ -165,6 +166,10 @@ export const USABLES = {
   260_010: ({ data, random }) => ({ ...formCard((f) => f.level < 55 && f.cost > 0)({ data, random }), reward: { gift: between(5, 10, random), silver: between(10_000, 100_000, random), arcana: between(88, 188, random) } }),
   295_157: () => prize({ vipExp: 500 }, [], { cost: 50 }), 1997: () => prize({ vipExp: 10 }), 1998: () => prize({ vipExp: 100 }),
 };
+
+/** Dấu hiệu nâng cấp 2 tới 10 của bang: phải đang đeo huy hiệu bậc ngay dưới. */
+const [MEDAL_ITEM, MEDAL] = [289_500, 11_100];
+for (let step = 2; step <= 10; step += 1) USABLES[MEDAL_ITEM + step] = () => prize({}, [], { boost: MEDAL + step, needsBoost: MEDAL + step - 1 });
 
 export const HIRE_CARD = 270_000; // thẻ chiêu mộ tạm thời có mã 270000 + mã nhẫn giả
 export const isHireCard = (id, ninjas) => id > HIRE_CARD && id < HIRE_CARD + 1000 && ninjas.has(id - HIRE_CARD);

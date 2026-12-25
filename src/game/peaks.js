@@ -3,7 +3,7 @@ import * as worldModel from '../models/world.model.js';
 import { pointsOf, profileOf } from './arena-bots.js';
 import { BOT_COUNT } from './data/arena.js';
 import { PEAKS, PEAK_SHOWN, peakPrizes } from './data/incomes.js';
-import { MAX_LEVEL, battleScore } from './formulas.js';
+import { battleScore } from './formulas.js';
 import { prizeFor } from './incomes.js';
 import { PRIZE, peakList } from './income-messages.js';
 import { MAIN_FIGHTER_ID as MAIN, awardHint } from './messages.js';
@@ -40,7 +40,6 @@ export class Peaks {
       [PEAKS.GOLD]: () => character.gold,
       [PEAKS.ARENA]: () => (arena?.fights ? arena.points : 0),
       [PEAKS.POWER]: () => team.score,
-      [PEAKS.GUILD]: () => this.game.guilds?.powerOf(character.id) ?? 0,
       [PEAKS.FARM]: () => weekly('farmSilver'),
       [PEAKS.MATE]: () => Math.max(0, ...team.members.filter((m) => m.id !== MAIN).map((m) => battleScore(m.stats))),
       [PEAKS.FLOWER]: () => weekly('flowers'),
@@ -65,12 +64,12 @@ export class Peaks {
   }
 
   #bots(id, last) {
-    if (id === PEAKS.GUILD) return this.game.ranking.guildRows().map((g) => ({ name: g.name, level: MAX_LEVEL, value: g.value }));
     return Array.from({ length: BOT_COUNT }, (_, i) => ({ rank: i + 1, name: this.game.arenaBots.nameOf(i + 1), level: profileOf(i + 1).level, value: this.#botValue(id, i + 1, last) }));
   }
 
   /** Cả bảng, đã xếp hạng. */
   #table(id, last = false) {
+    if (id === PEAKS.GUILD) return this.game.guilds.table().map(({ guild, power, place }) => ({ rank: place, name: guild.name, level: guild.level, value: Math.min(MOST, power), members: Object.keys(guild.members) }));
     const players = characterModel.listActive().map((c) => ({ character: c.id, name: c.name, level: c.level, value: this.#valueOf(id, sessionFor(this.game, c), last) })).filter((p) => p.value > 0);
     return [...players, ...this.#bots(id, last)].map((row, i) => ({ rank: i, ...row })).sort(higher).map((row, i) => ({ ...row, rank: i + 1 }));
   }
@@ -82,7 +81,7 @@ export class Peaks {
     if (state?.week !== week) state = { week, tables: {} };
     if (!state.tables[id]) {
       const table = this.#table(id, true);
-      state.tables[id] = { rows: table.slice(0, PEAK_SHOWN), players: table.filter((r) => r.character) };
+      state.tables[id] = { rows: table.slice(0, PEAK_SHOWN), players: table.filter((r) => r.character || r.members) };
       worldModel.save(STORE, state);
     }
     return state.tables[id];
@@ -113,7 +112,7 @@ export class Peaks {
     const { character } = session;
     const table = claiming ? null : this.#table(id);
     const { rows, players } = claiming ? this.#results(id) : { rows: table.slice(0, PEAK_SHOWN), players: table };
-    const mine = players.find((r) => r.character === character.id) ?? { rank: 0, name: character.name, level: character.level, value: 0 };
+    const mine = players.find((r) => r.character === character.id || r.members?.includes(character.id)) ?? { rank: 0, name: character.name, level: character.level, value: 0 };
     return { rows, mine, prizes: this.#prizes(session, id, mine.rank) };
   }
 
