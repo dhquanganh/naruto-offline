@@ -56,6 +56,22 @@ export class GameClient {
     });
   }
 
+  /**
+   * Chờ server xử lý xong mọi lệnh đã gửi. Lệnh hỏi kỹ năng được trả lời sau cùng nên dùng làm mốc; câu trả lời đó bỏ đi,
+   * các gói tới trước nó vẫn nằm nguyên trong inbox và history.
+   */
+  async settle({ ask, answer }) {
+    const from = this.history.length;
+    this.send(ask);
+    const deadline = Date.now() + 3000;
+    let mark;
+    while (!(mark = this.history.slice(from).find((m) => m.cmd === answer))) {
+      if (Date.now() > deadline) throw new Error('server không trả lời');
+      await new Promise((resolve) => { setTimeout(resolve, 2); });
+    }
+    for (const list of [this.inbox, this.history]) list.splice(list.indexOf(mark), 1);
+  }
+
   json = async (cmd) => JSON.parse((await this.expect(cmd)).toString());
   close = () => { this.socket.destroy(); return this.closed; };
 }

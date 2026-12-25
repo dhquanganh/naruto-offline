@@ -89,6 +89,8 @@ export async function inTown(c) {
     const npc = readObject(await c.expect(S2C.OBJECT_APPEAR));
     c.npcs[npc.id] = npc;
   }
+  // Sau NPC server còn gửi nhiều gói nữa. Không chờ thì lúc máy bận chúng tới trễ và lẫn vào phần đang kiểm tra.
+  await c.settle({ ask: C2S.SKILL_INFO, answer: S2C.SKILL_INFO });
 }
 
 /** Mở hội thoại, chọn dòng thứ index. Trả về lời NPC. */
