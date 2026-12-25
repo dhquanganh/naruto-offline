@@ -54,7 +54,6 @@ export class BinaryWriter {
   }
 
   int(v) { return this.#fixed(4, (b) => b.writeInt32LE(Math.trunc(v))); }
-  uint(v) { return this.#fixed(4, (b) => b.writeUInt32LE(v >>> 0)); }
   ushort(v) { return this.#fixed(2, (b) => b.writeUInt16LE(v)); }
   byte(v) { return this.#fixed(1, (b) => b.writeInt8(v)); }
   bool(v) { return this.byte(v ? 1 : 0); }

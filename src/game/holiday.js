@@ -3,6 +3,8 @@ import { S2C } from './commands.js';
 import { EVENT_RATE, EVENT_WEEKDAYS, OPEN_LEVEL as TREASURE_LEVEL } from './data/escort.js';
 import { HOLIDAYS } from './data/holidays.js';
 import { solarOf } from './lunar.js';
+import { thingsOf } from './rewards.js';
+import { plainName } from './text.js';
 
 const FEATURE = 'holiday';
 const TREASURE_NEWS = 'treasureNews';
@@ -56,7 +58,7 @@ export class Holiday {
     return rate === 1 ? reward : Object.fromEntries(Object.entries(reward).map(([key, value]) => [key, Math.round(value * rate)]));
   }
 
-  #things = (list) => list.map(([id, count]) => ({ item: this.data.items.get(id), count })).filter((i) => i.item);
+  #things = (list) => thingsOf(this.session.game, list);
 
   /** Hộp quà rơi khi hạ boss trong dịp lễ. */
   bossGift() {
@@ -101,7 +103,7 @@ export class Holiday {
     const gifts = this.#things([current.gifts[current.day - 1] ?? current.gifts.at(-1)]);
     this.features.set(FEATURE, { gift: today });
     session.gain({}, gifts);
-    const names = gifts.map(({ item, count }) => `${item.name.replace(/<[^>]*>/g, '').trim()} x${count}`).join(', ');
+    const names = gifts.map(({ item, count }) => `${plainName(item.name)} x${count}`).join(', ');
     session.notify(current.name, `Ngày ${current.day} của ${current.name}. ${names ? `Quà hôm nay: ${names}. ` : ''}Trong dịp lễ, kết ấn, chiêu tài, đấu trường và đánh boss được nhân thưởng, riêng Đại hải trình được nhân ${EVENT_RATE}.`);
   }
 }

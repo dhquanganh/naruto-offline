@@ -1,4 +1,5 @@
 import { boostWorks } from './boosts.js';
+import { SLOT_UI } from './data/fun.js';
 import { ITEM } from './data/tables.js';
 import { ordinaryGem } from './equipment.js';
 import { expUnit } from './formulas.js';
@@ -156,7 +157,7 @@ export const USABLES = {
   ...Object.fromEntries([250_051, 259_113, 259_999, 260_047, 260_048, 260_050, 295_136, 295_137, 295_138, 295_139, 295_140, 295_141, 295_142, 295_209, 301_231].map((id) => [id, festival])),
   301_112: everyGem(3), 301_191: everyGem(6), 1999: ninjaCard(RANK.B, RANK.A),
   295_113: () => ({ renames: true }), // Sách Đổi tên: hỏi tên mới rồi mới mất sách
-  250_090: () => ({ panel: 321 }), // Lệnh Mỹ thực: mở bảng tìm mỹ vị
+  250_090: () => ({ panel: SLOT_UI }), // Lệnh Mỹ thực: mở bảng tìm mỹ vị
   295_128: () => ({ refused: 'Dùng trong Lục Đạo Bí Cảnh: bấm biểu tượng Lục Đạo Bí Cảnh ở hàng trên màn hình chính.' }),
   // Còn lại
   250_014: ({ data }) => prize({}, thing(data.items.get(250_018), 1000)),

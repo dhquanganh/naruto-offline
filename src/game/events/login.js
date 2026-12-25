@@ -4,8 +4,8 @@ import { BinaryWriter } from '../codec.js';
 import { holidayAt } from '../holiday.js';
 import { PRIZE, writeIncome } from '../income-messages.js';
 import { awardHint } from '../messages.js';
-import { midnight } from '../metrics.js';
 import { prizeOf } from '../rewards.js';
+import { midnight } from '../calendar.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'holidayLogin';

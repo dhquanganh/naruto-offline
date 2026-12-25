@@ -10,6 +10,7 @@ import { ARENA_POINTS_LIMIT } from './data/holidays.js';
 import { today } from './features.js';
 import { expUnit, monsterReward } from './formulas.js';
 import { awardHint, fightRefused } from './messages.js';
+import { thingsOf } from './rewards.js';
 import { sessionFor } from './roster.js';
 import { PERK } from './vip.js';
 
@@ -374,7 +375,7 @@ export class Arena {
   // ---- Thưởng ----
 
   #tierOf = (rank) => RANK_PRIZES.findIndex((p) => rank <= p.to);
-  #items = (list = []) => list.map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item);
+  #items = (list) => thingsOf(this.session.game, list);
   #prizeOf(rank) {
     const { fame, silver, gift, items } = RANK_PRIZES[this.#tierOf(rank)];
     return { reward: this.#festive('arenaRank', { fame: fame * this.#level, silver: silver * this.#level, gift }), items: this.#items(items) };

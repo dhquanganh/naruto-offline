@@ -6,11 +6,10 @@ import { C2S, S2C } from '../src/game/commands.js';
 import { isNewStep, stepId } from '../src/game/data/ladder.js';
 import { TABLES_FILE, fieldsOf, recordsOf, splitTables } from '../src/game/data/tables.js';
 import { ELITE_MATE, MATE, MATE_NEXT, MATE_PLUS, SCROLL, VETERAN } from './fixtures.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { newPlayer, reloadWith, saved, server, wait } from './game-player.js';
 
 const plain = (name) => name.replace(/<[^>]*>/g, '');
 const mainRate = (n) => Math.max(...Object.values(n.rates));
-const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const mates = () => sql('SELECT ninja_id FROM character_ninjas ORDER BY ninja_id').all().map((r) => r.ninja_id);
 const player = (ids, columns = {}) => newPlayer('naruto').then((c) => reloadWith(c, 'naruto', (id) => {
   for (const [name, value] of Object.entries({ level: 120, cards: 900_000, fame: 900_000_000, ...columns })) sql(`UPDATE characters SET ${name} = ? WHERE id = ?`).run(value, id);

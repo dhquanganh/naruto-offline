@@ -1,5 +1,6 @@
 import * as characterModel from '../models/character.model.js';
 import * as featureModel from '../models/feature.model.js';
+import { twoDigits } from './calendar.js';
 import { S2C } from './commands.js';
 import { sessionFor } from './roster.js';
 
@@ -13,8 +14,7 @@ const INBOX_WAIT_MS = 6000; // đợi giao diện của client dựng xong
 const HORN = 119_737;
 const EMPTY = { friends: [], blacks: [], inbox: [] };
 
-const pad = (n) => String(n).padStart(2, '0');
-const clock = (time) => { const d = new Date(time); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const clock = (time) => { const d = new Date(time); return `${d.getFullYear()}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())} ${twoDigits(d.getHours())}:${twoDigits(d.getMinutes())}:${twoDigits(d.getSeconds())}`; };
 
 /** Danh sách bạn, danh sách chặn, nhắn tin riêng và các kênh chat. Kết bạn được với cả tài khoản bot. */
 export class Friends {

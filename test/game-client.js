@@ -100,7 +100,7 @@ export class Reader {
 const readStates = (r) => r.list(() => ({ key: r.int(), type: r.int(), state: r.int(), goal: r.int() }));
 
 /** Giống TaskObjParse trong client. */
-export function readTask(r) {
+function readTask(r) {
   const t = { id: r.int(), kind: r.int(), name: r.str() };
   r.ints(3);
   r.bool();

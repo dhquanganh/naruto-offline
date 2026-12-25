@@ -5,7 +5,7 @@ import { LEAF_WAR_PRIZES } from '../data/leaf-war.js';
 import { BET_STAGES, FINISHES, TOURNAMENT } from '../data/tournament.js';
 import { MAX_LEVEL } from '../formulas.js';
 import { holidayAt } from '../holiday.js';
-import { weekNo } from '../metrics.js';
+import { weekNo } from '../calendar.js';
 import { MOST_THINGS, choice, good, ninja, number, percent, prize, rows, things, toggle } from './fields.js';
 
 /*

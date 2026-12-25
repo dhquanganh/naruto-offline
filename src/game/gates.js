@@ -4,7 +4,7 @@ import * as msg from './gate-messages.js';
 import { PERK } from './vip.js';
 
 const FEATURE = 'gates';
-export const GATE_COUNT = 8;
+const GATE_COUNT = 8;
 export const MAX_RANK = 11; // client hiện hạng + 1, cao nhất là 12
 const TRAIN_STEP = 1000; // mỗi lần tu luyện đổi 1000 năng lượng lấy 1000 kinh nghiệm
 

@@ -1,6 +1,6 @@
 import { MAIN_FIGHTER_ID } from './messages.js';
+import { plainName } from './text.js';
 
-const plain = (name) => name.replace(/<[^>]*>/g, '').trim();
 const SHOWN = 4; // khung thông báo chỉ hiện được chừng này dòng
 
 /**
@@ -45,7 +45,7 @@ export class Talents {
       const ninja = team.recordOf(id);
       for (const t of this.activeOf(id, ninja, steps)) {
         const { name, needs, kekkei } = data.talents.get(t);
-        if (needs.length || kekkei) on.set(`${id === MAIN_FIGHTER_ID ? id : recruitable.familyOf(id)}:${t}`, `${team.nameOf(id)}: ${plain(name)}`);
+        if (needs.length || kekkei) on.set(`${id === MAIN_FIGHTER_ID ? id : recruitable.familyOf(id)}:${t}`, `${team.nameOf(id)}: ${plainName(name)}`);
       }
     }
     return on;

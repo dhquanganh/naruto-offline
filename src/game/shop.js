@@ -4,6 +4,7 @@ import { GUILD_HALL } from './data/guilds.js';
 import { ITEM } from './data/tables.js';
 import { knownProp, resalePrice } from './equipment.js';
 import { Slot } from './events/slot.js';
+import { plainName } from './text.js';
 
 const MAX_BUY = 999;
 const PREVIEW_LEVELS = 20; // hiện trước trang bị sắp mặc được
@@ -157,7 +158,7 @@ export class Shop {
       this.inventory.take(currency, amount);
       return true;
     }
-    const name = this.inventory.data.items.get(currency).name.replace(/<[^>]*>/g, '').trim();
+    const name = plainName(this.inventory.data.items.get(currency).name);
     this.session.notify('Chưa đủ nguyên liệu', `Cần ${amount} ${name}, bạn đang có ${this.inventory.count(currency)}. ${this.session.festival?.current.coin === currency ? 'Nhặt thêm ở ải, phó bản, boss, đấu trường và quà online.' : 'Thắng ở bãi luyện tập để kiếm thêm.'}`);
     return false;
   }

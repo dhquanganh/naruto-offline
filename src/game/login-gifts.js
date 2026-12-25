@@ -3,6 +3,7 @@ import { S2C } from './commands.js';
 import { COINS } from './data/festival.js';
 import { today } from './features.js';
 import { awardHint, awardObject, writeAward } from './messages.js';
+import { thingsOf } from './rewards.js';
 
 const WEEK = 'loginWeek';
 const ONLINE = 'online';
@@ -37,7 +38,7 @@ export class LoginGifts {
     this.timer = null;
   }
 
-  #items = (items) => items.map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item);
+  #items = (list) => thingsOf(this.session.game, list);
 
   /** Quà online kèm tiền sự kiện của tuần. */
   #onlineItems = (prize, step) => [...this.#items(prize.items), ...(this.session.festival?.coins(COINS.ONLINE[step]) ?? [])];

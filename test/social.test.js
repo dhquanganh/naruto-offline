@@ -6,15 +6,10 @@ import { GUILD, TOKEN, ZONE, ZONE_MAPS, expNeed, zoneFoe, zoneMapNo } from '../s
 import { GUILDS } from '../src/game/data/ranking.js';
 import { POST } from '../src/game/guild/guilds.js';
 import { Reader } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { at, lastJson, newPlayer, reloadWith, saved, server, session, settle, wait } from './game-player.js';
 
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
-const session = (name = 'naruto') => server.game.players().find((s) => s.character.name === name);
-const last = (c, cmd) => { const m = c.history.findLast((h) => h.cmd === cmd); return m && JSON.parse(m.body.toString()); };
 const lastBinary = (c, cmd) => { const m = c.history.findLast((h) => h.cmd === cmd); return m && new Reader(m.body); };
 const count = (c, cmd) => c.history.filter((h) => h.cmd === cmd).length;
-const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
-const at = async (time, work) => { const { clock } = server.game; server.game.clock = () => time; try { return await work(); } finally { server.game.clock = clock; } };
 const grown = (c, name = 'naruto') => reloadWith(c, name, () => sql('UPDATE characters SET level = 60, gold = 100000, silver = 90000000 WHERE name = ?').run(name));
 
 describe('bạn bè và chat', () => {
@@ -25,17 +20,17 @@ describe('bạn bè và chat', () => {
     for (const name of [bot, 'sasuke', 'sasuke', 'naruto', 'khong co ai', { $ne: '' }]) c.send(C2S.FRIEND_ADD, { name });
     await settle(c);
     assert.equal(count(c, S2C.FRIEND_ADDED), 2);
-    assert.deepEqual([last(c, S2C.FRIEND_ADDED).player.playername, last(c, S2C.FRIEND_ADDED).player.online], ['sasuke', true]);
+    assert.deepEqual([lastJson(c, S2C.FRIEND_ADDED).player.playername, lastJson(c, S2C.FRIEND_ADDED).player.online], ['sasuke', true]);
     c.send(C2S.BLOCK, { name: bot });
     c.send(C2S.FRIENDS);
     await settle(c);
-    const list = last(c, S2C.FRIENDS);
+    const list = lastJson(c, S2C.FRIENDS);
     assert.deepEqual([list.friends.map((f) => f.playername), list.blacks.map((f) => f.playername)], [['sasuke'], [bot]]);
     c.send(C2S.UNBLOCK, { name: bot });
     c.send(C2S.FRIEND_REMOVE, { name: 'sasuke' });
     c.send(C2S.FRIENDS);
     await settle(c);
-    assert.deepEqual(last(c, S2C.FRIENDS), { friends: [], blacks: [] });
+    assert.deepEqual(lastJson(c, S2C.FRIENDS), { friends: [], blacks: [] });
   });
 
   it('chat thế giới tới mọi người, tin riêng tới đúng người, người vắng mặt đọc sau', async () => {
@@ -43,9 +38,9 @@ describe('bạn bè và chat', () => {
     let b = await newPlayer('sasuke');
     const say = async (data) => { session().friends.talkedAt = 0; a.send(C2S.TALK, data); await settle(a); await settle(b); };
     await say({ t: 1, to: '', m: '<t>chào</t>' });
-    assert.deepEqual([last(b, S2C.CHAT).m, last(b, S2C.CHAT).f, last(a, S2C.CHAT).t], ['<t>chào</t>', 'naruto', 1]);
+    assert.deepEqual([lastJson(b, S2C.CHAT).m, lastJson(b, S2C.CHAT).f, lastJson(a, S2C.CHAT).t], ['<t>chào</t>', 'naruto', 1]);
     await say({ t: 0, to: 'sasuke', m: 'riêng' });
-    assert.deepEqual([last(b, S2C.CHAT).t, last(b, S2C.CHAT).m, last(a, S2C.CHAT).t, last(a, S2C.CHAT).f], [0, 'riêng', 5, 'sasuke']);
+    assert.deepEqual([lastJson(b, S2C.CHAT).t, lastJson(b, S2C.CHAT).m, lastJson(a, S2C.CHAT).t, lastJson(a, S2C.CHAT).f], [0, 'riêng', 5, 'sasuke']);
     const before = count(b, S2C.CHAT);
     for (const bad of [{ t: 6, to: '', m: 'chưa có bang' }, { t: 7, to: '', m: 'chưa có loa' }, { t: 1, to: '', m: '' }, { t: 1, m: 5 }]) await say(bad);
     assert.equal(count(b, S2C.CHAT), before);
@@ -56,18 +51,18 @@ describe('bạn bè và chat', () => {
     b = await reloadWith(b, 'sasuke', () => {});
     b.send(C2S.INBOX);
     await settle(b);
-    assert.deepEqual(last(b, S2C.INBOX).msglist.map((m) => m.m), ['nhắn lại']);
+    assert.deepEqual(lastJson(b, S2C.INBOX).msglist.map((m) => m.m), ['nhắn lại']);
     assert.equal(session('sasuke').friends.state.inbox.length, 0);
   });
 });
 
 describe('bang hội', () => {
-  const list = async (c, data = { type: 1, match: '' }) => { c.send(C2S.GUILD_LIST, data); await settle(c); return last(c, S2C.GUILD_LIST); };
+  const list = async (c, data = { type: 1, match: '' }) => { c.send(C2S.GUILD_LIST, data); await settle(c); return lastJson(c, S2C.GUILD_LIST); };
 
   it('có sẵn hai mươi bang xếp theo lực chiến; tìm theo tên, lật trang', async () => {
     let c = await newPlayer('naruto');
     await settle(c);
-    assert.equal(last(c, S2C.GUILD_MINE).guid, '');
+    assert.equal(lastJson(c, S2C.GUILD_MINE).guid, '');
     c = await grown(c);
     const first = await list(c);
     assert.deepEqual([first.guilds.length, first.page, first.next], [9, 0, true]);
@@ -86,10 +81,10 @@ describe('bang hội', () => {
     c = await grown(c);
     c.send(C2S.GUILD_APPLY, { guid: 'guild-3' });
     await settle(c);
-    assert.equal(last(c, S2C.GUILD_APPLIED).guid, 'guild-3');
+    assert.equal(lastJson(c, S2C.GUILD_APPLIED).guid, 'guild-3');
     await wait(1600);
     await settle(c);
-    assert.equal(last(c, S2C.GUILD_MINE).guid, 'guild-3');
+    assert.equal(lastJson(c, S2C.GUILD_MINE).guid, 'guild-3');
     const before = session().guild.mine;
     session().team.inventory.add(server.game.data.items.get(TOKEN), 7);
     c.send(C2S.GUILD_SIGN); // 12 giờ trưa thứ Tư, không phải giờ điểm danh
@@ -109,7 +104,7 @@ describe('bang hội', () => {
     });
     c.send(C2S.GUILD_INFO, { guid: '' });
     await settle(c);
-    const info = last(c, S2C.GUILD_INFO);
+    const info = lastJson(c, S2C.GUILD_INFO);
     assert.ok(info.members.some((m) => m.name === 'naruto' && m.ctb > 0) && info.members[0].post === POST.MASTER);
     c.send(C2S.GUILD_EXIT);
     await settle(c);
@@ -124,10 +119,10 @@ describe('bang hội', () => {
     for (const name of ['x', 'Bang <b>', GUILDS[0], 'Bảy Đội', 'Lần Hai']) c.send(C2S.GUILD_CREATE, { name });
     await settle(c);
     assert.equal(silver - saved('naruto').silver, GUILD.createPrice);
-    assert.deepEqual([last(c, S2C.GUILD_MINE).name, last(c, S2C.GUILD_MINE).post], ['Bảy Đội', POST.MASTER]);
+    assert.deepEqual([lastJson(c, S2C.GUILD_MINE).name, lastJson(c, S2C.GUILD_MINE).post], ['Bảy Đội', POST.MASTER]);
     c.send(C2S.GUILD_APPLIES);
     await settle(c);
-    const { applies } = last(c, S2C.GUILD_APPLIES);
+    const { applies } = lastJson(c, S2C.GUILD_APPLIES);
     assert.ok(applies.length >= 4);
     for (const { guid } of applies.slice(0, 3)) c.send(C2S.GUILD_PERMIT, { guid });
     c.send(C2S.GUILD_REJECT, { guid: applies[3].guid });
@@ -160,7 +155,7 @@ describe('bang hội', () => {
     assert.equal(session().place.key, 'guildHall');
     c.send(C2S.OPEN_SHOP, { fun: 'openpkgshop' });
     await settle(c);
-    assert.deepEqual(last(c, S2C.SHOP)?.lablenames, ['guild']);
+    assert.deepEqual(lastJson(c, S2C.SHOP)?.lablenames, ['guild']);
     c.send(C2S.GUILD_EXIT);
     await settle(c);
     assert.equal(session().place.key, 'town');

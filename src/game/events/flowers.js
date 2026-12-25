@@ -2,10 +2,11 @@ import * as characterModel from '../../models/character.model.js';
 import * as featureModel from '../../models/feature.model.js';
 import * as worldModel from '../../models/world.model.js';
 import { BOUQUETS } from '../data/fun.js';
-import { Metrics, midnight, weekStart } from '../metrics.js';
+import { Metrics } from '../metrics.js';
 import { Features } from '../features.js';
 import { awardHint } from '../messages.js';
 import { prizeOf } from '../rewards.js';
+import { midnight, weekStart } from '../calendar.js';
 import * as msg from './messages.js';
 
 const STORE = 'flowers';

@@ -9,7 +9,7 @@ import { fixRaidBackgrounds } from '../src/game/data/maps.js';
 import { festivalAt } from '../src/game/festival.js';
 import { HiddenRaids } from '../src/game/raid.js';
 import { Reader, readBattle } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { newPlayer, reloadWith, saved, server, settle } from './game-player.js';
 
 const state = () => JSON.parse(sql("SELECT data FROM character_features WHERE feature = 'raid'").get().data);
 const player = async ({ raid = null, ...columns } = {}) =>
@@ -18,7 +18,6 @@ const player = async ({ raid = null, ...columns } = {}) =>
     if (raid) sql("INSERT OR REPLACE INTO character_features VALUES (?, 'raid', ?)").run(id, JSON.stringify({ stars: {}, chests: [], ...raid }));
   });
 /** Xử lý xong mọi lệnh đã gửi. */
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
 async function win(c, id) {
   c.send(C2S.RAID_FIGHT, { id });
   const { start } = readBattle(await c.expect(S2C.BATTLE_DATA));

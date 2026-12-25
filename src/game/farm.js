@@ -3,6 +3,7 @@ import { S2C } from './commands.js';
 import { today } from './features.js';
 import { expUnit } from './formulas.js';
 import { awardHint } from './messages.js';
+import { thingsOf } from './rewards.js';
 
 const FEATURE = 'farm';
 const HOUR = 3_600_000;
@@ -196,8 +197,7 @@ export class Farm {
     if (!this.state.chest || !isget) return;
     this.state.chest = false;
     this.#save();
-    const { items } = this.session.game.data;
-    const found = [[FRUIT, 20], [250_041, 1], [110_001, 5]].map(([id, count]) => ({ item: items.get(id), count })).filter((i) => i.item);
+    const found = thingsOf(this.session.game, [[FRUIT, 20], [250_041, 1], [110_001, 5]]);
     const prize = found[Math.floor(this.random() * found.length)];
     const reward = { silver: 2000 * this.session.character.level };
     this.session.reward(reward, prize ? [prize] : []);

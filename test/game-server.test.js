@@ -2,12 +2,10 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { NPC } from '../src/game/data/npcs.js';
 import { GameServer } from '../src/game/game-server.js';
-import { Reader, readBattle, readObject, readPlayerPart, readRole } from './game-client.js';
-import { TOWN_NPCS, cell, connect, inTown, newPlayer, saved, server, signIn, talk, ticketFor, toTraining, win } from './game-player.js';
+import { Reader, readBattle, readPlayerPart, readRole } from './game-client.js';
+import { TOWN_NPCS, cell, connect, inTown, newPlayer, saved, server, signIn, ticketFor, toTraining } from './game-player.js';
 
 describe('vào game', () => {
   it('trả file chính sách cho Flash Player', async () => {

@@ -1,18 +1,10 @@
+import { midnight, twoDigits, weekStart } from './calendar.js';
+
 const FEATURE = 'metrics';
 export const OPENING_DAYS = 7;
 export const CLAIM_DAYS = 3; // hết kỳ khai mở còn chừng này ngày để nhận thưởng
 
-const pad = (n) => String(n).padStart(2, '0');
-const dayKey = (time) => { const d = new Date(time); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-/** 0 giờ thứ Hai của tuần chứa thời điểm này. */
-export function weekStart(time) {
-  const d = new Date(time);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime();
-}
-/** Số thứ tự của tuần, để những thứ xoay vòng theo tuần biết tới lượt nào. */
-export const weekNo = (time) => Math.round(weekStart(time) / (7 * 86_400_000));
-/** 0 giờ của ngày cách đó days ngày. Cộng theo lịch để không lệch khi đổi giờ. */
-export const midnight = (time, days = 0) => { const d = new Date(time); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime(); };
+const dayKey = (time) => { const d = new Date(time); return `${d.getFullYear()}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())}`; };
 
 /**
  * Đếm những gì người chơi làm được theo từng kỳ: hôm nay, tuần này, bảy ngày khai mở của nhân vật, và từ trước tới giờ.

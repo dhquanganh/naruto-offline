@@ -18,7 +18,7 @@ export function short(n) {
   return `${(size === 1 ? n : Math.floor((n / size) * 10) / 10).toLocaleString('vi')}${unit}`;
 }
 /** Đọc số người dùng gõ, bỏ qua dấu chấm ngăn cách. */
-export const readNumber = (text) => Number(String(text).replace(/\D/g, ''));
+const readNumber = (text) => Number(String(text).replace(/\D/g, ''));
 /** Bỏ dấu và chữ hoa để tìm "ngoc" cũng ra "Ngọc". */
 export const fold = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 

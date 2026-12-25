@@ -1,13 +1,14 @@
 import * as characterModel from '../models/character.model.js';
 import * as worldModel from '../models/world.model.js';
 import { pointsOf, profileOf } from './arena-bots.js';
+import { midnight, weekStart } from './calendar.js';
 import { BOT_COUNT } from './data/arena.js';
 import { PEAKS, PEAK_IDS, PEAK_SHOWN } from './data/incomes.js';
 import { battleScore } from './formulas.js';
 import { prizeFor } from './incomes.js';
 import { PRIZE, peakList } from './income-messages.js';
 import { MAIN_FIGHTER_ID as MAIN, awardHint } from './messages.js';
-import { Metrics, midnight, weekStart } from './metrics.js';
+import { Metrics } from './metrics.js';
 import { thingsOf } from './rewards.js';
 import { sessionFor } from './roster.js';
 

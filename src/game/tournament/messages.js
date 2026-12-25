@@ -39,7 +39,7 @@ export const bracketInfo = ({ stage, fighters, bracket, games, betting, wait, ne
   return [S2C.TOURNAMENT_BRACKET, w.ints(seconds(wait), seconds(next)).end()];
 };
 /** Mã vòng theo client: dưới 100 là vòng loại, 100 tới 102 là 1/16 tới tứ kết, rồi bán kết, chung kết. */
-export const sessionCode = (stage, round) => (stage ? 99 + stage : round);
+const sessionCode = (stage, round) => (stage ? 99 + stage : round);
 export const myRecord = (state, record) => [S2C.TOURNAMENT_RECORD, new BinaryWriter().int(state).list(record, (w, r) => w.str(r.name).str(r.zone).int(sessionCode(r.stage, r.round)).list(r.games, (_, win) => _.ints(win, NO_REPLAY))).end()];
 export const myBets = (bets) => [S2C.TOURNAMENT_BETS, new BinaryWriter().list(bets, (w, b) => w.str(b.name).str(b.zone).int(sessionCode(b.stage, b.round)).bool(Boolean(b.won)).int(b.money).list([], () => {})).end()];
 export const worths = (rows) => [S2C.TOURNAMENT_WORTH, new BinaryWriter().list(rows, (w, r) => w.str(r.name).str(r.zone).int(r.worth)).end()];

@@ -48,8 +48,7 @@ export function talentBadges(ids, data) {
     const row = talent && talentRow(talent, data);
     if (!row) return [];
     const { self, team } = traitsOf([id], data.talents);
-    const { onSkill, ...aura } = team;
-    const isAura = Object.keys(aura).length > 0;
+    const isAura = Object.keys(team).some((key) => key !== 'onSkill');
     if (!isAura && !Object.keys(self).length) return []; // chưa có tác dụng gì thì đừng khoe
     return [badge(row, { aura: isAura, rounds: Number(LASTS.exec(talent.tips)?.[1] ?? 0) })];
   });

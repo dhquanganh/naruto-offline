@@ -1,3 +1,4 @@
+import { midnight, twoDigits } from './calendar.js';
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
 import { RED_WIN } from './battle/battle.js';
@@ -48,16 +49,15 @@ export class LeafWar {
     const minutes = now.getHours() * 60 + now.getMinutes();
     const open = this.windows.find((w) => minutes >= w.from && minutes < w.to);
     if (!open) return null;
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const start = midnight(now);
     return { key: `${start + open.from * MINUTE}`, from: start + open.from * MINUTE, until: start + open.to * MINUTE };
   }
 
   /** Bao nhiêu mili giây nữa thì mở lượt kế tiếp. */
   untilNext() {
-    const now = new Date(this.now());
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const starts = [0, 1].flatMap((day) => this.windows.map((w) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + day).getTime() + w.from * MINUTE)).filter((t) => t > now.getTime() && t >= start);
-    return starts.length ? Math.min(...starts) - now.getTime() : null;
+    const now = this.now();
+    const starts = [0, 1].flatMap((day) => this.windows.map((w) => midnight(now, day) + w.from * MINUTE)).filter((t) => t > now);
+    return starts.length ? Math.min(...starts) - now : null;
   }
 
   /** Chiến trường của lượt đang mở, dựng khi có người vào đầu tiên. */
@@ -149,7 +149,7 @@ export class LeafWarDesk {
   talk() {
     if (this.session.character.level < this.#rules.level) return { tell: `Đại chiến Làng Lá dành cho nhẫn giả từ cấp ${this.#rules.level}.`, options: [] };
     if (!this.war.window()) {
-      const hours = this.war.windows.map(({ from, to }) => [from, to].map((m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`).join('-')).join(', ');
+      const hours = this.war.windows.map(({ from, to }) => [from, to].map((m) => `${Math.floor(m / 60)}:${twoDigits(m % 60)}`).join('-')).join(', ');
       return { tell: `Chiến trường chưa mở. Mỗi ngày có các lượt: ${hours}.`, options: [] };
     }
     this.session.send([S2C.OPEN_UI, { ui: LEAF_WAR.ui, param: 0 }]);

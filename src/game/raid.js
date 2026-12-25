@@ -4,6 +4,7 @@ import { monsterReward } from './formulas.js';
 import { COINS } from './data/festival.js';
 import * as msg from './messages.js';
 import * as raidMsg from './raid-messages.js';
+import { thingsOf } from './rewards.js';
 
 const FEATURE = 'raid';
 const MAX_STARS = 5;
@@ -51,7 +52,7 @@ export class HiddenRaids {
 
   // ---- Thưởng ----
 
-  #items = (list) => list.map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item);
+  #items = (list) => thingsOf(this.session.game, list);
   #levelOf = (section) => Math.max(...section.foes.map((id) => this.session.game.data.monsters.get(id).level));
 
   #passPrize(section) {

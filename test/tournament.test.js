@@ -3,16 +3,12 @@ import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { QUALIFIER, TIMES, TOURNAMENT } from '../src/game/data/tournament.js';
-import { weekStart } from '../src/game/metrics.js';
-import { Reader } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { weekStart } from '../src/game/calendar.js';
+import { at, last, newPlayer, reloadWith, saved, server, session, settle } from './game-player.js';
 
 const BETS = TOURNAMENT.bets.map(({ low, middle, high }) => [low, middle, high]);
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
-const session = (name = 'naruto') => server.game.players().find((s) => s.character.name === name);
-const last = (c, cmd) => { const m = c.history.findLast((h) => h.cmd === cmd); return m && new Reader(m.body); };
 const WEEK = weekStart(new Date(2026, 11, 16, 12).getTime());
-const at = async (offset, work) => { const { clock } = server.game; server.game.clock = () => WEEK + offset; try { return await work(); } finally { server.game.clock = clock; } };
+const during = (offset, work) => at(WEEK + offset, work);
 const grown = (c, name = 'naruto') => reloadWith(c, name, () => sql('UPDATE characters SET level = 60, gold = 5000 WHERE name = ?').run(name));
 const MINUTE = 60_000;
 const fighter = (r) => {
@@ -52,7 +48,7 @@ describe('giải đấu liên server', () => {
     c = await grown(c);
     c.send(C2S.TOURNAMENT_SIGN_UP);
     await settle(c);
-    await at(TIMES.signUpEnds + MINUTE, async () => {
+    await during(TIMES.signUpEnds + MINUTE, async () => {
       c.send(C2S.TOURNAMENT_OPEN);
       await settle(c);
       const results = server.game.tournament.results();
@@ -72,7 +68,7 @@ describe('giải đấu liên server', () => {
       assert.equal(gold + gift - saved('naruto').gold - saved('naruto').gift, BETS[0][1], 'mỗi trận đặt một lần');
       session().tournament.giftBefore = saved('naruto').gift;
     });
-    await at(TIMES.signUpEnds + TIMES.round + MINUTE, async () => {
+    await during(TIMES.signUpEnds + TIMES.round + MINUTE, async () => {
       const { giftBefore } = session().tournament;
       for (let i = 0; i < 2; i += 1) c.send(C2S.TOURNAMENT_OPEN);
       c.send(C2S.TOURNAMENT_BETS);
@@ -93,7 +89,7 @@ describe('giải đấu liên server', () => {
     c.send(C2S.TOURNAMENT_SIGN_UP);
     await settle(c);
     for (const [stage, known] of [[1, 32], [2, 48], [5, 62]]) {
-      await at(TIMES.stages[stage - 1] - MINUTE, async () => {
+      await during(TIMES.stages[stage - 1] - MINUTE, async () => {
         c.send(C2S.TOURNAMENT_OPEN);
         await settle(c);
         const b = bracket(c);
@@ -102,7 +98,7 @@ describe('giải đấu liên server', () => {
         assert.equal(session().tournament.hasPrize, false);
       });
     }
-    await at(TIMES.stages[4] + MINUTE, async () => {
+    await during(TIMES.stages[4] + MINUTE, async () => {
       c.send(C2S.TOURNAMENT_OPEN);
       await settle(c);
       const b = bracket(c);
@@ -119,7 +115,7 @@ describe('giải đấu liên server', () => {
       const worth = last(c, S2C.TOURNAMENT_WORTH);
       assert.equal(worth.list(() => { worth.str(); worth.str(); return worth.int(); }).length, 20);
     });
-    await at(7 * 86_400_000 + MINUTE, async () => {
+    await during(7 * 86_400_000 + MINUTE, async () => {
       assert.equal(session().tournament.hasPrize, false, 'đã nhận rồi');
       assert.equal(server.game.tournament.signed(session().character.id), false, 'kỳ mới ghi danh lại');
     });

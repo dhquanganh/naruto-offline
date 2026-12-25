@@ -5,8 +5,8 @@ import * as sceneMsg from './messages.js';
 import * as msg from './transform-messages.js';
 
 const FEATURE = 'transform';
-export const POINTS_PER_BUY = 1000;
-export const BUY_PRICE = 100;
+const POINTS_PER_BUY = 1000;
+const BUY_PRICE = 100;
 const MAIN = sceneMsg.MAIN_FIGHTER_ID;
 
 /** Biến hình của nhân vật chính: luyện cấp bằng sức mạnh biến hình, và mượn hình của nhẫn giả khác. Bảng apprnew.xml. */

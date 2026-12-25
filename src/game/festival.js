@@ -1,28 +1,18 @@
+import { WEEK_MS, midnight, weekStart } from './calendar.js';
 import { ANCHOR, COIN_PRICE, COIN_STOCK, COINS, COINS_PER_TOP_UP, COUPON, COUPONS_PER_BADGE, JADE, LEFT_OUT, VIP_TIERS } from './data/festival.js';
 import { awardHint } from './messages.js';
+import { plainName } from './text.js';
 
 const FEATURE = 'festival';
-const DAY = 24 * 3_600_000;
 const DAYS = 7;
-const plain = (name) => name.replace(/<[^>]*>/g, '').trim();
-
-/** 0 giờ thứ Hai của tuần chứa thời điểm này, theo giờ máy. */
-function mondayOf(time) {
-  const day = new Date(time);
-  day.setHours(0, 0, 0, 0);
-  day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
-  return day;
-}
 
 /** Sự kiện của tuần này. week: số tuần kể từ mốc, dùng để biết đã sang sự kiện khác. */
 export function festivalAt(festivals, time) {
-  const monday = mondayOf(time);
-  const week = Math.round((monday - ANCHOR.monday) / (DAYS * DAY));
+  const monday = weekStart(time);
+  const week = Math.round((monday - ANCHOR.monday) / WEEK_MS);
   const first = festivals.findIndex((f) => f.code === ANCHOR.code);
   const index = (((first + week) % festivals.length) + festivals.length) % festivals.length;
-  const ends = new Date(monday);
-  ends.setDate(ends.getDate() + DAYS);
-  return { ...festivals[index], week, endsAt: ends.getTime() };
+  return { ...festivals[index], week, endsAt: midnight(monday, DAYS) };
 }
 
 /** Sự kiện hằng tuần của một người chơi: tiền sự kiện rơi khắp nơi, đổi ở trang Sự kiện của Cửa hàng, mỗi món mua có giới hạn. */
@@ -33,7 +23,7 @@ export class Festival {
 
   get current() { return festivalAt(this.data.festivals, this.now()); }
   get secondsLeft() { return Math.max(0, Math.ceil((this.current.endsAt - this.now()) / 1000)); }
-  get coinName() { return plain(this.data.items.get(this.current.coin).name); }
+  get coinName() { return plainName(this.data.items.get(this.current.coin).name); }
 
   /** Sang sự kiện khác thì số đã mua tính lại từ đầu. */
   #state() {
@@ -132,7 +122,7 @@ export class Festival {
     const { inventory } = this.session.team;
     const badge = this.data.items.get(this.current.badge);
     if (this.#state().redeemed) return 'Sự kiện này đã đổi phiếu một lần rồi.';
-    if (!badge || inventory.count(COUPON) < COUPONS_PER_BADGE) return `Cần ${COUPONS_PER_BADGE} phiếu để đổi lấy ${badge ? plain(badge.name) : 'huy hiệu'}.`;
+    if (!badge || inventory.count(COUPON) < COUPONS_PER_BADGE) return `Cần ${COUPONS_PER_BADGE} phiếu để đổi lấy ${badge ? plainName(badge.name) : 'huy hiệu'}.`;
     inventory.take(COUPON, COUPONS_PER_BADGE);
     this.#save({ redeemed: true });
     this.give([{ item: badge, count: 1 }]);

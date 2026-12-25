@@ -4,7 +4,7 @@ import { TOWN } from '../data/world.js';
 import { S2C } from '../commands.js';
 import { expUnit, monsterReward, squadStats } from '../formulas.js';
 import * as sceneMsg from '../messages.js';
-import { midnight } from '../metrics.js';
+import { midnight } from '../calendar.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'guildZone';

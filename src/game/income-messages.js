@@ -1,3 +1,4 @@
+import { twoDigits } from './calendar.js';
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
 import { writeAward } from './messages.js';
@@ -7,11 +8,10 @@ export const PRIZE = { LOCKED: 0, READY: 1, TAKEN: 2 };
 /** Trạng thái một hoạt động: đang diễn ra, đã kết thúc. */
 export const RUN = { ON: 0, OVER: 1 };
 
-const pad = (n) => String(n).padStart(2, '0');
 /** Client cắt chuỗi này theo vị trí nên phải đúng dạng "2026-12-25 20:00:00". */
-export function clientTime(time) {
+function clientTime(time) {
   const d = new Date(time);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return `${d.getFullYear()}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())} ${twoDigits(d.getHours())}:${twoDigits(d.getMinutes())}:${twoDigits(d.getSeconds())}`;
 }
 
 /** row: { mark, state, name, values, reward, items } */

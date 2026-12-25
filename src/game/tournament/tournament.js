@@ -3,14 +3,13 @@ import * as worldModel from '../../models/world.model.js';
 import { Battle, RED_WIN } from '../battle/battle.js';
 import { BOT_COUNT } from '../data/arena.js';
 import { QUALIFIER, TIMES, WINS_NEEDED, ZONES } from '../data/tournament.js';
-import { midnight, weekStart } from '../metrics.js';
 import { sessionFor } from '../roster.js';
+import { WEEK_MS, midnight, weekStart } from '../calendar.js';
 
 const STORE = 'tournament';
-const WEEK_MS = 7 * 86_400_000;
 const FIRST_SEASON = new Date(2026, 11, 14).getTime(); // tuần đầu tiên có giải này
 const BOT_KEY = /^bot-(\d+)$/;
-export const rankOf = (guid) => Number(BOT_KEY.exec(guid)?.[1] ?? 0);
+const rankOf = (guid) => Number(BOT_KEY.exec(guid)?.[1] ?? 0);
 const STAGES = TIMES.stages.length;
 const GAP = 6; // chênh lực chiến gấp rưỡi thì gần như chắc thắng
 

@@ -8,12 +8,8 @@ import { FIRST_CHARGE, OPENING } from '../src/game/data/incomes.js';
 import { shopTabs } from '../src/game/shop.js';
 import * as User from '../src/models/user.model.js';
 import { GEM_ATTACK } from './fixtures.js';
-import { Reader } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { last, newPlayer, reloadWith, saved, server, session, settle } from './game-player.js';
 
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
-const session = () => server.game.players()[0];
-const last = (c, cmd) => { const m = c.history.findLast((h) => h.cmd === cmd); return m && new Reader(m.body); };
 const count = (id) => session().team.inventory.count(id);
 const [CHEST, SEAL] = [THING.CHEST_GOLD, THING.SEAL];
 

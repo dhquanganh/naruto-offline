@@ -2,8 +2,8 @@ import * as characterModel from '../../models/character.model.js';
 import { GROUP_BUY_DAY, GROUP_BUY_LEAST } from '../data/fun.js';
 import { Features } from '../features.js';
 import { awardHint } from '../messages.js';
-import { midnight, weekNo, weekStart } from '../metrics.js';
 import { thingsOf } from '../rewards.js';
+import { midnight, weekNo, weekStart } from '../calendar.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'groupBuy';

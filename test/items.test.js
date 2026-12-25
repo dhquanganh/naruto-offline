@@ -365,7 +365,7 @@ describe('mọi loại vật phẩm trong bảng của game', () => {
   });
 
   it('thẻ chiêu mộ tức thời đưa người vào đội, đã có rồi thì giữ lại thẻ', async () => {
-    let c = await playerWith({ items: [[290_000 + MATE, 2]] });
+    const c = await playerWith({ items: [[290_000 + MATE, 2]] });
     const { guid } = inBag(c, 290_000 + MATE);
     c.send(C2S.USE_ITEM, { guid });
     assert.deepEqual(readAllFighters(await c.expect(S2C.ALL_FIGHTERS)).map((f) => f.id), [MAIN, MATE]);

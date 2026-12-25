@@ -5,14 +5,13 @@ import * as msg from './messages.js';
 
 const FEATURE = 'slot';
 const STORE = 'slot';
-export const SLOT_UI = 321;
 const MAX_BET = 99; // hai chữ số trên bàn
 const MAX_SCORE = 10_000_000;
 const BUYS_SHOWN = 19;
 const FORBIDDEN = BOARD.indexOf(0);
 
 /** Ô mà bàn quay dừng lại. weights: bảng tỉ lệ theo CELL_KINDS. */
-export function spin(weights, random) {
+function spin(weights, random) {
   const weightOf = (cell) => weights[CELL_KINDS.indexOf(cell)].weight;
   let left = random() * BOARD.reduce((sum, cell) => sum + weightOf(cell), 0);
   return Math.max(0, BOARD.findIndex((cell) => (left -= weightOf(cell)) < 0));

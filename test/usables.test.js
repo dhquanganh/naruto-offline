@@ -6,7 +6,7 @@ import { wornEffects } from '../src/game/equipment.js';
 import { openItem } from '../src/game/loot.js';
 import { awardObject } from '../src/game/messages.js';
 import { isHireCard } from '../src/game/usables.js';
-import { ELITE_MATE, FORM_CARD, MATE, MATE_CARD, PET_CARD } from './fixtures.js';
+import { ELITE_MATE, MATE, MATE_CARD, PET_CARD } from './fixtures.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
 
 const player = async (items, columns = {}) =>

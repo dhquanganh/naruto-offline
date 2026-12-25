@@ -4,7 +4,7 @@ import { deflateSync, inflateSync } from 'node:zlib';
 
 export const TAG = {
   END: 0, SHOW_FRAME: 1, SHAPE: 2, JPEG: 6, JPEG2: 21, SHAPE2: 22, PLACE: 26, SHAPE3: 32, JPEG3: 35, LOSSLESS2: 36, EDIT_TEXT: 37, SPRITE: 39,
-  FRAME_LABEL: 43, PLACE3: 70, SYMBOL_CLASS: 76, SHAPE4: 83,
+  FRAME_LABEL: 43, SYMBOL_CLASS: 76, SHAPE4: 83,
 };
 const LONG = 0x3f;
 const HEADER = 8;

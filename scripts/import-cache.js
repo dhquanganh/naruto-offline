@@ -12,7 +12,7 @@ const HEADER = 8192;
 const ENTRY = 256;
 
 /** Định dạng "blockfile" của Chromium: data_1 chứa các mục, nội dung nằm ở data_* hoặc file f_*. */
-export async function* readCache(dir) {
+async function* readCache(dir) {
   const blocks = await Promise.all([0, 1, 2, 3].map((i) => readFile(path.join(dir, `data_${i}`))));
 
   async function read(address, size) {

@@ -8,10 +8,9 @@ import { Funds } from '../src/game/funds.js';
 import { Holiday, holidayAt } from '../src/game/holiday.js';
 import { solarOf } from '../src/game/lunar.js';
 import { Reader } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { newPlayer, reloadWith, saved, server, settle } from './game-player.js';
 
 const noon = (year, month, day) => new Date(year, month - 1, day, 12).getTime();
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
 
 /** Các hệ thống ngày lễ chạy bằng đồng hồ giả. */
 function clocked(start, { level = 50, gold = 10_000 } = {}) {

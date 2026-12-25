@@ -3,15 +3,10 @@ import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { LEAF_WAR, LEAF_WAR_PRIZES, POWER_UP } from '../src/game/data/leaf-war.js';
-import { Reader } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { at, last, newPlayer, reloadWith, saved, session, settle } from './game-player.js';
 
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
-const session = (name = 'naruto') => server.game.players().find((s) => s.character.name === name);
-const last = (c, cmd) => { const m = c.history.findLast((h) => h.cmd === cmd); return m && new Reader(m.body); };
 const count = (c, cmd) => c.history.filter((h) => h.cmd === cmd).length;
 const EVENING = new Date(2026, 11, 16, 21, 5).getTime();
-const at = async (time, work) => { const { clock } = server.game; server.game.clock = () => time; try { return await work(); } finally { server.game.clock = clock; } };
 const grown = (c, name = 'naruto') => reloadWith(c, name, () => sql('UPDATE characters SET level = 60, gold = 5000, arcana = 5000, vip_exp = 40000 WHERE name = ?').run(name));
 const self = (c) => { const [best, streak, won, lost, power] = last(c, S2C.LEAF_WAR_SELF).ints(5); return { best, streak, won, lost, power }; };
 

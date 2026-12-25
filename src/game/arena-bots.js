@@ -107,7 +107,7 @@ export class ArenaBots {
     const random = seeded(rank);
     const { data } = this.game;
     const profile = profileOf(rank);
-    const { level, growth, might } = profile;
+    const { level, might } = profile;
     const heroId = 1 + Math.floor(random() * HEROES);
     const points = pointsOf(rank);
     const mates = this.#mates(profile, random);

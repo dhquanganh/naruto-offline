@@ -4,12 +4,11 @@ import * as worldModel from '../../models/world.model.js';
 import { BOT_COUNT } from '../data/arena.js';
 import { BOT_DAILY_EXP, HONOR_TOP, NOTICES, TOP_LEVEL, VICES, expNeed, memberCap } from '../data/guilds.js';
 import { GUILDS } from '../data/ranking.js';
-import { midnight, weekStart } from '../metrics.js';
 import { sessionFor } from '../roster.js';
+import { DAY_MS, midnight, weekStart } from '../calendar.js';
 
 const STORE = 'guilds';
 export const POST = { MEMBER: 0, MASTER: 1, VICE: 2 };
-const DAY = 86_400_000;
 const APPLICANTS = 8; // số bot xin vào một bang của người chơi mỗi ngày
 const MISSED_DAYS = 30;
 const BOT_KEY = /^bot-(\d+)$/;
@@ -45,7 +44,7 @@ export class Guilds {
     const state = worldModel.get(STORE) ?? this.#seed();
     const today = midnight(this.now());
     if (state.day < today) {
-      const days = Math.min(MISSED_DAYS, Math.round((today - state.day) / DAY));
+      const days = Math.min(MISSED_DAYS, Math.round((today - state.day) / DAY_MS));
       state.day = today;
       for (const guild of state.guilds) {
         const bots = Object.entries(guild.members).filter(([key]) => rankOfKey(key));
@@ -201,7 +200,7 @@ export class Guilds {
     const rows = this.table();
     const points = new Map(rows.map((r) => [r.guild.id, 0]));
     for (let day = 0; day < days; day += 1) {
-      const luck = (i) => 0.75 + (((i * 7919 + (week / DAY + day) * 104_729) % 1000) / 1000) * 0.5;
+      const luck = (i) => 0.75 + (((i * 7919 + (week / DAY_MS + day) * 104_729) % 1000) / 1000) * 0.5;
       [...rows].map((r, i) => ({ id: r.guild.id, power: r.power * luck(i) })).sort((a, b) => b.power - a.power).slice(0, HONOR_TOP)
         .forEach(({ id }, i) => points.set(id, points.get(id) + HONOR_TOP - i));
     }
@@ -211,7 +210,7 @@ export class Guilds {
   /** Bảng danh dự tuần này, tính tới hôm nay. */
   honorNow() {
     const week = weekStart(this.now());
-    return this.honor(week, 1 + Math.round((midnight(this.now()) - week) / DAY));
+    return this.honor(week, 1 + Math.round((midnight(this.now()) - week) / DAY_MS));
   }
   honorLastWeek = () => this.honor(midnight(weekStart(this.now()), -7), 7);
 }

@@ -6,9 +6,8 @@ import { UI } from '../src/game/data/quests.js';
 import { UNLOCKS } from '../src/game/guide.js';
 import { MATE, SWORD } from './fixtures.js';
 import { Reader } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { newPlayer, reloadWith, saved, server, settle } from './game-player.js';
 
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
 const lastOf = (c, cmd) => c.history.findLast((m) => m.cmd === cmd);
 const opened = (c) => new Map(new Reader(lastOf(c, S2C.OPENED_UIS).body).list((r) => [r.int(), r.list(() => r.int())]));
 const hints = (c) => c.history.filter((m) => m.cmd === S2C.SYSTEM_OPENED).map((m) => JSON.parse(m.body).ui);

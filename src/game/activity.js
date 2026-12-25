@@ -2,6 +2,7 @@ import { S2C } from './commands.js';
 import { COINS } from './data/festival.js';
 import { today } from './features.js';
 import { awardHint, awardObject } from './messages.js';
+import { thingsOf } from './rewards.js';
 
 /** Cột evt của bảng huoyuedu.xml; từ 101 là việc chỉ Con đường Hokage đếm. Những việc cần người chơi khác (bang chiến...) không có ở đây. */
 export const DID = { LOGIN: 1, STRENGTHEN: 2, VIGOUR: 3, CAT: 4, GESTURE: 5, FOSTER: 6, ARENA: 7, GATE: 9, ESCORT: 10, ROB: 11, ELITE: 12, EXPEDITION: 13, BOSS: 14, FARM: 15, RECRUIT: 16, TOWER: 19, TOWER_TOP: 20, WASH: 101, TRANSFORM: 102, PET: 103 };
@@ -74,10 +75,10 @@ export class Activity {
 
   // ---- Bảng Tiên phong ----
 
-  #award = ({ items = [], reward = {} }) => {
-    const { data, itemMsg } = this.session.game;
-    const list = items.map(([id, count]) => ({ item: data.items.get(id), count })).filter((i) => i.item);
-    return { reward, items: list, view: awardObject(reward, list, itemMsg.itemObject) };
+  #award = ({ items, reward = {} }) => {
+    const { game } = this.session;
+    const list = thingsOf(game, items);
+    return { reward, items: list, view: awardObject(reward, list, game.itemMsg.itemObject) };
   };
 
   send() {

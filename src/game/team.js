@@ -11,12 +11,11 @@ import { SkillBook } from './skill-book.js';
 import * as teamMsg from './team-messages.js';
 import { gearBadges, rowBadge, talentBadges } from './battle/badges.js';
 import { combine, traitsOf } from './battle/traits.js';
+import { plainName } from './text.js';
 
 const MAIN = msg.MAIN_FIGHTER_ID;
 const RANK_S = 6;
 const HIRED = 'hired';
-
-const plainName = (name) => name.replace(/<[^>]*>/g, '').trim();
 
 /** Đồng đội, đội hình và kỹ năng của một người chơi. session lo kết nối và trận đấu. */
 export class Team {
@@ -186,7 +185,7 @@ export class Team {
     const id = this.game.recruitable.list.find((n) => this.game.data.recruits.get(n).elite === elite);
     if (!id) return;
     this.sendRecruits();
-    this.session.notify('Đồng đội mới', `${this.#record(id).name.replace(/<[^>]*>/g, '')} đã có thể chiêu mộ, trong bảng Đội hình.`);
+    this.session.notify('Đồng đội mới', `${plainName(this.#record(id).name)} đã có thể chiêu mộ, trong bảng Đội hình.`);
   }
 
   /** Một nhẫn giả trong bảng chiêu mộ. owned: đang ở trong đội. */

@@ -2,6 +2,7 @@ import { DID } from './activity.js';
 import { statsOfProp } from './equipment.js';
 import * as sceneMsg from './messages.js';
 import * as msg from './pet-messages.js';
+import { plainName } from './text.js';
 import { PERK } from './vip.js';
 
 const FEATURE = 'pets';
@@ -60,7 +61,7 @@ export class Pets {
     const pet = this.#of(sceneMsg.MAIN_FIGHTER_ID);
     if (!pet) return undefined;
     const { name, appr } = this.#row(pet);
-    return { name: name.replace(/<[^>]*>/g, ''), appr, id: pet.kind, level: pet.level };
+    return { name: plainName(name), appr, id: pet.kind, level: pet.level };
   }
 
   // ---- Danh sách ----
@@ -94,7 +95,7 @@ export class Pets {
     const pet = { uid: this.state.serial, kind, level: 1, exp: 0, fed: 0, owner: 0 };
     this.state.list.push(pet);
     this.#changed();
-    this.session.notify('Triệu hồi thành công', `Bạn có thêm linh thú ${this.#row(pet).name.replace(/<[^>]*>/g, '')}.`);
+    this.session.notify('Triệu hồi thành công', `Bạn có thêm linh thú ${plainName(this.#row(pet).name)}.`);
     return null;
   }
 

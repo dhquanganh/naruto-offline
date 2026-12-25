@@ -1,11 +1,11 @@
+import { DAY_MS, midnight, weekStart } from './calendar.js';
 import { GIFTS, PEAKS, RACES, RACE_RIVALS } from './data/incomes.js';
 import { PRIZE, RUN, incomeChanged, incomeList } from './income-messages.js';
 import { awardHint } from './messages.js';
 import { thingsOf } from './rewards.js';
-import { CLAIM_DAYS, OPENING_DAYS, midnight, weekStart } from './metrics.js';
+import { CLAIM_DAYS, OPENING_DAYS } from './metrics.js';
 
 const FEATURE = 'incomes';
-const DAY = 86_400_000;
 const FOREVER = new Date(2099, 0, 1).getTime();
 const SPECIALS = 3;
 const RANK_MARK = 100; // mã nhận giải theo hạng, để không trùng mã của các mốc
@@ -80,7 +80,7 @@ export class Incomes {
 
   /** Các đối thủ cùng khai mở, tiến đều theo số ngày đã qua. */
   #rivals(race, peak) {
-    const passed = Math.min(1, (this.now() - this.metrics.openingStart) / (OPENING_DAYS * DAY));
+    const passed = Math.min(1, (this.now() - this.metrics.openingStart) / (OPENING_DAYS * DAY_MS));
     const grown = race.value === 'level' ? passed ** 0.5 : passed ** 1.2;
     return Array.from({ length: RACE_RIVALS }, (_, i) => ({
       name: this.session.game.arenaBots.nameOf(FIRST_RIVAL + i * 7), value: Math.max(race.value === 'level' ? 1 : 0, Math.round(peak * grown * Math.max(0.05, pace(race, i)))),

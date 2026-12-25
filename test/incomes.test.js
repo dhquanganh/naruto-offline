@@ -3,13 +3,11 @@ import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { GIFTS, OPENING, PEAKS, PEAK_PRIZES, RACES } from '../src/game/data/incomes.js';
-import { Metrics, midnight, weekStart } from '../src/game/metrics.js';
+import { midnight, weekStart } from '../src/game/calendar.js';
+import { Metrics } from '../src/game/metrics.js';
 import { Reader, readItem } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { at, newPlayer, reloadWith, saved, server, session, settle, wait } from './game-player.js';
 
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
-const session = (name = 'naruto') => server.game.players().find((s) => s.character.name === name);
-const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const readAward = (r) => {
   const [exp, gold] = r.ints(2);
   const silver = r.str();
@@ -41,7 +39,6 @@ const incomes = (c) => {
   }
   return new Map(all.map((i) => [i.id, i]));
 };
-const at = async (time, work) => { const { clock } = server.game; server.game.clock = () => time; try { return await work(); } finally { server.game.clock = clock; } };
 
 describe('bộ đếm theo kỳ', () => {
   it('đếm riêng từng ngày, từng tuần; giữ số tuần trước; hết bảy ngày khai mở thì chốt', () => {

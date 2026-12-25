@@ -25,7 +25,7 @@ const EFFECTS = {
   7: { traits: ([v]) => ({ silenceHit: v / RATE, resistSilence: v / RATE }) },
   8: { pvp: true, traits: ([v]) => ({ skillTaken: -v }) },
 };
-export const SKILL_COUNT = 1 + Object.keys(EFFECTS).length;
+const SKILL_COUNT = 1 + Object.keys(EFFECTS).length;
 
 /**
  * Huyết kế giới hạn của từng nhẫn giả: trả kinh nghiệm và bí kỹ để lên cấp, mỗi cấp được một điểm để nâng kỹ năng.

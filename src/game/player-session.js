@@ -37,6 +37,7 @@ import { Guide } from './guide.js';
 import { Holiday } from './holiday.js';
 import { HokageRoad } from './hokage-road.js';
 import { LoginGifts } from './login-gifts.js';
+import { plainName } from './text.js';
 import { HIRE_CARD, USABLES, isHireCard } from './usables.js';
 import { Pets, isContract } from './pets.js';
 import { Tower } from './tower.js';
@@ -758,7 +759,7 @@ export class PlayerSession {
     return this.game.recruitable.pickSparring(level, sparring.length).map(({ ninja, card }, i) => ({
       at: sparring[i],
       card,
-      data: { ...sparringStats(ninja, Math.max(1, level - 2 + i), this.team.strength), name: ninja.name.replace(/<[^>]*>/g, '') },
+      data: { ...sparringStats(ninja, Math.max(1, level - 2 + i), this.team.strength), name: plainName(ninja.name) },
     }));
   }
 

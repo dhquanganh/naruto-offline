@@ -7,20 +7,15 @@ import { isRight } from '../src/game/events/dice.js';
 import { pickCell } from '../src/game/events/realm.js';
 import { roll, scoreOf } from '../src/game/events/slot.js';
 import { Reader, readItem } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { at, give, last, newPlayer, reloadWith, saved, server, session, settle } from './game-player.js';
 
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
-const session = (name = 'naruto') => server.game.players().find((s) => s.character.name === name);
-const last = (c, cmd) => { const m = c.history.findLast((h) => h.cmd === cmd); return m && new Reader(m.body); };
 const readAward = (r) => {
   r.ints(2); r.str(); r.ints(17);
   const items = r.list(() => { const { id } = readItem(r); return [id, r.int()]; });
   r.ints(2);
   return items;
 };
-const give = (id, count) => session().team.inventory.add(server.game.data.items.get(id), count);
 const count = (id) => session().team.inventory.count(id);
-const at = async (time, work) => { const { clock } = server.game; server.game.clock = () => time; try { return await work(); } finally { server.game.clock = clock; } };
 const DAY = 86_400_000;
 const rich = (c, vip = 0) => reloadWith(c, 'naruto', () => sql('UPDATE characters SET gold = 100000, level = 60, vip_exp = ?').run(vip));
 

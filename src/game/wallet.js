@@ -5,8 +5,8 @@ import { SCROLLS } from './loot.js';
 import * as msg from './messages.js';
 import { MAX_VIP, PERK, vipOf } from './vip.js';
 
-export const VIGOUR_MAX = 200;
-export const VIGOUR_STEP = 5; // mỗi lượt đánh ải, đánh phó bản, và mỗi lần hồi phục
+const VIGOUR_MAX = 200;
+const VIGOUR_STEP = 5; // mỗi lượt đánh ải, đánh phó bản, và mỗi lần hồi phục
 const RECOVER_MS = 30 * 60_000;
 const VIGOUR_BUY = 40;
 const DAILY_VIP_EXP = 5;
@@ -21,7 +21,7 @@ export const catSilver = (level, used) => Math.min(CAT_MAX, (5000 + 5000 * Math.
 export const vigourPrice = (bought) => (Math.floor(bought / 5) * 5 + 5) * 4;
 
 /** Quà một lần cho mỗi cấp VIP. ƯỚC LƯỢNG: nội dung gốc chỉ có trên server của nhà phát hành. */
-export function vipPrize(rank, { items }) {
+function vipPrize(rank, { items }) {
   const scroll = items.get(SCROLLS.find((s) => rank * 9 >= s.from).id);
   return {
     reward: { silver: 100_000 * rank ** 2, gift: 50 * rank ** 2, arcana: 200 * rank },

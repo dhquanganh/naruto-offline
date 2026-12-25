@@ -1,5 +1,6 @@
 import * as boostModel from '../models/boost.model.js';
 import { statsOfProp } from './equipment.js';
+import { plainName } from './text.js';
 
 const BATTLE_EXP = 20_010;
 const QUEST_EXP = 20_011;
@@ -74,7 +75,7 @@ export class Boosts {
     for (const { id } of this.active) {
       const { name, effects } = this.data.get(id);
       const effect = effects.find((e) => e.type === PET);
-      if (effect) return { name: name.replace(/<[^>]*>/g, '').trim(), appr: effect.value };
+      if (effect) return { name: plainName(name), appr: effect.value };
     }
     return undefined;
   }

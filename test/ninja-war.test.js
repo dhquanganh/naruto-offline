@@ -7,7 +7,7 @@ import { DAILY_USES, HOUR, SLOT_PRICES, TOKEN_MAX, WAR_POINTS, WAR_VILLAGES } fr
 import { festivalAt } from '../src/game/festival.js';
 import { MATE } from './fixtures.js';
 import { Reader, readAward, readBattle } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { at, newPlayer, reloadWith, saved, server } from './game-player.js';
 
 const NOON = new Date(2026, 11, 16, 12).getTime(); // giờ cố định của server thử
 const POINT = 101;
@@ -42,7 +42,6 @@ const win = async (c, id, weak = true) => {
   return readBattle(await c.expect(S2C.BATTLE_DATA)).result.result === 0;
 };
 /** Nhảy tới giờ khác, xong thì trả lại giờ cũ. */
-const at = async (time, work) => { const { clock } = server.game; server.game.clock = () => time; try { return await work(); } finally { server.game.clock = clock; } };
 
 describe('Đại chiến Nhẫn giả', () => {
   it('chưa tới cấp 60 thì chưa mở; mở thì thấy chín làng, chỉ làng đầu vào được', async () => {

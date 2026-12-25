@@ -4,12 +4,7 @@ import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { GUARD_TIMES } from '../src/game/data/escort.js';
 import { Reader } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
-
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
-const session = (name = 'naruto') => server.game.players().find((s) => s.character.name === name);
-const last = (c, cmd) => { const m = c.history.findLast((h) => h.cmd === cmd); return m && JSON.parse(m.body.toString()); };
-const give = (id, count) => session().team.inventory.add(server.game.data.items.get(id), count);
+import { give, lastJson, newPlayer, reloadWith, saved, server, session, settle } from './game-player.js';
 
 describe('những nút nhỏ còn lại', () => {
   it('đánh dấu "không hỏi lại" thì lần sau vào game vẫn nhớ', async () => {
@@ -18,7 +13,7 @@ describe('những nút nhỏ còn lại', () => {
     await settle(c);
     c = await reloadWith(c, 'naruto', () => {});
     await settle(c);
-    assert.deepEqual(last(c, S2C.CONFIRM_CHECK), { checks: [1050] });
+    assert.deepEqual(lastJson(c, S2C.CONFIRM_CHECK), { checks: [1050] });
   });
 
   it('Sách Đổi tên: hỏi tên trước, đổi được mới mất sách', async () => {
@@ -64,11 +59,11 @@ describe('những nút nhỏ còn lại', () => {
     const bot = server.game.arenaBots.nameOf(5);
     c.send(C2S.GUARD_INVITE, { guardname: bot });
     await settle(c);
-    assert.equal(last(c, S2C.GUARD_ANSWER), undefined, 'phải là bạn bè');
+    assert.equal(lastJson(c, S2C.GUARD_ANSWER), undefined, 'phải là bạn bè');
     c.send(C2S.FRIEND_ADD, { name: bot });
     c.send(C2S.GUARD_INVITE, { guardname: bot });
     await settle(c);
-    assert.equal(last(c, S2C.GUARD_ANSWER).result, true);
+    assert.equal(lastJson(c, S2C.GUARD_ANSWER).result, true);
     give(119_747, 1);
     c.send(C2S.ESCORT_START, { ship: 1, path: 1 });
     await settle(c);

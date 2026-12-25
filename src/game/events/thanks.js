@@ -1,8 +1,8 @@
 import { THANKS_DAYS } from '../data/fun.js';
 import { PRIZE } from '../income-messages.js';
 import { awardHint } from '../messages.js';
-import { midnight } from '../metrics.js';
 import { thingsOf } from '../rewards.js';
+import { midnight } from '../calendar.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'thanks';

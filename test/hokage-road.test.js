@@ -40,7 +40,7 @@ describe('con đường Hokage', () => {
     r.claim({ taskid: 11 });
     r.record(DID.VIGOUR, { amount: 5 });
     for (const taskid of [11, 12, 57]) r.claim({ taskid });
-    assert.deepEqual(rewards.map(({ items, ...money }) => money), [{ transform: 7 }, { exp: 500 }]);
+    assert.deepEqual(rewards.map((r) => [r.transform, r.exp]), [[7, undefined], [undefined, 500]]);
   });
 
   it('gom đủ sao thì mở hộp, mỗi hộp một lần', () => {

@@ -1,6 +1,6 @@
 import { CAMP_RANKS, CAMP_SCROLL } from '../data/fun.js';
 import { awardHint } from '../messages.js';
-import { midnight, weekNo, weekStart } from '../metrics.js';
+import { midnight, weekNo, weekStart } from '../calendar.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'camp';

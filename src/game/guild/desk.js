@@ -3,7 +3,7 @@ import {
 } from '../data/guilds.js';
 import { TOWN } from '../data/world.js';
 import { awardHint } from '../messages.js';
-import { midnight, weekStart } from '../metrics.js';
+import { midnight, weekStart } from '../calendar.js';
 import { POST, rankOfKey } from './guilds.js';
 import { prizeOf } from '../rewards.js';
 import * as msg from './messages.js';

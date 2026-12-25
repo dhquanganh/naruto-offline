@@ -18,7 +18,7 @@ const BONUS = 3; // qua lần đầu trước hạn cấp thì thưởng gấp b
 
 const today = () => new Date().toLocaleDateString('sv'); // năm-tháng-ngày theo giờ máy
 /** Sức mạnh biến hình mỗi trận: client ghi rằng phó bản tinh anh là nơi kiếm thứ này. Con số là ƯỚC LƯỢNG. */
-export const eliteTransform = (level) => level * 5;
+const eliteTransform = (level) => level * 5;
 const eliteOf = (id) => ELITES.find((e) => e.id === id);
 const FRESH = { cleared: 0, claimed: 0, beaten: [], lineup: [] };
 

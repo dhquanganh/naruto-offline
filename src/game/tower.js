@@ -5,6 +5,7 @@ import { today } from './features.js';
 import { towerStats } from './formulas.js';
 import { loadoutOf } from './loadout.js';
 import { COINS } from './data/festival.js';
+import { plainName } from './text.js';
 import * as msg from './tower-messages.js';
 import { PERK } from './vip.js';
 
@@ -19,7 +20,6 @@ export const POTION = 119_003; // Thuốc HP Tháp
 const RESET_PRICE = 50; // lượt đặt lại đầu tiên trong ngày thì miễn phí
 const EXP = -1;
 const ARCANA = -4;
-const plainName = (name) => name.replace(/<[^>]*>/g, '').trim();
 export const healPrice = (bought) => 10 * (bought + 1);
 
 /** Tháp Lãng Quên: 100 tầng, thua thì mất 20% máu tháp. Quái, cảnh và đồ rơi của từng tầng theo bảng losttower.xml. */

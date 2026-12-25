@@ -5,13 +5,11 @@ import { Achievements } from '../src/game/achievements.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { ACHIEVEMENTS } from '../src/game/data/achievements.js';
 import { expToNext } from '../src/game/formulas.js';
-import { Reader } from './game-client.js';
 import { NPC } from '../src/game/data/npcs.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { newPlayer, reloadWith, saved, server, settle } from './game-player.js';
 
 const ALL = ACHIEVEMENTS.flatMap((g) => g.list);
 const TASK = 900_000;
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
 const state = () => JSON.parse(sql("SELECT data FROM character_features WHERE feature = 'achievements'").get().data);
 const player = async ({ counts = null, ...columns } = {}) =>
   reloadWith(await newPlayer('naruto'), 'naruto', (id) => {

@@ -9,6 +9,7 @@ import { HOLD_HOURS, HOUR, KIND, PROTECT_MS, SCROLLS, TOKEN_MAX, WAR_POINTS } fr
 import { Features } from './features.js';
 import { festivalAt } from './festival.js';
 import { expectedStrength, monsterReward, stageStats } from './formulas.js';
+import { thingsOf } from './rewards.js';
 import { sessionFor } from './roster.js';
 
 const STORE = 'ninjaWar';
@@ -214,8 +215,7 @@ export class WarMap {
   }
 
   firstClear = (point) => this.yieldOf(point, FIRST_CLEAR);
-  /** Đổi [[mã, số lượng]] hoặc { mã: số lượng } thành danh sách vật phẩm. */
-  itemsOf = (items) => (Array.isArray(items) ? items : Object.entries(items)).map(([id, count]) => ({ item: this.game.data.items.get(Number(id)), count })).filter((i) => i.item);
+  itemsOf = (list) => thingsOf(this.game, list);
 
   // ---- Sổ của từng người ----
 

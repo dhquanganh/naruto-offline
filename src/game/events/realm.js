@@ -1,8 +1,8 @@
 import * as worldModel from '../../models/world.model.js';
 import { BLESS_MAX, THING } from '../data/fun.js';
 import { awardHint } from '../messages.js';
-import { midnight, weekStart } from '../metrics.js';
 import { thingsOf } from '../rewards.js';
+import { midnight, weekStart } from '../calendar.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'realm';

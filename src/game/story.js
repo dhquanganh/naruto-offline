@@ -6,6 +6,7 @@ import { TOWN } from './data/world.js';
 import * as msg from './messages.js';
 import { questReward } from './pace.js';
 import { QuestLog } from './quest-log.js';
+import { thingsOf } from './rewards.js';
 import { PERK } from './vip.js';
 
 const MAIN = '@main'; // client gửi khi mở hội thoại
@@ -34,7 +35,7 @@ export class Story {
     const { log, game } = this;
     const reward = questReward(quest, game.pace);
     /** Vật phẩm thưởng, dạng { item, count }. */
-    const items = Object.entries(reward.items ?? {}).map(([id, count]) => ({ item: game.data.items.get(Number(id)), count })).filter((i) => i.item);
+    const items = thingsOf(game, reward.items);
     return { quest, progress: log.progress(quest), goal: log.goal(quest), reward, items };
   }
 

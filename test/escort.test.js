@@ -5,10 +5,9 @@ import { C2S, S2C } from '../src/game/commands.js';
 import { EVENT_RATE, LANDS, PATHS, SHIPS } from '../src/game/data/escort.js';
 import { Escort, cargoOf, fastPrice, rollTreasure } from '../src/game/escort.js';
 import { Reader, readBattle } from './game-client.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { newPlayer, reloadWith, saved, server, settle } from './game-player.js';
 
 const state = () => JSON.parse(sql("SELECT data FROM character_features WHERE feature = 'escort'").get().data);
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
 const player = async ({ items = {}, voyage = null, ...columns } = {}) =>
   reloadWith(await newPlayer('naruto'), 'naruto', (id) => {
     for (const [name, value] of Object.entries({ level: 60, ...columns })) sql(`UPDATE characters SET ${name} = ? WHERE id = ?`).run(value, id);

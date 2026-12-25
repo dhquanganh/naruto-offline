@@ -205,7 +205,6 @@ export class Icons {
 
 // ---- Danh mục ----
 
-
 /** Các bậc của một nhẫn giả, từ dạng ban đầu tới cao nhất. */
 const stepsOf = (root, { ninjas }, recruitable) => recruitable.stepsFrom(root).filter(recruitable.canUse).map((id) => {
   const { name, rank, appr } = ninjas.get(id);

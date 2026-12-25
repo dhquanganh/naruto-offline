@@ -1,10 +1,12 @@
 import { DID } from './activity.js';
 import * as msg from './boss-messages.js';
+import { twoDigits } from './calendar.js';
 import { BOSS_EVENTS, OPEN_LEVEL, PRICE } from './data/boss.js';
 import { COINS, JADES } from './data/festival.js';
 import { TOWN } from './data/world.js';
 import { monsterReward } from './formulas.js';
 import * as sceneMsg from './messages.js';
+import { thingsOf } from './rewards.js';
 import { WorldBoss } from './world-boss.js';
 
 const REVIVE_MS = 30_000;
@@ -18,7 +20,7 @@ const CHEER_MAX = 10;
 const KILL_WORTH = 25; // bạc và uy danh của cả con boss bằng chừng này trận cùng cấp
 const MAX_TURNS = 2000; // đánh tới khi một bên gục; chỉ để chặn trận hai bên cùng hồi máu mãi không xong
 const WATCH_MS = 20_000;
-const clock = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+const clock = (minutes) => `${Math.floor(minutes / 60)}:${twoDigits(minutes % 60)}`;
 
 /** Phần của lượt này mà mỗi người một khác. team: phần máu còn lại của từng nhẫn giả. */
 const fresh = (key) => ({ key, team: {}, cheers: 0, reviveAt: 0, potionAt: 0, jumpAt: 0 });
@@ -269,7 +271,6 @@ export class BossEvent {
    */
   #prizeOf({ rank, share, ...boss }) {
     const { session, rules, random } = this;
-    const { items } = this.game.data;
     const { silver, fame } = monsterReward({ level: this.world.dataOf(boss).level });
     const extra = share * KILL_WORTH * rules.toughness;
     const { festival, holiday } = session;
@@ -278,8 +279,7 @@ export class BossEvent {
     if (rules.transformRanks) reward.transform = rules.transformRanks[rank - 1] ?? rules.transformRanks.at(-1);
     const { fixed, pick, pickCount = 1 } = rules.loot;
     const card = this.#cardOf(boss);
-    const found = [...fixed, ...(pick ? [[pick[Math.floor(random() * pick.length)], pickCount]] : []), ...(card ? [[card, 1]] : [])]
-      .map(([id, count]) => ({ item: items.get(id), count })).filter((i) => i.item);
+    const found = thingsOf(this.game, [...fixed, ...(pick ? [[pick[Math.floor(random() * pick.length)], pickCount]] : []), ...(card ? [[card, 1]] : [])]);
     if (festival) found.push(...festival.coins(COINS.BOSS_KILL), ...festival.jades(JADES.BOSS_KILL));
     return { reward, items: [...found, ...(holiday?.bossGift() ?? [])] };
   }

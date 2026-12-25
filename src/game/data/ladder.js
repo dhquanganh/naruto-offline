@@ -3,10 +3,12 @@
  * (Ebisu không nâng được, Hinata tới B+10, Itachi tới SS+25, Madara tới SSS+30). Các bậc có sẵn giữ nguyên mã, giá và chỉ số; phần còn thiếu
  * được dựng thêm ở đây và gửi cho client qua dictionary.js.
  */
+import { plainName } from '../text.js';
+
 export const RANKS = { 3: 'C', 4: 'B', 5: 'A', 6: 'S', 7: 'SS', 8: 'SSS' };
 const FIRST_RANK = 3;
 export const TOP_RANK = 8;
-export const TOP_STEP = 50;
+const TOP_STEP = 50;
 export const LADDER_END = `${RANKS[TOP_RANK]}+${TOP_STEP}`;
 
 const NEW_ID = 40_000_000;
@@ -48,7 +50,6 @@ const [SAGE_ESSENCE, BEAST_ESSENCE] = [250_701, 250_702];
 const RANK_UP = { times: 2, items: { 7: { id: SAGE_ESSENCE, count: 50 }, 8: { id: BEAST_ESSENCE, count: 200 } } };
 const SSS_ESSENCE = 100; // mỗi bậc SSS thêm chừng này Tinh túy vĩ thú
 
-const plain = (name) => name.replace(/<[^>]*>/g, '').trim();
 const LABEL = /\s*\(([A-Z]+)(?:\+\d+)?\)$/;
 const COLORS = { 3: '00FF00', 4: '0099FF', 5: '9966FF', 6: 'FFFF00', 7: 'FFFF00', 8: 'FF7000' };
 export const colored = (text, rank) => `<font face="Tahoma" color="#${COLORS[rank]}" size="11">${text}</font>`;
@@ -104,7 +105,7 @@ function climb(chain, { ninjas, recruits }) {
     const known = own.get(rank) ?? [];
     const natural = rank === first.rank;
     const goal = goalOf(rank);
-    const label = (known.length && LABEL.exec(plain(ninjas.get(known[0]).name))?.[1]) || RANKS[rank];
+    const label = (known.length && LABEL.exec(plainName(ninjas.get(known[0]).name))?.[1]) || RANKS[rank];
     if (!natural) from = { ...from, at: -1, level: Math.max(level, LEVELS[rank - 1]) };
     for (let step = 0; step <= TOP_STEP; step += 1) {
       const id = known[step] ?? stepId(root, rank, step);
@@ -112,7 +113,7 @@ function climb(chain, { ninjas, recruits }) {
       const row = recruits.get(id);
       if (original) like = original;
       const title = `(${label}${step ? `+${step}` : ''})`;
-      const name = original && (plain(original.name).endsWith(title) || !LABEL.test(plain(original.name))) ? original.name : colored(`${plain(like.name).replace(LABEL, '')} ${title}`, rank);
+      const name = original && (plainName(original.name).endsWith(title) || !LABEL.test(plainName(original.name))) ? original.name : colored(`${plainName(like.name).replace(LABEL, '')} ${title}`, rank);
       if (original && natural) {
         level = Math.max(level, row?.level ?? 0);
         ninjas.set(id, { ...original, name });

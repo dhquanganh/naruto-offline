@@ -3,8 +3,8 @@ import { DICE_GOAL, DICE_STEP } from '../data/fun.js';
 import { Features } from '../features.js';
 import { PRIZE } from '../income-messages.js';
 import { awardHint } from '../messages.js';
-import { midnight, weekStart } from '../metrics.js';
 import { thingsOf } from '../rewards.js';
+import { WEEK_MS, midnight, weekStart } from '../calendar.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'dice';
@@ -13,7 +13,6 @@ const RIVALS = 28;
 const RIVAL_BEST = 72; // chuỗi thắng của bot đứng đầu lúc hết tuần
 const LOG_MAX = 30;
 const SHOWN_TIMES = 3; // client tự lấy 3 trừ đi số lượt đã dùng để hiện số còn lại
-const WEEK_MS = 7 * 86_400_000;
 const FRESH = { streak: 0, best: 0, mine: null, failed: false, claimed: [], log: [] };
 const sum = (dice) => dice.reduce((a, b) => a + b, 0);
 

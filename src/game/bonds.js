@@ -6,7 +6,7 @@ import { MAIN_FIGHTER_ID } from './messages.js';
 const FEATURE = 'bonds';
 const SLOTS = 3; // ô đầu mở sẵn
 export const SLOT_KEY = 119_738; // Chứng nhận ràng buộc
-export const SLOT_PRICE = 200; // không có chứng nhận thì trả bằng nguyên bảo
+const SLOT_PRICE = 200; // không có chứng nhận thì trả bằng nguyên bảo
 const LOCKED = -1;
 const FREE = 0;
 const USED = 1;

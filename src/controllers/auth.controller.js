@@ -9,7 +9,7 @@ function sendNewSession(req, res, user, status) {
     userAgent: req.get('user-agent'),
     ip: req.ip,
   });
-  res.status(status).json({ token, expiresAt, user: user });
+  res.status(status).json({ token, expiresAt, user });
 }
 
 export async function register(req, res) {

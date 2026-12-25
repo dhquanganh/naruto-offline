@@ -6,7 +6,7 @@ import { NPC } from '../src/game/data/npcs.js';
 import { PROLOGUE } from '../src/game/data/world.js';
 import { GameServer } from '../src/game/game-server.js';
 import { writeGameFiles } from './fixtures.js';
-import { GameClient, readBattle, readObject } from './game-client.js';
+import { GameClient, Reader, readBattle, readObject } from './game-client.js';
 import { PASSWORD, clearDb, startTestServer } from './helpers.js';
 
 /* Dựng server thật với bộ file game giả, và các thao tác thường dùng của một người chơi. */
@@ -117,14 +117,30 @@ export async function toTraining(c) {
   await c.expect(S2C.SELF_OBJECT);
 }
 
+/** Chờ server xử lý xong mọi lệnh đã gửi. */
+export const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
+export const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+/** Phiên của người đang chơi. */
+export const session = (name = 'naruto') => server.game.players().find((s) => s.character.name === name);
+export const give = (id, count) => session().team.inventory.add(server.game.data.items.get(id), count);
+/** Gói mới nhất thuộc loại này mà client đã nhận, undefined nếu chưa có. */
+const lastBody = (c, cmd) => c.history.findLast((m) => m.cmd === cmd)?.body;
+export const last = (c, cmd) => { const body = lastBody(c, cmd); return body && new Reader(body); };
+export const lastJson = (c, cmd) => { const body = lastBody(c, cmd); return body && JSON.parse(body.toString()); };
+/** Đặt đồng hồ của server trong lúc làm một việc. */
+export async function at(time, work) {
+  const { clock } = server.game;
+  server.game.clock = () => time;
+  try { return await work(); } finally { server.game.clock = clock; }
+}
+
 export const saved = (name) => sql('SELECT * FROM characters WHERE name = ?').get(name);
 export const cell = (x, y) => ({ x: x * 50 + 25, y: y * 50 + 25, at: '0', pet: false });
-
 
 /** Ghi thẳng thay đổi vào database rồi cho người chơi vào lại. */
 export async function reloadWith(c, username, change) {
   await c.close();
-  await new Promise((r) => setTimeout(r, 30));
+  await wait(30);
   change(saved(username).id);
   const again = await signIn(username);
   again.send(C2S.ENTER_GAME);

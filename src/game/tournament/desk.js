@@ -1,7 +1,7 @@
 import { awardHint } from '../messages.js';
-import { weekStart } from '../metrics.js';
 import { FINISHES, OPEN, QUALIFIER, ZONES } from '../data/tournament.js';
 import { prizeOf } from '../rewards.js';
+import { weekStart } from '../calendar.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'tournament';

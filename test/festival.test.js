@@ -7,13 +7,12 @@ import { Festival, festivalAt } from '../src/game/festival.js';
 import { giftContents } from '../src/game/gift-text.js';
 import { openItem } from '../src/game/loot.js';
 import { BOOST_FLAT, EVENT_COINS, SCROLL } from './fixtures.js';
-import { newPlayer, reloadWith, saved, server } from './game-player.js';
+import { newPlayer, reloadWith, saved, server, settle } from './game-player.js';
 
 const data = () => server.game.data; // server chỉ có khi test bắt đầu chạy
 const now = () => festivalAt(data().festivals, server.game.clock());
 const DAY = 24 * 3_600_000;
 const count = (id) => sql('SELECT COALESCE(SUM(count), 0) AS n FROM items WHERE item_id = ?').get(id).n;
-const settle = async (c) => { c.send(C2S.SKILL_INFO); await c.expect(S2C.SKILL_INFO); };
 const player = async ({ items = {}, features = {}, ...columns } = {}) =>
   reloadWith(await newPlayer('naruto'), 'naruto', (id) => {
     for (const [name, value] of Object.entries({ level: 60, ...columns })) sql(`UPDATE characters SET ${name} = ? WHERE id = ?`).run(value, id);
