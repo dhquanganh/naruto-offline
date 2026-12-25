@@ -274,7 +274,7 @@ describe('boss thế giới', () => {
     const festive = (await c.json(S2C.AWARD_HINT)).awards;
     assert.equal(festive.exp, 10_000_000, 'ngày lễ không nhân kinh nghiệm');
     assert.ok(Number(festive.silver) >= 6_000_000, 'nhưng nhân bạc');
-    assert.ok(saved('naruto').level > 60);
+    assert.deepEqual([saved('naruto').level, saved('naruto').exp], [60, (bosses.length + 1) * 10_000_000], 'cả ba lần cộng lại vẫn chưa đủ một cấp ở cấp 60');
   });
 });
 

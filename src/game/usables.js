@@ -86,6 +86,14 @@ function festival({ level, data, random }) {
 /** Mỗi loại ngọc thường một viên của cấp này. */
 const everyGem = (gemLevel) => ({ data }) => prize({}, [...data.items.values()].filter((i) => i.type === ITEM.GEM && i.level === gemLevel && ordinaryGem(i.prop.type)).map((item) => ({ item, count: 1 })));
 
+/**
+ * Món ăn kinh nghiệm: lượng, số lần mỗi ngày, cấp và VIP đúng như mô tả của từng món. rows: [[từ cấp, kinh nghiệm]]; until: quá cấp này thì hết tác dụng.
+ * Bỏ điều kiện "sau bao nhiêu ngày mở khu vực" vì server này không có khu.
+ */
+const expFood = (rows, until, daily, vip = 0) => ({ level }) =>
+  (level > until ? { refused: `Món này không còn tác dụng sau cấp ${until}.` } : prize({ exp: (rows.findLast(([from]) => level >= from) ?? rows[0])[1] }, [], { daily, vip }));
+const M = 1_000_000;
+
 const dailyVip = (vip, base) => ({ level, data }) =>
   prize({ silver: base * 1000 * level, gift: base * 2, vigour: 50 }, [...thing(data.items.get(ITEMS.SCROLL_S), base / 10), ...thing(data.items.get(ITEMS.GOLD_CHEST), 2)], { vip, daily: 1 });
 
@@ -96,6 +104,14 @@ export const USABLES = {
   // Tinh lực và chiến dịch
   260_031: vigour(50), 260_032: vigour(100), 260_033: vigour(200), 260_034: vigour(30),
   250_016: () => prize({}, [], { heal: 3000 }),
+  // Kinh nghiệm
+  250_801: expFood([[40, 2 * M], [50, 3 * M]], 60, 5),
+  250_802: expFood([[60, 8 * M], [70, 10 * M]], 80, 4),
+  250_803: expFood([[80, 30 * M], [85, 40 * M]], 90, 3),
+  250_804: expFood([[90, 80 * M], [95, 90 * M]], 100, 2),
+  250_805: expFood([[100, 100 * M]], 110, 1, 4),
+  250_806: expFood([[110, 200 * M]], 120, 1, 7),
+  301_243: ({ data }) => prize({}, [[250_801, 20], [250_802, 10], [250_803, 5], [250_804, 1]].flatMap(([id, count]) => thing(data.items.get(id), count))),
   // Ngọc ngẫu nhiên
   250_102: gem(1),
   ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [250_108 + i, gem(i + 2)])),

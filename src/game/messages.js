@@ -8,6 +8,7 @@ import { EQUIP_SLOTS } from './equipment.js';
 import { writeGates } from './gate-messages.js';
 import { PERK } from './vip.js';
 
+const INT_MAX = 2_147_483_647; // phần thưởng ghi bằng số 32 bit, chỉ số hiện ra bị cắt chứ số nhận được vẫn đủ
 /** Client luôn coi nhân vật chính có mã 1, bất kể giới tính và hệ phái. */
 export const MAIN_FIGHTER_ID = 1;
 const NO_STATUS = { campaignHp: 0, campaignHeals: 0, vip: 0, vigourMax: 200, vigourBought: 0, cats: 0, gestures: 0, gestureRounds: 0 };
@@ -111,7 +112,7 @@ export const TOWN_POINT = 1; // số điểm của làng trên bản đồ thế
 /** Đọc bởi CommonAward.parserBinary của client. */
 export function writeAward(w, { exp = 0, gold = 0, gift = 0, silver = 0, arcana = 0, fame = 0, cards = 0, vigour = 0, gateChakra = 0, gateShards = 0, transform = 0 }, items, writeItem) {
   // Bạc là chuỗi; gửi "0" thì client vẫn vẽ ra một ô bạc.
-  w.ints(exp, gold).str(silver || '').ints(gift, fame, arcana);
+  w.ints(Math.min(INT_MAX, exp), gold).str(silver || '').ints(gift, fame, arcana);
   w.ints(0, 0, 0, 0, vigour, gateChakra, gateShards, 0, 0, transform, 0, 0, 0, 0); // pcc, sở thích, cs, tu luyện, ..., cống hiến bang, ..., đấu trường
   w.list(items, (_, i) => writeItem(w, i).int(i.count));
   return w.ints(cards, 0);
@@ -215,7 +216,7 @@ export const adjustSelf = (uid, { x, y }) => [S2C.OBJECT_ADJUST, new BinaryWrite
 /** items: mảng { item, count }. */
 /** Dạng JSON của CommonAward. gateChakra, gateShards: năng lượng và mảnh bát môn; vigour: tinh lực; transform: sức mạnh biến hình. */
 export const awardObject = ({ exp = 0, gold = 0, gift = 0, silver = 0, arcana = 0, fame = 0, cards = 0, vigour = 0, gateChakra = 0, gateShards = 0, transform = 0 }, items, itemObject) => ({
-  exp, gold, silver: silver ? String(silver) : '', gift, // gửi "0" thì client vẫn vẽ ra một ô bạc
+  exp: Math.min(INT_MAX, exp), gold, silver: silver ? String(silver) : '', gift, // gửi "0" thì client vẫn vẽ ra một ô bạc
   rp: fame, es: arcana, pcc: 0, vg: vigour, tl: 0, ctb: 0,
   apt: transform, zhaomupt: cards, anpt: 0, bamenexp: gateChakra, bamenspar: gateShards,
   awards: items.map((i) => ({ count: i.count, item: itemObject(i) })),

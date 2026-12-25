@@ -159,7 +159,6 @@ export function cardPrizes({ level, expedition, difficulty }, { items }, random 
 // ---- Vật phẩm dùng được ----
 
 const GEM_BOX = { 250_101: 1, 250_106: 2, 250_107: 3 };
-const EXP_ITEMS = [250_801, 250_802, 250_803, 250_804, 250_805, 250_806];
 /** Bình vũ khí: trang bị ngẫu nhiên của một mốc cấp. */
 const WEAPON_JARS = { 269_001: 1, 269_002: 20, 269_003: 40, 269_004: 60, 269_005: 80, 269_006: 100, 269_007: 120 };
 const OLD_JARS = { 269_101: 60, 269_102: 80 };
@@ -225,7 +224,6 @@ export function openItem(item, level, data, { random = Math.random, has = () => 
     return { reward, items: [...Object.entries(extra).flatMap(([i, count]) => one(items.get(Number(i)), count)), ...gems(gemCount), ...one(next)] };
   }
   if (GEM_BOX[id]) return { reward: {}, items: gemsOf(items, GEM_BOX[id]).map((item) => ({ item, count: 1 })) };
-  if (EXP_ITEMS.includes(id)) return { reward: { exp: Math.round(expUnit(useLevel) / 2) }, items: [] };
   switch (id) {
     case FAME_BOX: return { reward: { fame: scaled(200, level, random) }, items: [] };
     case CHESTS.IRON: return { reward: { silver: scaled(3000, level, random) }, items: [] };

@@ -5,7 +5,7 @@ import { MAX_LEVEL, expToNext, expUnit, monsterReward } from './formulas.js';
 /*
  * Nhịp thưởng của cốt truyện. ƯỚC LƯỢNG: mức thưởng gốc chỉ có trên server của nhà phát hành.
  * Tới cấp 40 thì chỉ cần đi theo cốt truyện là vừa cấp của từng ải. Sau đó cốt truyện chỉ cho một phần, ít dần, phần còn lại phải kiếm từ phó bản,
- * boss, mỏ, đấu trường... nên chỉ làm cốt truyện thì tới ải cấp 100 mới chừng cấp 80, xong hết thì chừng cấp 90.
+ * boss, mỏ, đấu trường... nên chỉ làm cốt truyện thì tới ải cấp 100 mới chừng cấp 75, xong hết thì chừng cấp 90.
  */
 const FIRST_CLEAR = 0.1; // phần của một suất kinh nghiệm, cho lần đầu qua ải
 const LEAST = 0.05; // nhiệm vụ nào cũng cho ít nhất chừng này
@@ -13,7 +13,7 @@ const STAGE_WEIGHT = 2; // nhiệm vụ đánh ải thưởng gấp mấy lần 
 
 const FULL_SHARE_LEVEL = 40;
 const LOW_SHARE_LEVEL = 80;
-const LOW_SHARE = 0.3;
+const LOW_SHARE = 0.1;
 /** Cốt truyện lo bao nhiêu phần kinh nghiệm của cấp này. */
 const storyShare = (level) => Math.max(LOW_SHARE, Math.min(1, 1 - ((level - FULL_SHARE_LEVEL) / (LOW_SHARE_LEVEL - FULL_SHARE_LEVEL)) * (1 - LOW_SHARE)));
 

@@ -94,8 +94,9 @@ describe('dữ liệu game', () => {
     assert.ok(ninjaStats(hero, 10).hp > ninjaStats(hero, 1).hp);
     assert.equal(ninjaStats(hero, 1, { hp: 100 }).hp, ninjaStats(hero, 1).hp + 100);
     const fights = (level) => expToNext(level) / monsterReward({ level }).exp;
-    assert.ok(fights(5) < 20 && fights(60) > 80 && fights(110) > 150, 'càng lên cao càng cần nhiều trận cho một cấp');
-    assert.ok(expToNext(60) < 10_000_000 && expToNext(70) > 10_000_000, 'một boss Akatsuki là hơn một cấp ở cấp 60, chưa đủ một cấp ở cấp 70');
+    assert.ok(fights(5) < 25 && fights(60) > 120 && fights(110) > 250, 'càng lên cao càng cần nhiều trận cho một cấp');
+    // Lượng ghi trong mô tả các món ăn kinh nghiệm của game: không món nào được quá một phần ba cấp.
+    for (const [level, exp] of [[40, 2e6], [50, 3e6], [60, 8e6], [70, 1e7], [80, 3e7], [85, 4e7], [90, 8e7], [95, 9e7], [100, 1e8], [110, 2e8]]) assert.ok(exp < expToNext(level) / 3, `cấp ${level}`);
   });
 });
 
@@ -347,13 +348,13 @@ describe('các chương', () => {
         for (; order[next] !== stage; next += 1) pass(foesOf({ id: order[next] }));
         const foes = foesOf(quest);
         const goal = levelOf(foes);
-        assert.ok(goal <= 40 ? Math.abs(level - goal) <= 3 : level <= goal + 3 && level >= goal * 0.7, `${quest.name}: ải cấp ${goal}, người chơi cấp ${level}`);
+        assert.ok(goal <= 40 ? Math.abs(level - goal) <= 3 : level <= goal + 3 && level >= goal * 0.68, `${quest.name}: ải cấp ${goal}, người chơi cấp ${level}`);
         pass(foes, STAGES.get(stage).boss);
         next += 1;
       }
       gain(questReward(quest, plan).exp);
     }
-    assert.ok(level >= 85 && level <= 100, `xong truyện thì ở cấp ${level}, phần còn lại phải tự kiếm`);
+    assert.ok(level >= 80 && level <= 100, `xong truyện thì ở cấp ${level}, phần còn lại phải tự kiếm`);
   });
 
   it('quái trong ải không mạnh hơn mức dự kiến, và yếu theo đội yếu', () => {

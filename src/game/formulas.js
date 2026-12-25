@@ -3,13 +3,17 @@
  * nhân vật cấp 1 ngang sức với quái đầu game trong bảng dữ liệu. Muốn chỉnh độ khó thì sửa ở đây.
  */
 export const MAX_LEVEL = 120;
-/** Kinh nghiệm để lên cấp kế tiếp: cấp 10 cần 45 nghìn, cấp 30 cần 1,1 triệu, cấp 60 cần 8,8 triệu, cấp 100 cần 40 triệu, cấp 119 cần 67 triệu. */
-export const expToNext = (level) => Math.round(50 * level ** 2.95 + 150);
+/**
+ * Kinh nghiệm để lên cấp kế tiếp. Cấp 30 cần 2,3 triệu, cấp 60 cần 53 triệu, cấp 100 cần 1,2 tỷ, cấp 119 cần 4,2 tỷ.
+ * Mốc lấy từ các món ăn kinh nghiệm của game (Đu đủ cấp 40 cho 2 triệu, Bánh gạo cấp 60 cho 8 triệu, ... Cuộn cấp 110 cho 200 triệu, xem usables.js):
+ * mỗi món bằng chừng một phần mười tới một phần tư cấp.
+ */
+export const expToNext = (level) => Math.round(90 * level ** 2.6 * 1.045 ** level + 150);
 /**
  * Một suất kinh nghiệm, thước đo chung cho mọi nguồn: một trận bằng 1/7 suất, qua ải lần đầu bằng 1/10 suất... Lúc đầu một suất gần bằng một
- * cấp, rồi teo dần: cấp 10 phải 3 suất mới lên cấp, cấp 60 là 14 suất, cấp 100 là 22 suất.
+ * cấp, rồi teo dần: cấp 10 phải 5 suất mới lên cấp, cấp 60 là 22 suất, cấp 100 là 37 suất.
  */
-export const expUnit = (level) => (expToNext(level) * 7) / (7 + 1.5 * level);
+export const expUnit = (level) => (expToNext(level) * 7) / (7 + 2.5 * level);
 
 const growth = (level) => 1 + 0.12 * (level - 1);
 const HERO_HP = 17_500; // hệ số máu của nhân vật chính hệ thể thuật, dùng làm mốc

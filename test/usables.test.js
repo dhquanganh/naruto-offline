@@ -4,6 +4,7 @@ import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { wornEffects } from '../src/game/equipment.js';
 import { openItem } from '../src/game/loot.js';
+import { awardObject } from '../src/game/messages.js';
 import { isHireCard } from '../src/game/usables.js';
 import { ELITE_MATE, FORM_CARD, MATE, MATE_CARD, PET_CARD } from './fixtures.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
@@ -38,6 +39,25 @@ describe('vật phẩm có tác dụng riêng', () => {
     for (let i = 0; i < 5; i += 1) use(again, 250_016); // máu đầy sau nhiều nhất bốn bình
     await again.json(S2C.MESSAGE_BOX);
     assert.ok(count(250_016) >= 5 && count(250_016) < 9);
+  });
+
+  it('món ăn kinh nghiệm cho đúng lượng ghi trong mô tả, có giới hạn mỗi ngày và cấp', async () => {
+    const c = await player([250_801], { level: 50 });
+    sql('UPDATE items SET count = 9 WHERE item_id = 250801').run();
+    let again = await reloadWith(c, 'naruto', () => {});
+    for (let i = 0; i < 6; i += 1) use(again, 250_801);
+    await done(again);
+    assert.deepEqual([saved('naruto').level, saved('naruto').exp, count(250_801)], [50, 15_000_000, 4], 'năm quả mỗi ngày, mỗi quả ba triệu');
+    again = await reloadWith(again, 'naruto', (id) => sql('UPDATE characters SET level = 61 WHERE id = ?').run(id));
+    use(again, 250_801);
+    await done(again);
+    assert.equal(count(250_801), 4, 'quá cấp 60 thì hết tác dụng');
+
+    const open = (id, level) => openItem({ id, useLevel: 1 }, level, server.game.data);
+    const facts = (id, level) => { const { reward, daily, vip } = open(id, level); return [reward.exp, daily, vip]; };
+    assert.deepEqual([facts(250_802, 60), facts(250_803, 85), facts(250_804, 90), facts(250_805, 100), facts(250_806, 120)],
+      [[8e6, 4, 0], [4e7, 3, 0], [8e7, 2, 0], [1e8, 1, 4], [2e8, 1, 7]]);
+    assert.equal(awardObject({ exp: 5e9 }, [], () => null).exp, 2 ** 31 - 1, 'client chỉ đọc được số 32 bit');
   });
 
   it('gói biến hình tốn phiếu; thiếu tiền thì giữ nguyên gói', async () => {

@@ -8,10 +8,9 @@ const RESET_PRICE = 50; // client ghi sẵn giá này trong hộp xác nhận
 const INT_MAX = 2 ** 31 - 1;
 
 /*
- * Bảng giá của game tính cho mức thu nhập ở server gốc: riêng cấp đầu đã đòi một triệu kinh nghiệm. Client tự hiện giá theo bảng đó và tự so
- * với số đang có, nên ở đây đổi đơn vị: một kinh nghiệm hay một bí kỹ của bản này bằng chừng này trong bảng Huyết kế. ƯỚC LƯỢNG.
+ * Giá kinh nghiệm giữ đúng bảng của game. Giá bí kỹ thì tính cho mức thu nhập ở server gốc; client tự hiện giá theo bảng đó và tự so với số
+ * đang có, nên ở đây đổi đơn vị: một bí kỹ của bản này bằng chừng này trong bảng Huyết kế. ƯỚC LƯỢNG.
  */
-const EXP_UNIT = 50;
 const ARCANA_UNIT = 100;
 
 const RATE = 10_000;
@@ -74,7 +73,7 @@ export class Kekkei {
   #writeInfo(w, id) {
     const entry = this.#entry(id);
     const { arcana, exp } = this.session.character;
-    return w.ints(id, entry.level, this.#pointsOf(entry), Math.min(INT_MAX, arcana * ARCANA_UNIT)).str(exp * EXP_UNIT);
+    return w.ints(id, entry.level, this.#pointsOf(entry), Math.min(INT_MAX, arcana * ARCANA_UNIT)).str(exp);
   }
 
   #writeSkills = (w, id) => w.int(id).list([...this.#entry(id).skills.entries()], (_, [type, level]) => w.ints(type, level));
@@ -117,8 +116,7 @@ export class Kekkei {
     const entry = this.#entry(id);
     const next = this.data.levels[entry.level + 1];
     if (!this.#has(id) || entry.level >= this.maxLevel || character.level < next.heroLevel) return;
-    const exp = Math.ceil(next.exp / EXP_UNIT);
-    if (character.exp < exp || !session.team.pay({ arcana: Math.ceil(next.arcana / ARCANA_UNIT), exp })) return;
+    if (character.exp < next.exp || !session.team.pay({ arcana: Math.ceil(next.arcana / ARCANA_UNIT), exp: next.exp })) return;
     session.send(levelExp(character));
     this.#changed(id, { ...entry, level: entry.level + 1 });
     session.talents?.check();
