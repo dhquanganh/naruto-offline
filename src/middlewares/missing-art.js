@@ -15,7 +15,9 @@ const BOOST_ICON = /^(180|20[0-2]|210)\d{3}$/;
 const SKILL_ICON = /^(\/[\w-]+\/Resource\/icon\/skill)\/(\d{1,7})\.png$/;
 const ITEM_ICON = /^(\/[\w-]+\/Resource\/icon)\/(\d{1,7})\.png$/;
 const BATTLE_ART = /^\/[\w-]+\/Resource\/creature\/(\d{1,6})\/(fight|d04)\.swf$/;
-const HERO_PORTRAIT = /^(\/[\w-]+\/Resource\/creature)\/([1-6])\/(99\d{3}\.swf)$/;
+const PORTRAIT = /^(\/[\w-]+\/Resource\/creature)\/(\d{1,6})\/(99\d{3})\.swf$/;
+/** Ảnh đầu của một nhân vật có ba cỡ cùng định dạng; cache thường chỉ có một hai cỡ. Thiếu cỡ nào thì thử lần lượt các cỡ kia. */
+const HEAD_SIZES = { 99000: [99005, 99004], 99004: [99005, 99000], 99005: [99000, 99004] };
 
 const CRYSTAL_ART = /^(\/[\w-]+\/Resource\/ui\/dialog\/baoshi)\/([1-9])\/\2\.swf$/;
 
@@ -25,8 +27,9 @@ function substitutes(url) {
   if (skill) return skillIcons(Number(skill)).map((id) => `${skillDir}/${id}.png`);
   const [, itemDir, item] = ITEM_ICON.exec(url) ?? [];
   if (item) return itemIcons(Number(item)).map((id) => `${itemDir}/${id}.png`);
-  const [, heroDir, hero, file] = HERO_PORTRAIT.exec(url) ?? [];
-  return hero ? sameHero(Number(hero)).map((id) => `${heroDir}/${id}/${file}`) : [];
+  const [, dir, appr, size] = PORTRAIT.exec(url) ?? [];
+  if (!appr) return [];
+  return [...sameHero(Number(appr)).map((id) => `${dir}/${id}/${size}.swf`), ...(HEAD_SIZES[size] ?? []).map((other) => `${dir}/${appr}/${other}.swf`)];
 }
 
 /** play.bat chép cache của launcher vào game-files/, nên đừng để hình thay thế nằm lại trong đó như thể là hình gốc. */

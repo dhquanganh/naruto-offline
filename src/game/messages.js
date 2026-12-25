@@ -28,9 +28,9 @@ function writeRole(w, c, hero, withGuid, status = NO_STATUS) {
 }
 
 const NO_GATES = { left: 0, gates: [] };
-/** member: { id, name, ninja, stats, skills, worn, gates }, xem Team.members. */
-function writeStats(w, { id, name, ninja, stats: s, skills, gates = NO_GATES, pet = '', bonds = [] }) {
-  w.int(id).str(name).ints(ninja.appr, s.hp, s.chakra, ninja.school, s.speed);
+/** member: { id, name, appr, ninja, stats, skills, worn, gates }, xem Team.members. */
+function writeStats(w, { id, name, appr, ninja, stats: s, skills, gates = NO_GATES, pet = '', bonds = [] }) {
+  w.int(id).str(name).ints(appr, s.hp, s.chakra, ninja.school, s.speed);
   const { body, ninjutsu, genjutsu, special } = ninja.rates;
   w.ints(body, ninjutsu, genjutsu, special);
   // Client đọc thủ trước, công sau.

@@ -55,6 +55,8 @@ export class Team {
     return {
       id,
       ninja,
+      // Hình trong bảng Nhân vật, Đội hình, Bát môn và ở boss: nhân vật chính đang biến hình thì theo hình mới.
+      appr: (id === MAIN && this.session.transform?.form?.appr) || ninja.appr,
       name: this.#name(id, ninja),
       stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}, kekkei?.bonusOf(id) ?? {}, this.session.transform?.bonusOf(id) ?? {}, this.session.foster?.bonusOf(id) ?? {}, this.session.pets?.bonusOf(id) ?? {}, this.session.bonds?.bonusOf(id) ?? {}, this.session.arena?.bonusOf() ?? {}), traits.self),
       skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),

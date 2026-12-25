@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { FORM_CARD, MATE, VETERAN } from './fixtures.js';
-import { Reader, readRole } from './game-client.js';
+import { Reader, readAllFighters, readRole } from './game-client.js';
 import { newPlayer, reloadWith, saved } from './game-player.js';
 
 const state = () => JSON.parse(sql("SELECT data FROM character_features WHERE feature = 'transform'").get().data);
@@ -60,10 +60,24 @@ describe('biến hình', () => {
     const c = await player({ silver: 5000, form: { level: 2 } });
     c.send(C2S.TRANSFORM_USE, { type: 1, app: 5002 });
     assert.equal(await look(c), 500);
+    const [main] = readAllFighters(await c.expect(S2C.ALL_FIGHTERS));
+    assert.deepEqual([main.id, main.appr], [1, 500], 'bảng Nhân vật đổi ngay lúc biến hình');
     assert.equal(saved('naruto').silver, 4000);
     assert.equal(sql('SELECT boost_id FROM character_boosts').get().boost_id, 5070);
     const again = await reloadWith(c, 'naruto', () => {});
-    assert.equal(readRole(again.role).appr, 500);
+    const role = readRole(again.role);
+    assert.deepEqual([role.appr, role.fighters[0].appr], [500, 500], 'thanh trạng thái và bảng Nhân vật');
+  });
+
+  it('hủy biến hình thì bản đồ và bảng Nhân vật về lại hình gốc', async () => {
+    const c = await player({ silver: 5000, form: { level: 2 } });
+    const { appr } = readRole(c.role);
+    c.send(C2S.TRANSFORM_USE, { type: 1, app: 5002 });
+    assert.equal(await look(c), 500);
+    await c.expect(S2C.ALL_FIGHTERS);
+    c.send(C2S.CLEAR_BOOST, { id: 5070 });
+    assert.equal(await look(c), appr);
+    assert.equal(readAllFighters(await c.expect(S2C.ALL_FIGHTERS))[0].appr, appr);
   });
 
   it('hình Akatsuki cần thẻ; tiến hóa thì dùng mãi mãi', async () => {
