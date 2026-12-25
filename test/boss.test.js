@@ -156,6 +156,21 @@ describe('boss thế giới', () => {
     assert.equal(saved('naruto').arcana, 275);
   });
 
+  it('thua boss thì kể phần thưởng, vì bảng thua của client không hiện', async () => {
+    let c = await player();
+    await arrive(c);
+    c = await reloadWith(c, 'naruto', () => change({ team: { 1: 0.01 } }));
+    await ask(c, '@desert_enter');
+    await c.json(S2C.SCENE_INFO);
+    const { info } = await poll(c);
+    const { result, award } = await fight(c, info);
+    assert.notEqual(result, 0);
+    c.send(C2S.BATTLE_CANCEL);
+    const { title, tell } = await c.json(S2C.MESSAGE_BOX);
+    assert.equal(title, 'Thưởng theo sát thương');
+    assert.ok(tell.includes(`${award.silver} bạc`), tell);
+  });
+
   it('hạ boss thì nhận thưởng lớn, boss không còn trên bản đồ', async () => {
     let c = await player();
     await arrive(c);

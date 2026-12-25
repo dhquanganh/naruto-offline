@@ -252,7 +252,7 @@ export class Arena {
     const fame = this.#earnFame(level * 20) + (wanted ? this.#wantedFame : 0) + (last ? this.#sweepFame : 0);
     const { items } = session.game.data;
     const drops = [[POTION, 0.25], [250_095, 0.1]].filter(([, odds]) => this.random() < odds).map(([id]) => ({ item: items.get(id), count: 1 })).filter((i) => i.item);
-    return { reward: { exp: monsterReward({ level }).exp, silver: 150 * level, fame }, items: [...drops, ...coins] };
+    return { reward: { exp: monsterReward({ level }).exp, silver: 150 * level, fame }, items: [...coins, ...drops] };
   }
 
   /** Uy danh từ đấu trường có trần mỗi ngày. */

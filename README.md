@@ -2,7 +2,7 @@
 
 Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
-**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, 11 phó bản tinh anh, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, nguyên bảo và VIP, tinh lực, 7 chiến dịch, boss Hoang mạc và Akatsuki, phó bản ẩn 8 chương, Đại hải trình (hộ tống tìm kho báu), 96 thành tựu, đấu trường 500 bot, tháp 100 tầng, bát môn, biến hình, linh thú, nông trại, ràng buộc, kết ấn, bồi dưỡng, rút thẻ, việc và quà hằng ngày, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
+**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, 11 phó bản tinh anh, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, nguyên bảo và VIP, tinh lực, 7 chiến dịch, boss Hoang mạc và Akatsuki, phó bản ẩn 8 chương, Đại hải trình (hộ tống tìm kho báu), 96 thành tựu, đấu trường 500 bot, sự kiện hằng tuần, ngày lễ và hai quỹ, tháp 100 tầng, bát môn, biến hình, linh thú, nông trại, ràng buộc, kết ấn, bồi dưỡng, rút thẻ, việc và quà hằng ngày, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
 **Không làm được một mình:** bang hội, bang chiến, đấu liên server, bạn bè. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Chơi trên Windows
@@ -20,7 +20,7 @@ Từ lần sau chỉ cần bấm đúp. Giữ cửa sổ lệnh mở khi chơi, 
 
 Mật khẩu ở đây nên khác mật khẩu ở server thật. Muốn chơi lại server thật thì mở `C:\Windows\System32\drivers\etc\hosts` bằng Notepad quyền quản trị, xóa dòng `127.0.0.1 www.narutoinfinity.online`, rồi mở launcher như bình thường.
 
-Cache chỉ có những gì bạn từng mở trong game. Nhân vật, bản đồ hay kỹ năng chưa từng xem sẽ thiếu hình.
+Cache chỉ có những gì bạn từng mở trong game. Nhân vật, bản đồ hay kỹ năng chưa từng xem sẽ thiếu hình: quái thiếu hình đi bộ hiện thành quả trứng trên bản đồ, chạm vào vẫn đánh được.
 Không đưa file game lên GitHub: chúng có bản quyền, và cache có thể chứa thông tin đăng nhập.
 
 ### Chạy từng bước bằng tay
@@ -84,6 +84,18 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 - **Chiêu mộ:** Đội hình → *Recruit partner*, 67 nhân vật: 59 người bảng gốc cho chiêu mộ thẳng, từ Ebisu tới Madara Lục Đạo, và 8 người mở khóa nhờ phó bản tinh anh. Điều kiện giữ nguyên: cấp, tiền, thẻ, và người cấp cao thì phải có sẵn đồng đội khác ở một bậc nào đó. Thẻ mua ở *Shop* hoặc nhận khi thắng chính người đó ở bãi luyện tập.
 - **Thăng cấp nhẫn giả:** cũng trong bảng Chiêu mộ, cần *uy danh*, *số thẻ* và cuộn thăng cấp, đều có ở bãi luyện tập.
 - **Đội hình:** ba người ra trận lần lượt theo số vị trí, người trước gục thì người sau vào.
+
+## Mở các bảng ở đâu
+
+| Muốn mở | Bấm vào |
+| --- | --- |
+| Phó bản tinh anh, chiến dịch (dòng *Đồng hành*), phó bản ẩn (dòng *Phó bản*), tháp, Đại hải trình, Con đường Hokage (dòng *Hành trình nhẫn giả*), điểm danh | *Daily system*, biểu tượng đầu tiên ở hàng dưới, góc trên bên phải |
+| Đấu trường, mèo chiêu tài, chiêu mộ, giờ boss | bốn biểu tượng tiếp theo cùng hàng: phi tiêu, mèo, Kakashi, đồng hồ |
+| Hệ số nhân ngày lễ, quỹ trưởng thành, quỹ ngày lễ, gói VIP, quà online, quà bảy ngày | hàng trên, từ trái sang phải |
+| Câu lạc bộ Nhẫn giả | ba nút *Recruit Ninja* ở cuối bảng Chiêu mộ |
+| Kết ấn | *Skill* > *Get Secret Art* |
+| Nông trại | *Social* > *Farm* |
+| Ngọc, cường hóa, kỹ năng, linh thú, bát môn, ràng buộc | hàng dưới cùng; từ cấp 80 gom vào nút *Ability* |
 
 ## Tiền, VIP và tinh lực
 

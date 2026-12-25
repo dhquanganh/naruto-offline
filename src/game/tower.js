@@ -80,7 +80,7 @@ export class Tower {
       else if (id === ARCANA) reward.arcana = count;
       else if (session.game.data.items.has(id)) items.push({ item: session.game.data.items.get(id), count });
     }
-    items.push(...(session.festival?.coins(COINS.TOWER + (this.state.floor % 10 === 0 ? COINS.BOSS_ROUND : 0)) ?? []));
+    items.unshift(...(session.festival?.coins(COINS.TOWER + (this.state.floor % 10 === 0 ? COINS.BOSS_ROUND : 0)) ?? []));
     return { reward, items };
   }
 

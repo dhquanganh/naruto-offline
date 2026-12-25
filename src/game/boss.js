@@ -176,6 +176,7 @@ export class BossEvent {
     const startHp = Object.fromEntries(this.#team().map((f) => [f.id, f.hp]));
     if (Object.values(startHp).every((hp) => hp <= 0)) return undefined;
     const before = boss.hp;
+    let spoils;
     return session.fight({
       foes: [{ data: { ...bossStats(this.#data(boss), session.team.strength), hp: boss.maxHp, startHp: boss.hp } }],
       background: session.place.map.background,
@@ -184,10 +185,22 @@ export class BossEvent {
       },
       always: true,
       maxTurns: MAX_TURNS,
-      spoils: (battle) => this.#spoils(boss, before - battle.teams.blue[0].hp),
+      spoils: (battle) => {
+        spoils = this.#spoils(boss, before - battle.teams.blue[0].hp);
+        return spoils;
+      },
       won: (battle) => this.#after(boss, battle),
-      lost: (battle) => this.#after(boss, battle),
+      lost: (battle) => {
+        this.#tellSpoils(spoils);
+        this.#after(boss, battle);
+      },
     });
+  }
+
+  /** Thua thì client không hiện phần thưởng, nên phải kể ra. */
+  #tellSpoils({ reward: { exp, silver, fame }, items }) {
+    const list = [`${exp} kinh nghiệm`, `${silver} bạc`, `${fame} uy danh`, ...items.map(({ item, count }) => `${count} ${item.name.replace(/<[^>]*>/g, '').trim()}`)];
+    this.session.notifyLater('Thưởng theo sát thương', `Bạn nhận được ${list.join(', ')}.`);
   }
 
   /** Thưởng theo phần máu vừa đánh mất: cả con boss đáng giá bằng 25 trận cùng cấp. */

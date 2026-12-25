@@ -60,7 +60,11 @@ export class HiddenRaids {
   }
 
   #drops = (difficulty) => this.#items(DROPS.slice(0, difficulty + 1).flatMap((d) => d.also ?? []).concat([DROPS[difficulty].ticket]));
-  #roll = ({ chapter, difficulty, index }, first) => [...this.#drops(difficulty).filter(() => first || this.random() < DROP_CHANCE), ...(this.session.festival?.coins(COINS.RAID + (index === chapter.difficulties[difficulty].length - 1 ? COINS.BOSS_ROUND : 0)) ?? [])];
+  /** Tiền sự kiện đứng đầu: bảng kết quả trận chỉ hiện bốn món, kể cả bạc và kinh nghiệm. */
+  #roll = ({ chapter, difficulty, index }, first) => [
+    ...(this.session.festival?.coins(COINS.RAID + (index === chapter.difficulties[difficulty].length - 1 ? COINS.BOSS_ROUND : 0)) ?? []),
+    ...this.#drops(difficulty).filter(() => first || this.random() < DROP_CHANCE),
+  ];
 
   #fullPrize(sections, difficulty) {
     const level = this.#levelOf(sections.at(-1));

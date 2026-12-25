@@ -89,6 +89,7 @@ describe('Quỹ trưởng thành và Quỹ ngày lễ', () => {
     c.send(C2S.FUND, { type: 1 });
     const offer = new Reader(await c.expect(S2C.FUND_OFFERS));
     assert.deepEqual([offer.int(), offer.int()], [1, 2]);
+    await c.expect(S2C.FUND_OFFERS); // gửi nhắc lại, vì client bỏ qua gói tới trước khi tải xong giao diện
     c.send(C2S.FUND_BUY, { type: 1, prizetype: 2 }); // không đủ tiền
     c.send(C2S.FUND_BUY, { type: 1, prizetype: 1 });
     const r = new Reader(await c.expect(S2C.FUND_PRIZES));
