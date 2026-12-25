@@ -18,7 +18,7 @@ Game mở trong **client riêng** (*Naruto Offline*), không dùng cửa sổ c�
 
 - **Launcher gốc:** chỉ cần để lấy file game và Flash, không bị sửa gì. Kéo file `NarutoInfinityClient.exe` thả vào cửa sổ (tự tìm nếu launcher nằm cạnh thư mục này). Đường dẫn được nhớ trong `launcher-path.txt`, xóa file đó để chọn lại.
 - **File game:** cần **cả hai nguồn**. Phần lấy từ cache của launcher là tự động. Phần còn lại, gồm bản đồ làng và màn hình tạo nhân vật, thì bạn kéo thư mục `cdn_rus` (trong `swf_cache`) thả vào.
-- **Client riêng:** tự tải Electron (75 MB) rồi dựng vào `build/client`, khoảng 170 MB.
+- **Client riêng:** tự tải Electron (75 MB) rồi dựng vào `build/client`, khoảng 210 MB.
 
 Từ lần sau chỉ cần bấm đúp. Giữ cửa sổ lệnh mở khi chơi, nó tự đóng khi bạn thoát game. Đăng nhập được client nhớ lại; tài khoản và nhân vật vẫn nằm trong `data/game.db`.
 
