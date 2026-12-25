@@ -9,7 +9,7 @@ process.env.NODE_ENV = 'test';
 export const PASSWORD = 'mat-khau-dai-1';
 
 /** Xóa mọi tài khoản. Phiên và nhân vật bị xóa theo. */
-export const clearDb = () => sql('DELETE FROM users').run();
+export const clearDb = () => ['users', 'world_state'].forEach((table) => sql(`DELETE FROM ${table}`).run());
 
 /** Chạy app thật trên cổng ngẫu nhiên, với database riêng bị xóa khi xong. */
 export async function startTestServer() {

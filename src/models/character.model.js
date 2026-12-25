@@ -32,6 +32,9 @@ export function create({ ownerId, name, heroId, sex }) {
 
 export const findByOwner = (ownerId) => toCharacter(sql('SELECT * FROM characters WHERE owner_id = ?').get(ownerId));
 
+/** Mọi nhân vật của những tài khoản không bị khóa. */
+export const listActive = () => sql('SELECT c.* FROM characters c JOIN users u ON u.id = c.owner_id WHERE u.disabled = 0').all().map(toCharacter);
+
 // Luôn kèm owner_id, để người này không xóa được nhân vật của người khác.
 export const remove = (ownerId, id) =>
   sql('DELETE FROM characters WHERE id = ? AND owner_id = ?').run(id, ownerId).changes === 1;

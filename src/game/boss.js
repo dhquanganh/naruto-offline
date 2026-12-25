@@ -1,13 +1,12 @@
 import { DID } from './activity.js';
 import * as msg from './boss-messages.js';
-import { BOSS_EVENTS, BOSS_LEVELS, FLEE_AT, OPEN_LEVEL, PRICE, SUMMON_MINUTES } from './data/boss.js';
+import { BOSS_EVENTS, OPEN_LEVEL, PRICE } from './data/boss.js';
 import { COINS, JADES } from './data/festival.js';
 import { TOWN } from './data/world.js';
-import { today } from './features.js';
-import { bossRateHp, bossStats, monsterReward } from './formulas.js';
+import { monsterReward } from './formulas.js';
 import * as sceneMsg from './messages.js';
+import { WorldBoss } from './world-boss.js';
 
-const MINUTE = 60_000;
 const REVIVE_MS = 30_000;
 const POTION_MS = 60_000;
 const JUMP_MS = 15_000;
@@ -20,54 +19,33 @@ const MAX_TURNS = 2000; // đánh tới khi một bên gục; chỉ để chặn
 const WATCH_MS = 20_000;
 const clock = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 
-/** Một sự kiện boss của một người chơi (xem data/boss.js): máu boss và máu cả đội giữ nguyên giữa các trận. */
+/** Phần của lượt này mà mỗi người một khác. team: phần máu còn lại của từng nhẫn giả. */
+const fresh = (key) => ({ key, team: {}, cheers: 0, reviveAt: 0, potionAt: 0, jumpAt: 0 });
+
+/** Một người chơi tham gia boss thế giới. Boss và bảng sát thương là của chung cả server, xem world-boss.js; máu đội, thuốc, hồi sinh là của riêng. */
 export class BossEvent {
-  constructor(session, key, { now = () => new Date(), random = Math.random } = {}) {
-    Object.assign(this, { session, key, now, random, rules: BOSS_EVENTS[key], game: session.game, features: session.features });
+  constructor(session, key, { now, random = Math.random } = {}) {
+    const world = now ? new WorldBoss(session.game, key, { now }) : session.game.worldBoss(key);
+    Object.assign(this, { session, key, random, world, now: world.now, rules: BOSS_EVENTS[key], game: session.game, features: session.features, shown: '' });
     this.feature = `boss:${key}`;
-    this.state = this.features.get(this.feature, { key: '', bosses: [] });
-    this.windows = this.game.data.timetable.filter((w) => w.mapId === this.rules.mapId);
+    this.state = this.features.get(this.feature, fresh(''));
     this.answers = { enter: `@${key}_enter`, call: `@${key}_call`, close: '@close' };
   }
 
   #save = () => this.features.set(this.feature, this.state);
   #time = () => this.now().getTime();
   #left = (until) => Math.max(0, Math.ceil((until - this.#time()) / 1000));
-  #data = (boss) => this.game.data.bossById.get(boss.id);
 
-  /** Lượt đang mở: { key, until, names }, hoặc null. */
-  #window() {
-    const now = this.now();
-    const minutes = now.getHours() * 60 + now.getMinutes();
-    const open = this.windows.find((w) => minutes >= w.from && minutes < w.to);
-    if (open) return { key: `${today()}@${open.from}`, until: now.getTime() + (open.to - minutes) * MINUTE - now.getSeconds() * 1000, names: open.name };
-    const { summon } = this.state;
-    return summon && summon.until > now.getTime() ? summon : null;
-  }
+  get isOpen() { return Boolean(this.world.window()); }
 
-  get isOpen() { return Boolean(this.#window()); }
-
-  /** Những boss được nhắc tên trong một dòng của lịch. */
-  #bossesOf(names) {
-    const { bosses } = this.game.data;
-    const [low, high] = BOSS_LEVELS;
-    const level = Math.min(high, Math.max(low, this.session.character.level));
-    const all = [...bosses.values()].map((family) => family.get(level) ?? [...family.values()].at(-1));
-    const named = all.filter((b) => names.toLowerCase().includes(b.name.toLowerCase()));
-    if (named.length) return named;
-    const usual = all.filter((b) => this.rules.defaultBosses.some((name) => b.name.startsWith(name)));
-    return usual.length ? usual : all.slice(0, 1);
-  }
-
-  /** Bắt đầu lượt boss mới nếu lượt này chưa có. */
-  #begin({ key, names }) {
-    if (this.state.key === key) return;
-    const bosses = this.#bossesOf(names).map((data, i) => {
-      const hp = Math.round(bossStats(data, this.session.team.strength).hp * this.rules.toughness);
-      return { id: data.id, hp, maxHp: hp, spot: i, paid: false };
-    });
-    this.state = { ...this.state, key, bosses, damage: 0, team: {}, cheers: 0, reviveAt: 0, potionAt: 0, jumpAt: 0 };
-    this.#save();
+  /** Boss của lượt đang mở, null nếu ngoài giờ. Sang lượt mới thì phần riêng của người chơi cũng bắt đầu lại. */
+  #round() {
+    const round = this.world.round(this.session);
+    if (round && this.state.key !== round.key) {
+      this.state = fresh(round.key);
+      this.#save();
+    }
+    return round;
   }
 
   // ---- Báo giờ ----
@@ -76,7 +54,9 @@ export class BossEvent {
   watch() {
     let was = this.isOpen;
     this.#announce(was);
+    this.collect();
     this.watcher = setInterval(() => {
+      this.collect();
       const open = this.isOpen;
       if (open === was) return;
       was = open;
@@ -100,15 +80,16 @@ export class BossEvent {
     if (session.character.level < OPEN_LEVEL) return session.notify('Chưa đủ cấp', `${this.rules.name} mở từ cấp ${OPEN_LEVEL}.`);
     if (command === answers.enter) return this.enter();
     if (command === answers.call) return this.summon();
-    const open = this.#window();
+    const open = this.world.window();
     const called = this.features.used(this.#callKey) > 0;
     const options = [
       open && { label: 'Vào đánh', command: answers.enter },
       !open && !called && { label: 'Triệu hồi boss ngay', command: answers.call },
       { label: 'Để sau', command: answers.close },
     ].filter(Boolean);
-    const hours = this.windows.map((w) => clock(w.from)).join(', ');
-    const tell = open ? `Boss đang ở ${this.rules.name}. Còn ${Math.ceil(this.#left(open.until) / 60)} phút.`
+    const hours = this.world.windows.map((w) => clock(w.from)).join(', ');
+    const { key, champion } = this.world.state;
+    const tell = open ? `Boss đang ở ${this.rules.name}. Còn ${Math.ceil(this.#left(open.until) / 60)} phút.${key === open.key ? ` Sức boss theo ${champion.name}, người mạnh nhất server.` : ''}`
       : `${this.rules.name} mở mỗi ngày lúc ${hours}. ${called ? 'Hôm nay ngươi đã triệu hồi rồi.' : 'Ngươi có thể tự triệu hồi thêm một lần mỗi ngày.'}`;
     return { tell, options };
   }
@@ -116,21 +97,16 @@ export class BossEvent {
   get #callKey() { return `bossCall:${this.key}`; }
 
   summon() {
-    if (this.#window() || this.features.used(this.#callKey)) return;
+    if (this.isOpen || this.features.used(this.#callKey)) return;
     this.features.use(this.#callKey);
-    const days = Math.floor(this.#time() / (24 * 60 * MINUTE));
-    const names = this.windows[days % this.windows.length]?.name ?? '';
-    this.state.summon = { key: `${today()}@call`, until: this.#time() + SUMMON_MINUTES * MINUTE, names };
-    this.#save();
+    this.world.summon();
     this.enter();
   }
 
   enter() {
     const { session } = this;
     if (session.character.level < OPEN_LEVEL) return session.notify('Chưa đủ cấp', `${this.rules.name} mở từ cấp ${OPEN_LEVEL}.`);
-    const open = this.#window();
-    if (!open) return session.notify('Chưa tới giờ', `${this.rules.name} mở lúc ${this.windows.map((w) => clock(w.from)).join(', ')}. Gặp Ibiki ở Làng Lá để tự triệu hồi.`);
-    this.#begin(open);
+    if (!this.#round()) return session.notify('Chưa tới giờ', `${this.rules.name} mở lúc ${this.world.windows.map((w) => clock(w.from)).join(', ')}. Gặp Ibiki ở Làng Lá để tự triệu hồi.`);
     this.#achieve('desert');
     return session.enterPlace(this.rules.place);
   }
@@ -139,16 +115,21 @@ export class BossEvent {
 
   get #here() { return this.session.place?.event === this.key; }
 
-  placeEntered(place) {
-    this.#showBosses(place);
+  placeEntered() {
+    this.shown = '';
     this.send();
   }
 
-  #showBosses(place = this.session.place) {
+  /** Vẽ lại boss trên bản đồ nếu có con vừa chết hoặc vừa đổi chỗ, có thể là do người khác đánh. */
+  #showBosses({ key, bosses }) {
+    const alive = bosses.map((boss, i) => ({ ...boss, i })).filter((b) => b.hp > 0);
+    const shown = JSON.stringify([key, alive.map((b) => [b.i, b.spot])]);
+    if (shown === this.shown) return;
+    this.shown = shown;
     const { spots } = this.rules;
-    const area = place.map.connected(place.spawn);
-    this.session.showSquads(this.state.bosses.map((boss, i) => ({ ...boss, i })).filter((b) => b.hp > 0)
-      .map((b) => ({ data: this.#data(b), at: place.map.nearest(spots[b.spot % spots.length], area), bossIndex: b.i })));
+    const { map, spawn } = this.session.place;
+    const area = map.connected(spawn);
+    this.session.showSquads(alive.map((b) => ({ data: this.world.dataOf(b), at: map.nearest(spots[b.spot % spots.length], area), bossIndex: b.i })));
   }
 
   /**
@@ -163,16 +144,18 @@ export class BossEvent {
     this.#save();
   }
 
-  send() {
+  /** Gửi tình hình mới nhất, gồm cả phần do người khác vừa đánh. */
+  send(round = this.#round()) {
     const { state, session } = this;
-    if (!state.bosses.length) return;
+    if (!round) return;
     this.#rest();
+    this.#showBosses(round);
     const shown = [...session.monsters.values()];
-    state.bosses.forEach((boss, i) => {
+    round.bosses.forEach((boss, i) => {
       const { x, y } = shown.find((m) => m.bossIndex === i) ?? session.position;
       session.send(msg.bossInfo({ no: i + 1, id: boss.id, x, y, hp: boss.hp, maxHp: boss.maxHp }));
     });
-    session.send(msg.bossDamage(session.character.name, state.damage, state.bosses.reduce((sum, b) => sum + b.maxHp, 0)));
+    session.send(msg.bossDamage(this.world.damageOf(round, session.character.id), round.bosses.reduce((sum, b) => sum + b.maxHp, 0), this.world.ranking(round)));
     session.send(msg.bossTeam(this.#team()));
     session.send(msg.bossTimers({ potion: this.#left(state.potionAt), jump: this.#left(state.jumpAt), revive: this.#left(state.reviveAt) }));
   }
@@ -185,15 +168,18 @@ export class BossEvent {
 
   fight(monster) {
     const { session, state } = this;
-    if (!this.#window()) return this.#close();
-    const boss = state.bosses[monster.bossIndex];
+    const round = this.#round();
+    if (!round) return this.#close();
+    const index = monster.bossIndex;
+    const boss = round.bosses[index];
     this.#rest();
-    if (state.reviveAt || !boss || boss.hp <= 0) return this.send();
+    if (state.reviveAt || !boss || boss.hp <= 0) return this.send(round);
     const startHp = Object.fromEntries(this.#team().map((f) => [f.id, f.hp]));
-    const before = boss.hp;
+    const dealt = (battle) => boss.hp - battle.teams.blue[0].hp;
+    const after = (battle) => this.#after({ key: round.key, index, damage: dealt(battle) }, battle);
     let spoils;
     return session.fight({
-      foes: [{ data: { ...bossStats(this.#data(boss), session.team.strength), hp: boss.maxHp, startHp: boss.hp, rateHp: bossRateHp(boss.maxHp) } }],
+      foes: [{ data: this.world.statsOf(boss, round) }],
       background: session.place.map.background,
       red: (spec) => startHp[spec.battleId] > 0 && {
         ...spec, startHp: startHp[spec.battleId], attack: spec.attack.map((v) => v + CHEER.attack * state.cheers), specialAttack: spec.specialAttack + CHEER.specialAttack * state.cheers,
@@ -201,13 +187,13 @@ export class BossEvent {
       always: true,
       maxTurns: MAX_TURNS,
       spoils: (battle) => {
-        spoils = this.#spoils(boss, before - battle.teams.blue[0].hp);
+        spoils = this.#spoils(boss, dealt(battle));
         return spoils;
       },
-      won: (battle) => this.#after(boss, battle),
+      won: after,
       lost: (battle) => {
         this.#tellSpoils(spoils);
-        this.#after(boss, battle);
+        after(battle);
       },
     });
   }
@@ -221,7 +207,7 @@ export class BossEvent {
   /** Thưởng theo phần máu vừa đánh mất: cả con boss đáng giá bằng 25 trận cùng cấp. */
   #spoils(boss, damage) {
     const share = (Math.max(0, damage) / boss.maxHp) * 25 * this.rules.toughness;
-    const { exp, silver, fame } = monsterReward({ level: this.#data(boss).level });
+    const { exp, silver, fame } = monsterReward({ level: this.world.dataOf(boss).level });
     const reward = { exp: Math.round(exp * share), silver: Math.round(silver * share), fame: Math.round(fame * share) };
     return { reward: this.session.holiday?.boost(this.key, reward) ?? reward, items: this.session.festival?.coins(COINS.BOSS) ?? [] };
   }
@@ -236,31 +222,44 @@ export class BossEvent {
     this.session.achievements?.count(key);
   }
 
-  #after(boss, battle) {
-    const { session, state } = this;
-    const percent = () => (boss.hp / boss.maxHp) * 100;
-    const was = percent();
-    const [foe] = battle.teams.blue;
-    state.damage += boss.hp - foe.hp;
-    if (this.key === 'desert') session.achievements?.best('shukakuDamage', Math.floor((state.damage / boss.maxHp) * 100));
-    boss.hp = foe.hp;
+  /** hunt: { key, index, damage } của trận vừa xong. */
+  #after(hunt, battle) {
+    const { session, state, world } = this;
+    const { character } = session;
+    const hit = world.hit({ ...hunt, character });
     for (const id of Object.keys(state.team)) if (!session.team.has(Number(id))) delete state.team[id];
     for (const f of battle.teams.red) state.team[f.id] = f.hp / f.maxHp;
-    this.#rest();
-    const fled = FLEE_AT.find((mark) => was > mark && percent() <= mark);
-    if (boss.hp <= 0) this.#killed(boss);
-    else if (fled) {
-      boss.spot += state.bosses.length;
-      session.notifyLater('Boss bỏ chạy', `Máu boss xuống dưới ${fled}%. Hắn dùng nhẫn thuật không gian để trốn sang chỗ khác.`);
-    }
     this.#save();
+    if (hit) {
+      const { boss, killed, fled } = hit;
+      if (this.key === 'desert') session.achievements?.best('shukakuDamage', Math.floor((world.damageOf(world.state, character.id) / boss.maxHp) * 100));
+      if (fled) session.notifyLater('Boss bỏ chạy', `Máu boss xuống dưới ${fled}%. Hắn dùng nhẫn thuật không gian để trốn sang chỗ khác.`);
+      for (const other of this.game.players()) if (other !== session) other[this.key]?.seeHit(killed);
+    }
     session.activity?.record(DID.BOSS);
-    this.#showBosses();
+    this.collect();
     session.sendProgress();
     this.send();
   }
 
-  #killed(boss) {
+  /** Người khác vừa đánh boss xong. Đang trong trận thì thôi, đánh xong sẽ tự cập nhật. */
+  seeHit(killed) {
+    if (this.session.battle) return;
+    if (killed) this.collect();
+    if (this.#here) this.send();
+  }
+
+  /** Nhận thưởng những boss đã bị hạ mà mình có góp sát thương, kể cả bị hạ lúc mình không ở trong game. */
+  collect() {
+    const { session } = this;
+    if (session.battle) return;
+    for (const boss of this.world.claim(session.character.id)) {
+      this.#reward(boss);
+      if (boss.killer !== session.character.name) session.notifyLater('Boss đã bị hạ', `${boss.killer} tung đòn cuối hạ ${this.world.dataOf(boss).name}. Bạn có góp sát thương nên cũng được thưởng.`);
+    }
+  }
+
+  #reward(boss) {
     const { session, rules, random } = this;
     const { items } = this.game.data;
     const { fixed, pick, pickCount = 1 } = rules.loot;
@@ -279,7 +278,7 @@ export class BossEvent {
   /** Thẻ biến hình thành chính boss này, nếu game có. */
   #cardOf(boss) {
     const { transforms } = this.game.data;
-    return transforms.forms.get(this.#data(boss).appr)?.card;
+    return transforms.forms.get(this.world.dataOf(boss).appr)?.card;
   }
 
   #close() {
@@ -334,7 +333,9 @@ export class BossEvent {
   /** Client hỏi đều đặn khi đang ở trên bản đồ của boss; cũng là lúc kiểm tra hết giờ. */
   poll() {
     if (!this.#here || this.session.battle) return;
-    if (!this.#window()) return void this.#close();
-    this.send();
+    const round = this.#round();
+    if (!round) return void this.#close();
+    this.collect();
+    this.send(round);
   }
 }

@@ -10,16 +10,8 @@ import { QUESTS } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { MAX_LEVEL, expToNext } from './formulas.js';
 import { BAG_SIZE, STORE_SIZE } from './item-messages.js';
+import { offlineSession } from './offline-session.js';
 import { QuestLog } from './quest-log.js';
-import { Features } from './features.js';
-import { Bonds } from './bonds.js';
-import { Foster } from './foster.js';
-import { Kekkei } from './kekkei.js';
-import { Gates } from './gates.js';
-import { Pets } from './pets.js';
-import { Transform } from './transform.js';
-import { Team } from './team.js';
-import { Wallet } from './wallet.js';
 
 const MAIN_QUESTS = QUESTS.filter((q) => q.main);
 const STAGE_ORDER = [...STAGES.keys()];
@@ -49,17 +41,7 @@ export class GameMaster {
     const status = this.status(userId);
     if (status === 'playing') return this.game.sessionOf(userId);
     if (status === 'entering') refuse(409, 'ENTERING_GAME', 'Tài khoản đang vào game, hãy thử lại sau vài giây');
-    const session = { character: this.#characterOf(userId), game: this.game, send() {}, notify() {}, sendProgress() {}, appearanceMayChange() {}, story: null, elites: null };
-    session.features = new Features(session.character.id);
-    session.wallet = new Wallet(session);
-    session.gates = new Gates(session);
-    session.kekkei = new Kekkei(session);
-    session.team = new Team(session);
-    session.transform = new Transform(session);
-    session.foster = new Foster(session);
-    session.pets = new Pets(session);
-    session.bonds = new Bonds(session);
-    return session;
+    return offlineSession(this.game, this.#characterOf(userId));
   }
 
   // ---- Xem ----

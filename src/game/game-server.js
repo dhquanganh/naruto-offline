@@ -19,6 +19,7 @@ import { planPace } from './pace.js';
 import { Recruitable } from './recruitable.js';
 import { PlayerSession } from './player-session.js';
 import { TicketStore } from './tickets.js';
+import { WorldBoss } from './world-boss.js';
 
 const POLICY_REQUEST = Buffer.from('<policy-file-request/>\0');
 const LOGIN_TIMEOUT_MS = 30_000;
@@ -53,6 +54,7 @@ export class GameServer {
   #sessions = new Map();
   #connections = new Map();
   #catalog = null;
+  #worldBosses = {};
 
   /** clock: giờ dùng cho sự kiện hằng tuần và ngày lễ; test đặt cố định để kết quả không đổi theo ngày chạy. */
   constructor({ data, resourceDir, places, allowedHosts, onUnknown = () => {}, clock = Date.now }) {
@@ -164,6 +166,15 @@ export class GameServer {
     this.#catalog ??= buildCatalog(this);
     return this.#catalog;
   }
+
+  /** Boss thế giới của cả server. */
+  worldBoss(key) {
+    this.#worldBosses[key] ??= new WorldBoss(this, key);
+    return this.#worldBosses[key];
+  }
+
+  /** Phiên của những người đang chơi. */
+  players = () => [...this.#sessions.values()].filter((s) => s.team && s.position);
 
   /** Phiên chơi đang mở của một tài khoản, null nếu không chơi. */
   sessionOf = (userId) => this.#sessions.get(userId) ?? null;

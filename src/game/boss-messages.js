@@ -5,10 +5,11 @@ import { S2C } from './commands.js';
 export const bossInfo = ({ no, id, x, y, hp, maxHp }) => [S2C.BOSS_INFO, { fighterId: id, x, y, hp, maxhp: maxHp, alive: hp > 0, boss: no }];
 /** Hiện hay ẩn nút sự kiện Akatsuki. */
 export const hideoutOpen = (open) => [S2C.HIDEOUT_OPEN, new BinaryWriter().bool(open).end()];
-/** Bảng sát thương chỉ có chính người chơi. */
-export function bossDamage(name, damage, maxHp) {
-  const rate = Math.round((damage / maxHp) * 100);
-  return [S2C.BOSS_DAMAGE, { damage, rate, billboard: damage ? [{ name, damage, rate }] : [] }];
+const RANKS_SHOWN = 10;
+/** damage: của chính người chơi. ranking: [{ name, damage }] của mọi người đã đánh, cao nhất đứng đầu. */
+export function bossDamage(damage, maxHp, ranking) {
+  const rate = (value) => Math.round((value / maxHp) * 10_000) / 100;
+  return [S2C.BOSS_DAMAGE, { damage, rate: Math.round(rate(damage)), billboard: ranking.slice(0, RANKS_SHOWN).map((h) => ({ name: h.name, damage: h.damage, rate: rate(h.damage) })) }];
 }
 export const bossTeam = (team) => [S2C.BOSS_TEAM, { hps: team.map((f) => ({ id: f.pos, hp: f.hp, maxHp: f.maxHp })) }];
 /** Số giây còn phải chờ của từng nút. */

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
+import * as worldModel from '../src/models/world.model.js';
 import { BossEvent } from '../src/game/boss.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { COINS } from '../src/game/data/festival.js';
@@ -43,6 +44,9 @@ async function fight(c, { x, y }) {
   const { award } = await c.json(S2C.AWARD);
   return { start, award, ...readBattle(await c.expect(S2C.BATTLE_DATA)).result };
 }
+/** Boss chung của cả server. */
+const world = () => server.game.worldBoss('desert').state;
+const changeBoss = (data) => worldModel.save('boss:desert', { ...world(), bosses: world().bosses.map((b) => ({ ...b, ...data })) });
 const change = (data) => sql("UPDATE character_features SET data = ? WHERE feature = 'boss:desert'").run(JSON.stringify({ ...state(), ...data }));
 
 describe('boss thế giới', () => {
@@ -93,11 +97,11 @@ describe('boss thế giới', () => {
     await c.expect(S2C.CLOSE_NPC_DIALOG);
   });
 
-  it('hoang mạc là Shukaku, Akatsuki là cặp ghi trong lịch, đều theo cấp người chơi', () => {
+  it('hoang mạc là Shukaku, Akatsuki là cặp ghi trong lịch, đều theo cấp người mạnh nhất', () => {
     const names = ([key, time]) => {
       const event = new BossEvent(session(60), key, { now: time });
       event.enter();
-      return event.state.bosses.map((b) => server.game.data.bossById.get(b.id)).map((b) => `${b.name} ${b.level}`);
+      return event.world.state.bosses.map((b) => server.game.data.bossById.get(b.id)).map((b) => `${b.name} ${b.level}`);
     };
     assert.deepEqual([['desert', at(9, 10)], ['akatsuki', at(14, 10)]].map(names), [['Shukaku 60'], ['Deidara 60', 'Sasori 60']]);
   });
@@ -233,7 +237,7 @@ describe('boss thế giới', () => {
   it('hạ boss thì nhận thưởng lớn, boss không còn trên bản đồ', async () => {
     let c = await player();
     await arrive(c);
-    c = await reloadWith(c, 'naruto', () => change({ bosses: state().bosses.map((b) => ({ ...b, hp: 5 })) }));
+    c = await reloadWith(c, 'naruto', () => changeBoss({ hp: 5 }));
     await ask(c, '@desert_enter');
     await c.json(S2C.SCENE_INFO);
     const { info } = await poll(c);
@@ -245,6 +249,61 @@ describe('boss thế giới', () => {
     assert.ok(coins() - before >= COINS.BOSS_KILL, `được ${coins() - before} tiền sự kiện`);
     assert.ok(saved('naruto').silver - silver >= 5_000_000);
     assert.equal((await poll(c)).info.alive, false);
-    assert.ok(state().damage >= 5);
+    assert.equal((await poll(c)).damage.damage, 5);
+  });
+});
+
+describe('boss chung của cả server', () => {
+  const join = async (name, { level = 60 } = {}) => {
+    const c = await reloadWith(await newPlayer(name), name, (id) => sql('UPDATE characters SET level = ?, arcana = 300 WHERE id = ?').run(level, id));
+    const { options } = await ask(c);
+    await ask(c, options.includes('@desert_enter') ? '@desert_enter' : '@desert_call');
+    await c.json(S2C.SCENE_INFO);
+    return c;
+  };
+
+  it('mạnh theo người mạnh nhất server, kể cả khi người đó không ở trong game', async () => {
+    const strong = await newPlayer('manhnhat');
+    await reloadWith(strong, 'manhnhat', (id) => sql('UPDATE characters SET level = 90 WHERE id = ?').run(id)).then((c) => c.close());
+    await new Promise((r) => { setTimeout(r, 30); });
+    await join('naruto', { level: 40 });
+    const { champion, bosses } = world();
+    assert.deepEqual([champion.name, champion.level], ['manhnhat', 90]);
+    assert.equal(server.game.data.bossById.get(bosses[0].id).level, 90);
+  });
+
+  it('hai người đánh chung một lượng máu, bảng sát thương có cả hai, người kia thấy ngay', async () => {
+    const [a, b] = [await join('naruto'), await join('sasuke')];
+    const first = await poll(a);
+    assert.equal(world().bosses.length, 1);
+    b.inbox.length = 0;
+    await fight(a, first.info);
+    const seen = await b.json(S2C.BOSS_INFO);
+    assert.ok(seen.hp < seen.maxhp, 'người đứng xem cũng thấy máu tụt');
+    const mid = await poll(b);
+    assert.deepEqual([mid.damage.damage, mid.damage.billboard.map((h) => h.name)], [0, ['naruto']]);
+    const { start } = await fight(b, mid.info);
+    assert.equal(start.blue[0].hp, seen.hp, 'đánh tiếp từ chỗ người trước để lại');
+    const { info, damage } = await poll(a);
+    assert.deepEqual(damage.billboard.map((h) => h.name).sort(), ['naruto', 'sasuke']);
+    assert.equal(info.maxhp - info.hp, damage.billboard.reduce((sum, h) => sum + h.damage, 0));
+    assert.ok(damage.billboard[0].damage >= damage.billboard[1].damage);
+  });
+
+  it('ai góp sát thương cũng được thưởng khi boss chết, vắng mặt thì nhận lúc vào lại, và chỉ một lần', async () => {
+    const [a, b] = [await join('naruto'), await join('sasuke')];
+    await fight(a, (await poll(a)).info);
+    await a.close();
+    await new Promise((r) => { setTimeout(r, 30); });
+    const silver = saved('naruto').silver;
+    changeBoss({ hp: 5 });
+    assert.equal((await fight(b, (await poll(b)).info)).result, 0);
+    assert.equal(world().bosses[0].killer, 'sasuke');
+    assert.equal(saved('naruto').silver, silver, 'chưa vào thì chưa nhận');
+    let back = await reloadWith(a, 'naruto', () => {});
+    assert.ok(saved('naruto').silver - silver >= 5_000_000);
+    const rich = saved('naruto').silver;
+    back = await reloadWith(back, 'naruto', () => {});
+    assert.equal(saved('naruto').silver, rich);
   });
 });

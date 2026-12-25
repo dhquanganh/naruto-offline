@@ -178,6 +178,12 @@ const MIGRATIONS = [
      data         TEXT NOT NULL,
      PRIMARY KEY (character_id, feature)
    ) STRICT;`,
+
+  // world_state: trạng thái chung của cả server (boss thế giới), dạng JSON, mỗi thứ một dòng.
+  `CREATE TABLE world_state (
+     name TEXT PRIMARY KEY,
+     data TEXT NOT NULL
+   ) STRICT;`,
 ];
 
 const UNIQUE_VIOLATION = 2067; // SQLITE_CONSTRAINT_UNIQUE
