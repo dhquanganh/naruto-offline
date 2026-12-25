@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fighterOf } from '../fighters.js';
 
 /*
  * Các loại ô trong bảng cài đặt sự kiện. Một ô là một đối tượng JSON thuần, trang quản lý nhận nguyên nó để vẽ (public/admin/events),
@@ -12,7 +13,7 @@ export const MONEY = {
 };
 /** Những loại tiền mà client trừ được khi mua ở Cửa hàng. */
 export const SHOP_MONEY = { gold: 'Nguyên bảo', silver: 'Bạc', fame: 'Uy danh', cards: 'Số thẻ', points: 'Điểm mỹ vị', tribute: 'Cống hiến' };
-const MOST = 2_000_000_000; // client giữ số bằng 32 bit
+export const MOST = 2_000_000_000; // client giữ số bằng 32 bit
 const MOST_SILVER = 999_999_999_999; // riêng bạc client nhận dạng chuỗi
 export const MOST_THINGS = 999_999;
 
@@ -30,12 +31,19 @@ export const prize = (label, { max = 10, hint } = {}) => ({ kind: 'prize', label
 export const good = (label) => ({ kind: 'good', label });
 /** Một nhẫn giả, 0 là để tự chọn. */
 export const ninja = (label, { hint } = {}) => ({ kind: 'ninja', label, hint });
+/** Một nhẫn giả hoặc quái làm đối thủ, dạng "ninja:1020" hay "quai:203", xem fighters.js. */
+export const fighter = (label, { hint } = {}) => ({ kind: 'fighter', label, hint });
+/** Một chỉ số của quái. Bỏ trống (null) là để game tự tính. rate: tỉ lệ lưu trên 10.000, trang quản lý hiện dạng phần trăm. */
+export const stat = (label, { min = 0, max = MOST, rate = false, hint } = {}) => ({ kind: 'stat', label, min, max, rate, hint });
+/** Số riêng của một dòng, không hiện ra: dòng mới được số lớn hơn mọi dòng đang có. */
+export const serial = () => ({ kind: 'serial', label: 'Số riêng', min: 1, max: 99 });
 /**
  * Nhiều dòng cùng dạng. names: tên từng dòng khi số dòng cố định; name: tên chung khi thêm bớt được; rising: cột phải tăng dần;
- * notes: lời giải thích riêng của từng dòng, chỉ hiện khi paged; loose: bỏ được dòng bất kỳ, không thì chỉ bỏ được dòng cuối (người chơi đã nhận mốc nào được nhớ theo số thứ tự); paged: mỗi dòng một trang.
+ * notes: lời giải thích riêng của từng dòng, chỉ hiện khi paged; loose: bỏ được dòng bất kỳ, không thì chỉ bỏ được dòng cuối (người chơi đã nhận mốc nào được nhớ theo số thứ tự); paged: mỗi dòng một trang;
+ * titled: đường dẫn tới ô có tên để ghi lên nút của trang; preview: mỗi trang có một câu do server tính từ các ô, xem preview trong events.js.
  */
-export const rows = (label, fields, { names, name = 'Dòng', min = 1, max = 20, rising, loose = false, paged = false, notes, hint } = {}) => ({
-  kind: 'rows', label, fields, names, name, min: names?.length ?? min, max: names?.length ?? max, rising, loose, paged, notes, hint,
+export const rows = (label, fields, { names, name = 'Dòng', min = 1, max = 20, rising, loose = false, paged = false, notes, titled, preview = false, hint } = {}) => ({
+  kind: 'rows', label, fields, names, name, min: names?.length ?? min, max: names?.length ?? max, rising, loose, paged, notes, titled, preview, hint,
 });
 
 const say = (n) => n.toLocaleString('vi');
@@ -56,6 +64,12 @@ const SCHEMAS = {
   choice: ({ label, options }) => z.enum(Object.keys(options), { error: `${label}: hãy chọn một mục trong danh sách` }),
   good: ({ label }, data) => z.number({ error: `${label}: hãy chọn một vật phẩm` }).refine((id) => data.items.has(id), `${label}: game không có vật phẩm này`),
   ninja: ({ label }, data) => z.number({ error: `${label}: hãy chọn một nhẫn giả` }).refine((id) => id === 0 || data.recruits.has(id), `${label}: không chiêu mộ được nhẫn giả này`),
+  fighter: ({ label }, data) => z.string({ error: `${label}: hãy chọn một quái` }).refine((key) => fighterOf(key, data), `${label}: game không có quái này`),
+  stat: ({ label, min, max, rate }) => {
+    const message = rate ? `${label}: hãy để trống hoặc nhập từ ${min / 100}% tới ${max / 100}%` : `${label}: hãy để trống hoặc nhập số nguyên từ ${say(min)} tới ${say(max)}`;
+    return z.number({ error: message }).int(message).min(min, message).max(max, message).nullable();
+  },
+  serial: ({ label, min, max }) => whole(label, min, max),
   things: ({ label, min, max }, data) => {
     const message = min === max ? `${label}: cần đúng ${min} món` : `${label}: cần từ ${min} tới ${max} món`;
     return z.array(z.tuple([SCHEMAS.good({ label }, data), whole('Số lượng', 1, MOST_THINGS)]), { error: message }).min(min, message).max(max, message);

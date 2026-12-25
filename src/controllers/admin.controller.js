@@ -5,7 +5,7 @@ import * as characterService from '../services/character.service.js';
 import * as userService from '../services/user.service.js';
 import { HttpError } from '../utils/http-error.js';
 import {
-  addItemSchema, addNinjasSchema, addPetSchema, allPowerSchema, boostSchema, buffParamSchema, buffSchema, changeNinjaSchema, elitesSchema, entryParamSchema, fighterPowerSchema, formationSchema, giveBuffSchema, heroProgressSchema, idParamSchema, itemParamSchema,
+  addItemSchema, addNinjasSchema, addPetSchema, allPowerSchema, boostSchema, buffParamSchema, buffSchema, changeNinjaSchema, elitesSchema, entryParamSchema, eventsQuerySchema, fighterPowerSchema, formationSchema, giveBuffSchema, heroProgressSchema, idParamSchema, itemParamSchema,
   newHeroSchema, pageQuerySchema, parse, pictureSchema, questSchema, registerSchema, resetPasswordSchema, sharedPowerSchema, skillsSchema, updateItemSchema, updatePetSchema, updateUserSchema,
 } from '../utils/validators.js';
 
@@ -108,7 +108,8 @@ const settingsOf = (req) => {
   masterOf(req);
   return gameOf(req).settings;
 };
-export const listEvents = (req, res) => res.json({ events: settingsOf(req).list(), money: MONEY, mostThings: MOST_THINGS });
+export const listEvents = (req, res) => res.json({ events: settingsOf(req).list(parse(eventsQuerySchema, req.query).group), money: MONEY, mostThings: MOST_THINGS });
+export const previewEvent = (req, res) => res.json({ previews: settingsOf(req).preview(req.params.key, req.body) });
 export const saveEvent = (req, res) => res.json({ event: settingsOf(req).save(req.params.key, req.body) });
 export const resetEvent = (req, res) => res.json({ event: settingsOf(req).reset(req.params.key) });
 

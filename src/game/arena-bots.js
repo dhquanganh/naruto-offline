@@ -37,12 +37,6 @@ export function seeded(seed) {
   };
 }
 
-/** Nhân máu, công và thủ lên might lần; các tỉ lệ (bạo kích, né...) giữ nguyên. */
-function strengthen(stats, might) {
-  const more = (v) => Math.round(v * might);
-  return { ...stats, hp: more(stats.hp), attack: stats.attack.map(more), specialAttack: more(stats.specialAttack), defense: stats.defense.map(more), specialDefense: more(stats.specialDefense) };
-}
-
 /** Mọi cách ghép tên, xáo theo một thứ tự cố định để không ai trùng tên ai. */
 function shuffledNames() {
   const random = seeded(BOT_COUNT);
@@ -58,13 +52,13 @@ export const titleOf = (points) => FIRST_TITLE + TITLE_POINTS.findLastIndex((fro
 
 /**
  * Sức của người đứng thứ rank.
- * level: cấp; growth: đã nâng cấp được bao nhiêu phần của mọi thứ (0 tới 1); might: mạnh gấp mấy lần chỉ số thật, chỉ có ở mười người đầu.
- * Mười người đó còn được nâng hết mức mọi hệ thống, xem #perfect.
+ * level: cấp; growth: đã nâng cấp được bao nhiêu phần của mọi thứ (0 tới 1). Mười người đầu thì nâng hết mức mọi hệ thống, xem #perfect.
+ * Không ai được cộng thẳng chỉ số: bot có gì thì người chơi cũng kiếm được thứ đó.
  */
 export function profileOf(rank) {
-  if (rank <= ELITE_BOTS) return { level: MAX_LEVEL, growth: 1, might: 1 + (ELITE_BOTS + 1 - rank) * 0.04 };
+  if (rank <= ELITE_BOTS) return { level: MAX_LEVEL, growth: 1 };
   const climb = (BOT_COUNT - rank) / (BOT_COUNT - 1);
-  return { level: Math.round(LOWEST_LEVEL + (MAX_LEVEL - LOWEST_LEVEL - 1) * climb ** 0.85), growth: 0.85 * climb ** 2.2, might: 1 };
+  return { level: Math.round(LOWEST_LEVEL + (MAX_LEVEL - LOWEST_LEVEL - 1) * climb ** 0.85), growth: 0.85 * climb ** 2.2 };
 }
 
 /** Kho dữ liệu trong bộ nhớ, để một bot dùng được đúng những lớp của người chơi mà không đụng tới database. */
@@ -107,15 +101,21 @@ export class ArenaBots {
   rankOfName = (name) => this.#names.get(name) ?? 0;
 
   get(rank) {
-    if (!this.#known.has(rank)) this.#known.set(rank, this.#build(rank));
+    if (!this.#known.has(rank)) this.#known.set(rank, this.#build(rank, rank <= ELITE_BOTS ? this.#eliteSeeds[rank - 1] : rank));
     return this.#known.get(rank);
   }
 
-  #build(rank) {
-    const random = seeded(rank);
+  /** Mười người đầu đều đã nâng hết mức, chỉ khác nhau ở đồng đội, linh thú, hình biến thân: ai mạnh hơn thì đứng trên. */
+  get #eliteSeeds() {
+    this.eliteSeeds ??= Array.from({ length: ELITE_BOTS }, (_, i) => ({ seed: i + 1, score: this.#build(ELITE_BOTS, i + 1).score })).sort((a, b) => b.score - a.score).map((e) => e.seed);
+    return this.eliteSeeds;
+  }
+
+  #build(rank, seed) {
+    const random = seeded(seed);
     const { data } = this.game;
     const profile = profileOf(rank);
-    const { level, might } = profile;
+    const { level } = profile;
     const heroId = 1 + Math.floor(random() * HEROES);
     const points = pointsOf(rank);
     const isElite = rank <= ELITE_BOTS;
@@ -128,7 +128,7 @@ export class ArenaBots {
       formation: [MAIN, ...mates, 0, 0].slice(0, 3),
       skills: this.#skills(profile),
       items: (isElite ? [] : members.flatMap((id) => this.#gear(id, profile, random))).map((e, i) => ({ ...e, id: i + 1, count: 1, place: 'worn', refined: null })),
-      boosts: [...(isElite ? this.#bestBoosts : [titleOf(points)]), transform.boost].filter((id) => data.boosts.has(id)).map((id) => ({ id, endsAt: FOREVER })),
+      boosts: [titleOf(points), ...(isElite ? this.#shopBoosts : []), transform.boost].filter((id) => data.boosts.has(id)).map((id) => ({ id, endsAt: FOREVER })),
       features: { transform: transform.state, gates: this.#gates(members, profile), foster: this.#foster(members, profile), pets: this.#pets(members, profile, random), bonds: this.#bonds(members, profile, random) },
     });
     const session = { character, game: this.game, stores, story: null, activity: null, send() {}, notify() {}, sendProgress() {}, appearanceMayChange() {} };
@@ -141,7 +141,7 @@ export class ArenaBots {
     session.bonds = new Bonds(session, { free: true });
     if (isElite) this.#perfect(session);
     const hero = data.ninjas.get(heroId);
-    return { rank, guid: character.id, name: character.name, sex: character.sex, level, points, hero, appr: session.transform.form?.appr ?? hero.appr, score: session.team.members.reduce((sum, m) => sum + battleScore(strengthen(m.stats, might)), 0), session, might };
+    return { rank, guid: character.id, name: character.name, sex: character.sex, level, points, hero, appr: session.transform.form?.appr ?? hero.appr, score: session.team.members.reduce((sum, m) => sum + battleScore(m.stats), 0), session };
   }
 
   /** Nâng hết mức mọi hệ thống, như nút "Nâng tất cả" ở trang quản lý: đồng đội SSS+50, bộ đồ mạnh nhất, huyết kế, bát môn, bồi dưỡng, linh thú, ràng buộc. */
@@ -150,11 +150,11 @@ export class ArenaBots {
     new PowerDesk(session).setAll({ goal: 'best' });
   }
 
-  /** Bùa mạnh nhất của từng loại trong bảng của game, gồm cả danh hiệu. Không tính bùa mượn hình, vì mỗi người chỉ mang một hình, và buff do người quản lý tự tạo. */
-  get #bestBoosts() {
-    const { data: { boosts }, buffs } = this.game;
-    const usable = [...boosts.values()].filter((b) => boostWorks(b) && !buffs.has(b.id) && !b.effects.some((e) => e.type === LOOK));
-    return [...Map.groupBy(usable, (b) => b.kind).values()].map((same) => same.reduce((best, b) => (b.level > best.level ? b : best)).id);
+  /** Mọi bùa bán sẵn ở Cửa hàng, loại nào có nhiều cấp thì lấy cấp cao nhất. Bùa của sự kiện theo mùa và buff do người quản lý tạo thì không tính, vì không phải lúc nào cũng kiếm được. */
+  get #shopBoosts() {
+    const { items, boosts, sales } = this.game.data;
+    const sold = (sales.Buffshop ?? []).map(({ id }) => boosts.get(items.get(id)?.boost)).filter((b) => boostWorks(b) && !b.effects.some((e) => e.type === LOOK));
+    return [...Map.groupBy(sold, (b) => b.kind).values()].map((same) => same.reduce((best, b) => (b.level > best.level ? b : best)).id);
   }
 
   /** Các bậc của một nhẫn giả trong bảng gốc: sức của bot đã cân theo thang này, không tính các bậc dựng thêm. */
@@ -271,13 +271,9 @@ export class ArenaBots {
 
   /** Đội ra trận của một bot, đứng bên đối thủ. */
   fighters(rank) {
-    const { session, might } = this.get(rank);
-    return session.team.battleSpecs({ pvp: true }).map((spec) => ({ ...strengthen(spec, might), battleId: ENEMY_BATTLE_ID + spec.battleId }));
+    return this.get(rank).session.team.battleSpecs({ pvp: true }).map((spec) => ({ ...spec, battleId: ENEMY_BATTLE_ID + spec.battleId }));
   }
 
   /** Cả đội của một bot, để xem thông tin. */
-  members(rank) {
-    const { session, might } = this.get(rank);
-    return session.team.members.map((m) => ({ ...m, stats: strengthen(m.stats, might) }));
-  }
+  members = (rank) => this.get(rank).session.team.members;
 }

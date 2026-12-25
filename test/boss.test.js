@@ -5,7 +5,7 @@ import * as worldModel from '../src/models/world.model.js';
 import { bossDamage } from '../src/game/boss-messages.js';
 import { BossEvent } from '../src/game/boss.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { BOSS_HP } from '../src/game/data/boss.js';
+import { BOSS_TUNING } from '../src/game/data/boss.js';
 import { COINS } from '../src/game/data/festival.js';
 import { NPC } from '../src/game/data/npcs.js';
 import { festivalAt } from '../src/game/festival.js';
@@ -53,6 +53,7 @@ async function fight(c, { x, y }) {
   return { start, award, ...readBattle(await c.expect(S2C.BATTLE_DATA)).result };
 }
 /** Boss chung của cả server. */
+const BOSS_HP = BOSS_TUNING.hp;
 const world = () => server.game.worldBoss('desert').state;
 const changeBoss = (data) => worldModel.save('boss:desert', { ...world(), bosses: world().bosses.map((b) => ({ ...b, ...data })) });
 const change = (data) => sql("UPDATE character_features SET data = ? WHERE feature = 'boss:desert'").run(JSON.stringify({ ...state(), ...data }));

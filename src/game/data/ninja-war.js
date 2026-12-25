@@ -1,7 +1,12 @@
+import { fighterKey } from '../fighters.js';
+import { monsterReward } from '../formulas.js';
+import { JADE } from './festival.js';
+import { isNewStep } from './ladder.js';
+
 /*
  * Đại chiến Nhẫn giả. Chín làng, cấp mở và số ô mỏ lấy từ hình bản đồ của game; luật lấy từ các lời chú thích 820 tới 837 trong notice.xml;
  * khung giờ mỏ Thủ Lĩnh nhân 5 và nhân 8 nằm trong bảng dingshihuodong.xml.
- * Bản gốc giữ danh sách mỏ ở server nên phần tự đặt là: mỗi làng có những mỏ nào, ai trấn giữ, và lượng tài nguyên.
+ * Bản gốc giữ danh sách mỏ ở server nên phần tự đặt là: mỗi làng có những mỏ nào, ai trấn giữ, và lượng tài nguyên. Phần đó sửa được ở trang quản lý.
  */
 
 /** hosts: mã nhẫn giả nổi tiếng giữ từng mỏ, theo thứ tự phải hạ. Cứ bốn mỏ thì mỏ cuối là mỏ Thủ Lĩnh. to: cấp của mỏ cuối. */
@@ -17,23 +22,44 @@ const VILLAGES = [
   { id: 9, name: 'Làng Lá', level: 100, to: 119, hosts: [905, 906, 102, 31, 36, 35, 53, 50] },
 ];
 export const OPEN_LEVEL = VILLAGES[0].level;
+/** Mỗi trang của client có bốn mỏ. */
 const PER_PAGE = 4;
+export const WAR_VILLAGES = VILLAGES;
 
 /** Mỏ thường luân phiên ba loại: bạc, bí kỹ, kinh nghiệm. */
-export const KIND = { SILVER: 0, ARCANA: 1, EXP: 2 };
+const KINDS = ['silver', 'arcana', 'exp'];
+const FIRST_CLEAR = 10; // thưởng lần đầu hạ người trấn giữ bằng chừng này giờ tài nguyên
+/** Cuộn nâng cấp đồng hành ở mỏ Thủ Lĩnh, theo cấp mỏ. */
+const SCROLLS = [[100, 250_503], [80, 250_502], [0, 250_501]];
 
-const pointsOf = (village) => village.hosts.map((host, i) => ({
-  id: village.id * 100 + i + 1,
-  village: village.id,
-  before: i ? village.id * 100 + i : 0, // mỏ phải hạ trước
-  host,
-  level: Math.round(village.level + ((village.to - village.level) * i) / Math.max(1, village.hosts.length - 1)),
-  boss: i % PER_PAGE === PER_PAGE - 1,
-  kind: i % Object.keys(KIND).length,
-}));
+/** Tài nguyên mỗi giờ của một mỏ khi chưa ai chỉnh: mỏ cấp càng cao càng nhiều. */
+function hourlyOf({ level, boss, kind }, data) {
+  const base = monsterReward({ level });
+  const reward = {};
+  if (boss || kind === 'silver') reward.silver = base.silver;
+  if (boss || kind === 'arcana') reward.arcana = base.arcana * 4;
+  if (!boss && kind === 'exp') Object.assign(reward, { exp: base.exp * 8, cards: Math.round(base.cards / 5) });
+  const items = boss ? [[SCROLLS.find(([from]) => level >= from)[1], 1], [JADE, 3]].filter(([id]) => data.items.has(id)) : [];
+  return { reward, items };
+}
+const times = ({ reward, items }, n) => ({ reward: Object.fromEntries(Object.entries(reward).map(([k, v]) => [k, v * n])), items: items.map(([id, count]) => [id, count * n]) });
 
-export const WAR_VILLAGES = VILLAGES.map((v) => ({ ...v, points: pointsOf(v) }));
-export const WAR_POINTS = new Map(WAR_VILLAGES.flatMap((v) => v.points).map((p) => [p.id, p]));
+/** Chỉ số quái để trống là tự tính theo cấp mỏ và sức người đánh. */
+const AUTO = { hp: null, attack: null, special: null, defense: null, specialDefense: null, speed: null, hit: null, dodge: null, crit: null, toughness: null, block: null, pierce: null };
+
+/** Các mỏ có sẵn của một làng, sửa được ở trang quản lý (settings/war.js). no: số riêng của mỏ trong làng, không đổi khi thêm bớt mỏ khác. */
+export function minesOf({ level, to, hosts }, data) {
+  const { ninjas } = data;
+  const known = [...ninjas.values()].filter((n) => !isNewStep(n.id));
+  return hosts.map((host, i) => {
+    const mine = { level: Math.round(level + ((to - level) * i) / Math.max(1, hosts.length - 1)), boss: i % PER_PAGE === PER_PAGE - 1, kind: KINDS[i % KINDS.length] };
+    const hourly = hourlyOf(mine, data);
+    const coins = Math.round(6 + Math.max(0, mine.level - 60) / 4) * (mine.boss ? 2 : 1);
+    // Bộ file game thiếu người đó thì lấy người khác thế vào.
+    const who = fighterKey('ninja', ninjas.has(host) ? host : known.at(-1 - (i % Math.min(3, known.length))).id);
+    return { no: i + 1, level: mine.level, boss: mine.boss, foes: [{ who, power: 1, ...AUTO }], hourly, coins, first: times(hourly, FIRST_CLEAR), firstCoins: coins * FIRST_CLEAR };
+  });
+}
 
 const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
@@ -52,5 +78,3 @@ export const BASE_LIFE = 50;
 export const LIFE_BY_RANK = { 3: 2, 4: 5, 5: 10, 6: 25, 7: 40, 8: 40 };
 
 export const WAR_ITEMS = { LIFE: 259_201, TOKEN: 259_202, DEFENCE: 259_203, PEACE: 119_080, WAR: 119_081 };
-/** Cuộn nâng cấp đồng hành ở mỏ Thủ Lĩnh, theo cấp mỏ. */
-export const SCROLLS = [[100, 250_503], [80, 250_502], [0, 250_501]];

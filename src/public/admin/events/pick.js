@@ -1,4 +1,4 @@
-import { dialogButtons, fold, h, openDialog } from '../dom.js';
+import { dialogButtons, fold, h, number, openDialog } from '../dom.js';
 import { about, countField, heading, itemShelf, remark } from '../shelf.js';
 
 /*
@@ -40,6 +40,34 @@ export function editThing(ctx, thing, { isNew = false, removable = true, money, 
     ...(thing.money ? [] : remark(face)), count.el,
     dialogButtons(close, isNew ? 'Chọn' : 'Xong', { extra: !isNew && [act('Đổi món khác', '', swap), removable && act('Bỏ', 'danger', () => onchange(null))] }),
   ], () => onchange({ ...thing, count: Math.max(1, count.input.value) }));
+}
+
+const FOES_SHOWN = 120;
+const portrait = (appr) => `/admin/portraits/head/${appr}.svg`;
+export const foeOf = (ctx, key) => ctx.foes.get(key) ?? { name: 'Không có trong game', appr: 0, level: 0 };
+export const foeFace = ({ appr }) => (appr ? h('img', { className: 'face', src: portrait(appr), alt: '', loading: 'lazy' }) : h('span', { className: 'face none' }, '?'));
+
+/** Chọn một quái để làm đối thủ: nhẫn giả hoặc quái trong bảng của game. */
+export function pickFoe(ctx, { title, onpick }) {
+  const list = h('div', { className: 'faces' });
+  const result = h('p', { className: 'hint', role: 'status' });
+  const all = [...ctx.foes.values()].map((f) => ({ ...f, text: fold(f.name) }));
+  const search = h('input', { type: 'search', placeholder: 'Tìm theo tên, ví dụ: itachi, shukaku', 'aria-label': 'Tìm quái' });
+  const source = h('select', { 'aria-label': 'Loại' }, [['', 'Tất cả'], ['ninja', 'Nhẫn giả'], ['quai', 'Quái']].map(([value, name]) => h('option', { value }, name)));
+  const draw = () => {
+    const words = fold(search.value).split(/\s+/).filter(Boolean);
+    const found = all.filter((f) => f.key.startsWith(source.value) && words.every((w) => f.text.includes(w)));
+    result.textContent = found.length > FOES_SHOWN ? `${number(found.length)} kết quả, đang hiện ${FOES_SHOWN}. Gõ tên để tìm nhanh hơn.` : found.length ? `${found.length} kết quả.` : 'Không có quái nào khớp.';
+    list.replaceChildren(...found.slice(0, FOES_SHOWN).map((f) => h('button', { type: 'button', className: 'user', onclick: () => { dialog.close(); onpick(f.key); } },
+      foeFace(f), h('span', { className: 'user-text' }, h('b', {}, f.name), h('small', {}, f.level ? `Quái cấp ${f.level}` : 'Nhẫn giả')))));
+  };
+  search.addEventListener('input', draw);
+  source.addEventListener('change', draw);
+  const dialog = openDialog((close) => [
+    h('div', { className: 'section-head' }, h('h2', {}, title), h('button', { type: 'button', onclick: close }, 'Đóng')),
+    h('div', { className: 'filters' }, search, source), result, list,
+  ], () => {}, { wide: true });
+  draw();
 }
 
 /** Chọn một nhẫn giả. onpick(0) là để tự đổi. */

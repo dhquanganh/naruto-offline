@@ -3,8 +3,12 @@
  * cấp ở bảng 世界boss trong config.xml; giá thuốc, hồi sinh, dịch chuyển và thưởng hạ boss lấy từ lời thoại của game (notice.xml).
  * Phần tự đặt: mỗi ngày được tự triệu hồi thêm một lần, và lượng máu.
  */
-/** Máu mỗi con boss, như nhau với mọi server. Công và thủ thì theo người mạnh nhất server, xem bossStats trong formulas.js. */
-export const BOSS_HP = 10_000_000_000;
+/**
+ * Máu và sức mặc định, sửa được ở trang quản lý. hp: máu mỗi con, như nhau với mọi server. Công và thủ tính theo người mạnh nhất server (bossStats
+ * trong formulas.js) rồi nhân thêm chừng này; rate: cộng thẳng vào chính xác, bạo kích, kháng bạo và xuyên phá.
+ * Đo với các số này: đội nâng hết mức và đủ mọi bùa mất chừng năm chục trận mỗi con, đội hết mức mà không bùa thì chừng hai trăm rưỡi.
+ */
+export const BOSS_TUNING = { hp: 10_000_000_000, attack: 2.5, defense: 1.5, rate: 0.2 };
 export const SUMMON_MINUTES = 30;
 export const BOSS_LEVELS = [30, 120];
 export const OPEN_LEVEL = 30;

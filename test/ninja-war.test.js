@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
+import * as User from '../src/models/user.model.js';
 import * as worldModel from '../src/models/world.model.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { DAILY_USES, HOUR, SLOT_PRICES, TOKEN_MAX, WAR_POINTS, WAR_VILLAGES } from '../src/game/data/ninja-war.js';
+import { DAILY_USES, HOUR, SLOT_PRICES, TOKEN_MAX } from '../src/game/data/ninja-war.js';
 import { festivalAt } from '../src/game/festival.js';
-import { MATE } from './fixtures.js';
+import { MATE, MATE_CARD } from './fixtures.js';
 import { Reader, readAward, readBattle } from './game-client.js';
 import { at, newPlayer, reloadWith, saved, server } from './game-player.js';
 
 const NOON = new Date(2026, 11, 16, 12).getTime(); // giờ cố định của server thử
 const POINT = 101;
 const NEXT = 102;
-const HARD = WAR_VILLAGES[0].points.at(-1).id;
+const HARD = 104;
+const pointAt = (id) => server.game.warMap.point(id);
 const state = () => JSON.parse(sql("SELECT data FROM character_features WHERE feature = 'ninjaWar'").get().data);
 const holds = () => worldModel.get('ninjaWar')?.holds ?? {};
 const coin = () => festivalAt(server.game.data.festivals, NOON).coin;
@@ -74,13 +76,13 @@ describe('Đại chiến Nhẫn giả', () => {
 
   it('mỏ cấp càng cao thì càng nhiều tài nguyên và tiền sự kiện, mỏ Thủ Lĩnh nhân lên theo giờ', () => {
     const { warMap } = server.game;
-    const silver = [101, 404, 804, 908].map((id) => warMap.yieldOf(WAR_POINTS.get(id), 1, NOON));
+    const silver = [101, 404, 804, 908].map((id) => warMap.yieldOf(pointAt(id), 1, NOON));
     for (let i = 1; i < silver.length; i += 1) {
       assert.ok(silver[i].reward.silver > silver[i - 1].reward.silver);
       assert.ok(silver[i].items[0][1] > silver[i - 1].items[0][1], 'tiền sự kiện');
     }
     assert.equal(silver[0].items[0][0], coin());
-    assert.equal([...WAR_POINTS.values()].filter((p) => p.boss).length, 14);
+    assert.equal(warMap.villages.flatMap((v) => v.points).filter((p) => p.boss).length, 14);
   });
 
   it('chiếm mỏ tốn một lệnh; đủ giờ thì ra tài nguyên, sang ngày mới thì nhận qua thư', async () => {
@@ -96,7 +98,7 @@ describe('Đại chiến Nhẫn giả', () => {
 
     const { warMap } = server.game;
     warMap.random = () => 0.99; // không ai tới cướp
-    const unit = warMap.yieldOf(WAR_POINTS.get(POINT));
+    const unit = warMap.yieldOf(pointAt(POINT));
     await at(NOON + 2 * HOUR + 1000, async () => {
       c.send(C2S.WAR_AWARDS, { CheckOrGain: false });
       const today = readAward(new Reader(await c.expect(S2C.WAR_TODAY)));
@@ -126,7 +128,7 @@ describe('Đại chiến Nhẫn giả', () => {
     warMap.random = Math.random;
     assert.deepEqual(holds(), {});
     assert.match(state().reports.join(), /đã cướp mỏ .* vì không có thủ quân/);
-    assert.equal(warMap.occupant(WAR_POINTS.get(POINT), undefined, NOON + HOUR / 2), null, 'người trấn giữ quay về');
+    assert.equal(warMap.occupant(pointAt(POINT), undefined, NOON + HOUR / 2), null, 'người trấn giữ quay về');
   });
 
   it('cướp mỏ của người chơi khác: 15 phút đầu được bảo vệ, miễn chiến thì cần Triệu hồi Chiến tranh', async () => {
@@ -173,6 +175,85 @@ describe('Đại chiến Nhẫn giả', () => {
     c.send(C2S.WAR_HEAL, { id: 2, val: 0 });
     assert.equal((await c.json(S2C.MESSAGE_BOX)).title, 'Thiếu vật phẩm');
     assert.equal((await point(c, HARD)).boss, true);
+  });
+});
+
+describe('sửa Nhẫn giới ở trang quản lý', () => {
+  async function admin() {
+    const { user, token } = await server.app.signUp('admin');
+    User.setRole(user.id, 'admin');
+    return async (method, path, body) => { const res = await server.app.api(method, `/admin/events${path}`, { token, body }); return { code: res.status, ...res.body }; };
+  }
+  const now = () => structuredClone(server.game.settings.get('war1'));
+  afterEach(() => server.game.settings.reset('war1'));
+
+  it('mỗi làng một thẻ, tách khỏi danh sách sự kiện', async () => {
+    const call = await admin();
+    const { events } = await call('GET', '?group=war');
+    assert.deepEqual([events.length, events[0].name, events[0].when, events[0].changed], [9, 'Làng Cỏ', '4 mỏ, cấp 60 tới 64', false]);
+    assert.ok(events.every((e) => e.portrait && e.value.mines.length >= 4));
+    assert.ok((await call('GET', '')).events.every((e) => !e.key.startsWith('war')));
+    assert.equal((await call('GET', '?group=khac')).code, 400);
+  });
+
+  it('thêm mỏ với quái, chỉ số và phần thưởng tự chọn; người đã qua làng này vẫn đi tiếp được', async () => {
+    const call = await admin();
+    const village1 = now();
+    const [quai] = server.game.data.monsters.values();
+    const foe = { ...village1.mines[0].foes[0], hp: 5_000_000, attack: 777, dodge: 3500 };
+    village1.mines.push({ ...village1.mines[0], no: 9, level: 61, foes: [{ ...foe, who: `quai:${quai.id}` }, foe], coins: 0, firstCoins: 3, hourly: { reward: { gold: 7 }, items: [] }, first: { reward: { gold: 40 }, items: [[MATE_CARD, 2]] } });
+    const { previews } = await call('POST', '/war1/preview', village1);
+    assert.match(previews['mines.4.foes.1'], /máu 5\.000\.000, công 777,.* né 35%/);
+    assert.equal((await call('PUT', '/war1', village1)).code, 200);
+
+    const c = await player({ level: 65, war: { cleared: [101, 102, 103, 104, 201] } });
+    const points = await village(c);
+    assert.deepEqual([points.length, points[4].id, points[4].before, points[4].level, points[4].appr], [5, 109, 104, 61, quai.appr]);
+    assert.deepEqual([points[4].prize.gold, points[4].prize.items.map((i) => [i.id, i.count])], [40, [[coin(), 3], [MATE_CARD, 2]]]);
+    c.send(C2S.WAR_OPEN, {});
+    const ready = new Reader(await c.expect(S2C.WAR_VILLAGES)).list((r) => { r.int(); r.str(); r.int(); r.int(); r.int(); return r.bool(); });
+    assert.deepEqual(ready.slice(0, 3), [true, true, false], 'làng 2 đã từng qua một mỏ nên vẫn mở');
+
+    c.send(C2S.WAR_FIGHT, { id: 109 });
+    const { start } = readBattle(await c.expect(S2C.BATTLE_DATA));
+    assert.deepEqual(start.blue.map((f) => f.maxHp), [5_000_000, 5_000_000]);
+    const { battle } = server.game.players().find((p) => p.battle);
+    assert.deepEqual(battle.teams.blue.map(({ base }) => [base.attack0, base.attack2, base.dodge]), [[777, 777, 3500], [777, 777, 3500]]);
+    assert.deepEqual(server.game.warMap.yieldOf(pointAt(109), 2), { reward: { gold: 14 }, items: [] });
+    assert.deepEqual(server.game.warMap.guards(pointAt(109), 1, 50).map(({ data, card }) => [data.startHp, card]), [[2_500_000, false], [2_500_000, true]], 'máu còn lại giữ theo phần trăm');
+  });
+
+  it('bỏ một mỏ đang có người giữ thì mỏ đó mất, mỏ khác không đổi mã', async () => {
+    const call = await admin();
+    const c = await player({ level: 65, war: { cleared: [101, 102, 103] } });
+    assert.equal(await win(c, 102), true);
+    assert.ok(holds()[102]);
+    const village1 = now();
+    village1.mines.splice(1, 1);
+    assert.equal((await call('PUT', '/war1', village1)).code, 200);
+    assert.deepEqual((await village(c)).map((p) => [p.id, p.before]), [[101, 0], [103, 101], [104, 103]]);
+    assert.deepEqual(holds(), {});
+    c.send(C2S.WAR_FIGHT, { id: 102 });
+    c.send(C2S.WAR_MINES, {});
+    await c.expect(S2C.WAR_MINES);
+    assert.equal((await call('DELETE', '/war1')).event.value.mines.length, 4);
+  });
+
+  it('nhập sai thì chỉ đúng ô', async () => {
+    const call = await admin();
+    const bad = async (change) => {
+      const value = now();
+      change(value.mines);
+      const { code, error } = await call('PUT', '/war1', value);
+      return [code, error?.details[0].field];
+    };
+    assert.deepEqual(await bad((m) => { m[1].foes[0].who = 'quai:99999999'; }), [400, 'mines.1.foes.0.who']);
+    assert.deepEqual(await bad((m) => { m[1].foes[0].who = 'toString:1'; }), [400, 'mines.1.foes.0.who']);
+    assert.deepEqual(await bad((m) => { m[0].foes = []; }), [400, 'mines.0.foes']);
+    assert.deepEqual(await bad((m) => { m[2].foes[0].hp = 0; }), [400, 'mines.2.foes.0.hp']);
+    assert.deepEqual(await bad((m) => { m[2].level = 121; }), [400, 'mines.2.level']);
+    assert.deepEqual(await bad((m) => { m[2].first = { reward: {}, items: [] }; }), [400, 'mines.2.first']);
+    assert.deepEqual(await bad((m) => { m[3].no = 1; }), [400, 'mines.3.no']);
   });
 });
 

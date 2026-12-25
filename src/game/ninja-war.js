@@ -1,4 +1,4 @@
-import { BASE_LIFE, DAILY_USES, HEAL, LIFE_BY_RANK, OPEN_LEVEL, PEACE_MS, PROTECT_MS, SLOT_PRICES, TOKEN_HOURS, TOKEN_MAX, WAR_ITEMS, WAR_POINTS, WAR_VILLAGES } from './data/ninja-war.js';
+import { BASE_LIFE, DAILY_USES, HEAL, LIFE_BY_RANK, OPEN_LEVEL, PEACE_MS, PROTECT_MS, SLOT_PRICES, TOKEN_HOURS, TOKEN_MAX, WAR_ITEMS } from './data/ninja-war.js';
 import { awardHint } from './messages.js';
 import { FEATURE, isEmpty, loadLedger, rollDay } from './war-map.js';
 import * as msg from './war-messages.js';
@@ -10,7 +10,13 @@ const LIFE_MAX = 9999; // bốn chữ số trên màn hình
 const BACKGROUNDS = ['5', '8', '10', '12', '17', '20', '24', '3', '7'];
 const PLACES = 3;
 
-const HELP = 'Hạ người trấn giữ từng mỏ để nhận thưởng lần đầu; hạ hết một làng thì mở làng sau. Mỏ đã qua thì được chiếm: mỗi lần đánh tốn 1 lệnh tấn công, '
+/** Phần trăm máu còn lại của cả một đội. */
+const leftOf = (team) => {
+  const sum = (key) => team.reduce((total, f) => total + f[key], 0);
+  return (sum('hp') / sum('maxHp')) * 100;
+};
+
+const HELP = 'Hạ quái trấn giữ từng mỏ để nhận thưởng lần đầu; hạ hết một làng thì mở làng sau. Mỏ đã qua thì được chiếm: mỗi lần đánh tốn 1 lệnh tấn công, '
   + `lệnh hồi đầy ${TOKEN_MAX} lúc 11, 16 và 20 giờ. Mỗi mỏ giữ tối đa 4 giờ, mỗi giờ ra tài nguyên một lần, mỏ cấp càng cao càng nhiều. `
   + 'Nhớ cử thủ quân, nếu không ai tới cũng cướp được. Mỏ Thủ Lĩnh ra gấp 5 lúc 11-13 và 16-18 giờ, gấp 8 lúc 20-22 giờ. Tài nguyên trong ngày được gửi vào thư thưởng lúc 0 giờ.';
 
@@ -99,7 +105,7 @@ export class NinjaWar {
   #slots(mines = this.#mines()) {
     return SLOT_PRICES.map((price, i) => {
       const mine = mines[i];
-      const held = mine && { point: mine.point, name: this.map.placeName(mine.point), village: WAR_VILLAGES[mine.point.village - 1].name, defended: mine.hold.garrison.some(Boolean) };
+      const held = mine && { point: mine.point, name: this.map.placeName(mine.point), village: this.map.villages[mine.point.village - 1].name, defended: mine.hold.garrison.some(Boolean) };
       return { open: i < this.state.slots, price, held };
     });
   }
@@ -117,27 +123,32 @@ export class NinjaWar {
 
   // ---- Mở các bảng ----
 
-  #isDone = (village) => village.points.every((p) => this.state.cleared.includes(p.id));
+  #hasCleared = (point) => this.state.cleared.includes(point.id);
+  /** Vào được làng khi đã hạ hết mỏ của làng trước. Từng qua mỏ nào của làng thì vẫn vào được, kể cả khi làng trước vừa có thêm mỏ mới. */
+  #isReady({ id, points }) {
+    const [before] = this.map.villages.filter((v) => v.id === id - 1);
+    return !before || before.points.every(this.#hasCleared) || points.some(this.#hasCleared);
+  }
 
   open() {
     if (!this.#isOpen()) return this.session.notify('Chưa đủ cấp', `Đại chiến Nhẫn giả mở từ cấp ${OPEN_LEVEL}.`);
     this.#refresh();
-    this.session.send(msg.warVillages(WAR_VILLAGES.map((v, i) => ({ ...v, ready: i === 0 || this.#isDone(WAR_VILLAGES[i - 1]) }))));
+    this.session.send(msg.warVillages(this.map.villages.map((v) => ({ ...v, ready: this.#isReady(v) }))));
     return this.#update();
   }
 
-  /** Mỏ chưa qua thì hiện máu người trấn giữ và thưởng lần đầu; đã qua thì hiện ai đang chiếm và tài nguyên mỗi giờ. */
+  /** Mỏ chưa qua thì hiện máu quái trấn giữ và thưởng lần đầu; đã qua thì hiện ai đang chiếm và tài nguyên mỗi giờ. */
   #info(point, state) {
     const { map } = this;
-    const cleared = this.state.cleared.includes(point.id);
+    const cleared = this.#hasCleared(point);
     const occupant = cleared ? map.occupant(point, state) : null;
-    const { ninja, name } = map.hostOf(point);
+    const { name, appr } = map.hostOf(point);
     const gain = cleared ? map.yieldOf(point) : map.firstClear(point);
-    return { point, name, appr: ninja.appr, occupant, cleared, hp: cleared ? occupant?.hp ?? 100 : this.state.hostHp[point.id] ?? 100, prize: { reward: gain.reward, items: map.itemsOf(gain.items) } };
+    return { point, name, appr, occupant, cleared, hp: cleared ? occupant?.hp ?? 100 : this.state.hostHp[point.id] ?? 100, prize: { reward: gain.reward, items: map.itemsOf(gain.items) } };
   }
 
   sendVillage({ id }) {
-    const village = WAR_VILLAGES.find((v) => v.id === id);
+    const village = this.map.villages.find((v) => v.id === id);
     if (!village || !this.#isOpen()) return;
     this.#refresh();
     const { state } = this.map;
@@ -157,20 +168,22 @@ export class NinjaWar {
 
   /** Lý do chưa vào được mỏ này, null nếu vào được. */
   #closed(point) {
-    const { state, session } = this;
-    const village = WAR_VILLAGES[point.village - 1];
-    if (session.character.level < point.level) return `Mỏ này cần cấp ${point.level}.`;
-    if (village.id > 1 && !this.#isDone(WAR_VILLAGES[village.id - 2])) return `Hãy hạ hết các mỏ của ${WAR_VILLAGES[village.id - 2].name} trước.`;
-    return point.before && !state.cleared.includes(point.before) ? 'Hãy hạ người trấn giữ mỏ trước đó.' : null;
+    const { state, session, map } = this;
+    const village = map.villages[point.village - 1];
+    const level = Math.max(village.level, point.level);
+    if (session.character.level < level) return `Mỏ này cần cấp ${level}.`;
+    if (this.#hasCleared(point)) return null;
+    if (!this.#isReady(village)) return `Hãy hạ hết các mỏ của ${map.villages[village.id - 2].name} trước.`;
+    return point.before && !state.cleared.includes(point.before) ? 'Hãy hạ quái trấn giữ mỏ trước đó.' : null;
   }
 
   challenge({ id }) {
-    const point = WAR_POINTS.get(id);
+    const point = this.map.point(id);
     if (!point || !this.#isOpen()) return undefined;
     this.#refresh();
     const closed = this.#closed(point);
     if (closed) return this.session.notify('Chưa vào được', closed);
-    return this.state.cleared.includes(id) ? this.#seize(point) : this.#clear(point);
+    return this.#hasCleared(point) ? this.#seize(point) : this.#clear(point);
   }
 
   #fight(point, foes, done) {
@@ -183,18 +196,17 @@ export class NinjaWar {
     });
   }
 
-  /** Lần đầu: hạ nhẫn giả nổi tiếng trấn giữ. Máu của họ giữ nguyên giữa các trận. */
+  /** Lần đầu: hạ quái trấn giữ. Máu của chúng giữ nguyên giữa các trận. */
   #clear(point) {
     const { state, session, map } = this;
     if (this.#life <= 0) return session.notify('Hết máu thách đấu', 'Bấm dấu + cạnh ống máu để hồi 30%, hoặc đợi tới ngày mai.');
-    return this.#fight(point, [map.hostFoe(point, session.team.strength, state.hostHp[point.id])], (battle, won) => {
+    return this.#fight(point, map.guards(point, session.team.strength, state.hostHp[point.id]), (battle, won) => {
       state.life = Math.max(0, Math.round(this.#life - (won ? battle.redLoss * FIGHT_LIFE : LOSS_LIFE)));
       if (won) {
         state.cleared.push(point.id);
         delete state.hostHp[point.id];
       } else {
-        const [host] = battle.teams.blue;
-        state.hostHp[point.id] = Math.max(1, Math.round((host.hp / host.maxHp) * 100));
+        state.hostHp[point.id] = Math.max(1, Math.round(leftOf(battle.teams.blue)));
       }
       this.save();
       if (won) this.#give(map.firstClear(point));
@@ -216,9 +228,7 @@ export class NinjaWar {
     this.save();
     return this.#fight(point, map.defenders(point, occupant, team.strength), (battle, won) => {
       if (!won) {
-        const { blue } = battle.teams;
-        const sum = (key) => blue.reduce((total, f) => total + f[key], 0);
-        if (occupant) map.wear(point, occupant, (sum('hp') / sum('maxHp')) * 100);
+        if (occupant) map.wear(point, occupant, leftOf(battle.teams.blue));
       } else if (!map.take(point, occupant?.key, character)) session.notifyLater('Chậm một bước', 'Trong lúc bạn đánh, người khác đã chiếm mỏ này.');
     });
   }
@@ -226,7 +236,7 @@ export class NinjaWar {
   // ---- Giữ mỏ ----
 
   #own(id) {
-    const point = WAR_POINTS.get(id);
+    const point = this.map.point(id);
     return point && this.map.state.holds[id]?.id === this.session.character.id ? point : null;
   }
 

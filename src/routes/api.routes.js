@@ -29,6 +29,7 @@ export function apiRoutes(limiters) {
   router.get('/admin/catalog', admin.catalog);
   router.route('/admin/items/:item/picture').put(admin.changePicture).delete(admin.resetPicture);
   router.get('/admin/events', admin.listEvents);
+  router.post('/admin/events/:key/preview', admin.previewEvent);
   router.route('/admin/events/:key').put(admin.saveEvent).delete(admin.resetEvent);
   router.route('/admin/buffs').get(admin.listBuffs).post(admin.createBuff);
   router.route('/admin/buffs/:buff').put(admin.updateBuff).delete(admin.removeBuff);

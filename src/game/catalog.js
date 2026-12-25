@@ -9,10 +9,11 @@ import { CURRENCY } from './currency.js';
 import { CHAPTERS } from './data/chapters.js';
 import { ELITES } from './data/elites.js';
 import { GROUP_THINGS, PLAIN_THINGS } from './data/icon-kinds.js';
-import { RANKS } from './data/ladder.js';
+import { RANKS, isNewStep } from './data/ladder.js';
 import { QUESTS } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { knownProp } from './equipment.js';
+import { fighterKey } from './fighters.js';
 import { JADE } from './foster.js';
 import { SEAL_CARD } from './gestures.js';
 import { MAX_LEVEL } from './formulas.js';
@@ -217,7 +218,15 @@ const stepsOf = (root, { ninjas }, recruitable) => recruitable.stepsFrom(root).f
   return { id, name: plain(name), rank: RANKS[rank] ?? '', appr };
 });
 
-export function buildCatalog({ data, recruitable, icons, portraits }) {
+/** Mọi nhẫn giả và quái có đủ hình để ra trận, làm đối thủ ở trang quản lý. Quái trùng cả tên lẫn hình thì chỉ lấy con cấp cao nhất. */
+function foesOf({ ninjas, monsters }, art) {
+  const entry = (kind) => ({ id, name, appr, level }) => ({ key: fighterKey(kind, id), name: plain(name), appr, level: kind === 'quai' ? level : 0 });
+  const people = [...ninjas.values()].filter((n) => n.id > HEROES && !isNewStep(n.id) && art.canFight(n.appr)).map(entry('ninja'));
+  const beasts = [...monsters.values()].filter((m) => art.canFight(m.appr)).map(entry('quai')).sort((a, b) => b.level - a.level);
+  return [...people, ...new Map(beasts.toReversed().map((m) => [`${m.name}|${m.appr}`, m])).values()].filter((f) => f.name);
+}
+
+export function buildCatalog({ data, recruitable, icons, portraits, art }) {
   const spent = spentItems(data, recruitable);
   const items = [...data.items.values()].filter((item) => !item.retired).map((item) => {
     const name = plain(item.name);
@@ -239,6 +248,7 @@ export function buildCatalog({ data, recruitable, icons, portraits }) {
     drawings: drawings(),
     items,
     ninjas,
+    foes: foesOf(data, art),
     currencies: { ...Object.fromEntries(Object.values(CURRENCY).map((name) => [name, icons.currency(name)])), vipExp: '/_app/admin/glyphs/medal.svg', vigour: '/_app/admin/glyphs/food.svg', exp: icons.money(1), transform: icons.money(18) },
     quests: storyOf(),
     elites: ELITES.map(({ id, name, level }) => ({ id, name, level })),

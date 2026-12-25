@@ -74,7 +74,8 @@ Gốc là `/api/v1`. Gửi token qua header `Authorization: Bearer <token>`, ho�
 | GET, POST | `/admin/buffs` | admin, buff tự tạo |
 | PUT, DELETE | `/admin/buffs/:id` | admin |
 | POST | `/admin/buffs/:id/give` với `{"asItem": false, "to": ["<mã tài khoản>"]}` | admin, bỏ `to` là trao cho mọi nhân vật |
-| GET | `/admin/events` | admin, mọi sự kiện kèm giá, quà và cách sửa |
+| GET | `/admin/events`, `/admin/events?group=war` | admin, mọi sự kiện kèm giá, quà và cách sửa; `group=war` là chín làng của Đại chiến Nhẫn giả (`war1` tới `war9`) |
+| POST | `/admin/events/:key/preview` | admin, chỉ số thật của boss hoặc quái tính từ các ô đang sửa, chưa lưu gì |
 | PUT, DELETE | `/admin/events/:key` | admin, lưu hoặc về mặc định |
 
 `GET /healthz` cho biết server và database có hoạt động không.

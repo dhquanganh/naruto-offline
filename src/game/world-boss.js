@@ -1,7 +1,7 @@
 import * as worldModel from '../models/world.model.js';
-import { BOSS_EVENTS, BOSS_HP, BOSS_LEVELS, FLEE_AT, SUMMON_MINUTES } from './data/boss.js';
+import { BOSS_EVENTS, BOSS_LEVELS, FLEE_AT, SUMMON_MINUTES } from './data/boss.js';
 import { bossRateHp, bossStats } from './formulas.js';
-import { roster } from './roster.js';
+import { strongestOf } from './roster.js';
 
 const MINUTE = 60_000;
 /**
@@ -46,10 +46,11 @@ export class WorldBoss {
     this.#save({ ...this.state, summon: { key: `${this.#today()}@call${time}`, until: time + SUMMON_MINUTES * MINUTE, names } });
   }
 
-  /** Người có lực chiến đội cao nhất trong mọi nhân vật của server, kể cả người không ở trong game. Không tính bot vì bot không đánh boss. */
-  strongest() {
-    return roster(this.game).sort((a, b) => b.score - a.score)[0] ?? null;
-  }
+  /** Người mạnh nhất server, kể cả người không ở trong game. Không tính bot vì bot không đánh boss. */
+  strongest = () => strongestOf(this.game);
+
+  /** Máu và sức đang đặt ở trang quản lý. */
+  get tuning() { return this.game.settings.get('boss').events[Object.keys(BOSS_EVENTS).indexOf(this.key)]; }
 
   /** Những boss được nhắc tên trong một dòng của lịch. */
   #bossesOf(names, wanted) {
@@ -62,13 +63,21 @@ export class WorldBoss {
     return usual.length ? usual : all.slice(0, 1);
   }
 
-  /** Trạng thái của lượt đang mở, null nếu ngoài giờ. Người đầu tiên tới thì lượt mới bắt đầu, sức boss chốt từ lúc đó. */
+  /** Trạng thái của lượt đang mở, null nếu ngoài giờ. Người đầu tiên tới thì lượt mới bắt đầu, người để tính sức boss chốt từ lúc đó. */
   round(visitor) {
     const state = this.state;
     const open = this.window(state);
-    if (!open || state.key === open.key) return open && state;
+    const { hp } = this.tuning;
+    if (!open || state.key === open.key) {
+      // Chưa ai đánh thì máu còn đổi theo trang quản lý được.
+      if (open && !Object.keys(state.hunters).length && state.bosses.some((b) => b.maxHp !== hp)) {
+        state.bosses = state.bosses.map((b) => ({ ...b, hp, maxHp: hp }));
+        this.#save(state);
+      }
+      return open && state;
+    }
     const champion = this.strongest() ?? powerOf(visitor);
-    const bosses = this.#bossesOf(open.names, champion.level).map(({ id }, spot) => ({ id, hp: BOSS_HP, maxHp: BOSS_HP, spot, killer: '' }));
+    const bosses = this.#bossesOf(open.names, champion.level).map(({ id }, spot) => ({ id, hp, maxHp: hp, spot, killer: '' }));
     const owed = { ...state.owed };
     for (const id of Object.keys(state.hunters)) owed[id] = [...(owed[id] ?? []), ...this.#unpaid(state, id).map((i) => this.#prize(state, id, i))];
     const next = { ...state, key: open.key, bosses, champion, hunters: {}, owed: Object.fromEntries(Object.entries(owed).filter(([, list]) => list.length)) };
@@ -78,8 +87,14 @@ export class WorldBoss {
 
   /** Chỉ số ra trận của một boss, ai vào đánh cũng gặp đúng như nhau. */
   statsOf(boss, { champion }) {
-    const stats = bossStats(this.dataOf(boss), champion.strength);
+    const stats = bossStats(this.dataOf(boss), champion.strength, this.tuning);
     return { ...stats, hp: boss.maxHp, startHp: boss.hp, rateHp: bossRateHp(stats.hp * this.rules.toughness) };
+  }
+
+  /** Một boss tiêu biểu khi người này là người mạnh nhất, để xem trước ở trang quản lý. */
+  sample({ level, strength }, tuning) {
+    const [data] = this.#bossesOf('', level);
+    return { name: data.name, stats: { ...bossStats(data, strength, tuning), hp: tuning.hp } };
   }
 
   /** Trừ máu boss sau một trận. Trong lúc đánh có thể người khác cũng vừa trừ, nên chỉ tính phần máu còn lại. Trả về null nếu lượt đó đã qua. */

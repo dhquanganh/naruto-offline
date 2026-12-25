@@ -13,6 +13,7 @@ import { storyTab } from './tabs/story.js';
 
 const EVENTS = 'su-kien'; // phần sự kiện: #/su-kien/<tên>
 const BUFFS = 'buff'; // phần buff: #/buff/<mã>
+const WAR = 'nhan-gioi'; // phần Nhẫn giới: #/nhan-gioi/<làng>
 const PAGE = 50;
 const REFRESH_MS = 15_000;
 const TABS = [
@@ -34,15 +35,17 @@ const state = { users: [], total: 0, detail: null, tab: 'hero', view: null };
 
 const loadCatalog = () => api('GET', '/catalog').catch((err) => ({ error: err.message }));
 let catalog = loadCatalog();
-const events = new EventsPage({ list: document.querySelector('#events'), main, catalog });
+const events = new EventsPage({ list: document.querySelector('#events'), main, catalog, hash: EVENTS });
+const war = new EventsPage({ list: document.querySelector('#war'), main, catalog, hash: WAR, group: 'war' });
 /** Mỗi buff kèm một món đồ, nên buff đổi thì danh mục phải tải lại. */
 const buffs = new BuffsPage({ list: document.querySelector('#buffs'), main, catalog, onchange: () => {
   catalog = loadCatalog();
   buffs.catalog = catalog;
   events.useCatalog(catalog);
+  war.useCatalog(catalog);
 } });
 /** Các phần ngoài danh sách tài khoản. */
-const SECTIONS = { [EVENTS]: events, [BUFFS]: buffs };
+const SECTIONS = { [EVENTS]: events, [WAR]: war, [BUFFS]: buffs };
 
 // ---- Danh sách tài khoản ----
 
@@ -163,7 +166,7 @@ async function open(id) {
   if (route().id === id) show(detail);
 }
 
-// ---- Địa chỉ trang: #/<mã tài khoản>/<mục>, #/su-kien/<sự kiện>, hoặc #/buff/<mã> ----
+// ---- Địa chỉ trang: #/<mã tài khoản>/<mục>, #/su-kien/<sự kiện>, #/nhan-gioi/<làng>, hoặc #/buff/<mã> ----
 
 const route = () => {
   const [, id = '', tab = 'hero'] = location.hash.split('/');

@@ -5,12 +5,13 @@ import { drawFields } from './fields.js';
 import { faceOf } from './pick.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const PREVIEW_MS = 250;
 
-/** Phần quản lý sự kiện: danh sách bên trái, mỗi sự kiện một thẻ. */
+/** Phần quản lý sự kiện, hoặc các làng của Nhẫn giới: danh sách bên trái, mỗi mục một thẻ. */
 export class EventsPage {
-  /** list: chỗ đặt danh sách; main: phần chính của trang; catalog: danh mục vật phẩm (promise). */
-  constructor({ list, main, catalog }) {
-    Object.assign(this, { list, main, catalog, events: null, drafts: new Map(), key: null });
+  /** list: chỗ đặt danh sách; main: phần chính của trang; catalog: danh mục vật phẩm (promise); hash: phần đầu địa chỉ; group: nhóm cài đặt, bỏ trống là các sự kiện. */
+  constructor({ list, main, catalog, hash, group }) {
+    Object.assign(this, { list, main, catalog, hash, group, events: null, drafts: new Map(), key: null });
     window.addEventListener('beforeunload', (e) => { if (this.drafts.size) e.preventDefault(); });
   }
 
@@ -21,9 +22,9 @@ export class EventsPage {
   }
 
   async #load() {
-    const [catalog, { events, money, mostThings }] = await Promise.all([this.catalog, api('GET', '/events')]);
+    const [catalog, { events, money, mostThings }] = await Promise.all([this.catalog, api('GET', `/events${this.group ? `?group=${this.group}` : ''}`)]);
     if (catalog.error) throw new Error(catalog.error);
-    this.ctx = { catalog, money, mostThings, items: new Map(catalog.items.map((i) => [i.id, i])) };
+    this.ctx = { catalog, money, mostThings, items: new Map(catalog.items.map((i) => [i.id, i])), foes: new Map(catalog.foes.map((f) => [f.key, f])) };
     this.events = new Map(events.map((e) => [e.key, e]));
   }
 
@@ -36,9 +37,11 @@ export class EventsPage {
     this.#drawEvent();
   }
 
+  #face = (event) => h('span', { className: 'slot plain' }, event.portrait ? h('img', { src: `/admin/portraits/head/${event.portrait}.svg`, alt: '' }) : picture(faceOf(this.ctx, { id: event.icon })));
+
   #drawList() {
-    this.list.replaceChildren(...[...this.events.values()].map((event) => h('a', { className: 'user', href: `#/su-kien/${event.key}`, 'aria-current': event.key === this.key ? 'page' : null },
-      h('span', { className: 'slot plain' }, picture(faceOf(this.ctx, { id: event.icon }))),
+    this.list.replaceChildren(...[...this.events.values()].map((event) => h('a', { className: 'user', href: `#/${this.hash}/${event.key}`, 'aria-current': event.key === this.key ? 'page' : null },
+      this.#face(event),
       h('span', { className: 'user-text' }, h('b', {}, event.name), h('small', {}, event.when)),
       this.drafts.has(event.key) ? h('span', { className: 'tag unsaved' }, 'Chưa lưu') : event.changed && h('span', { className: 'tag playing' }, 'Đã chỉnh'))));
     this.list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
@@ -55,7 +58,7 @@ export class EventsPage {
     const sections = event.sections.map(({ title, hint, fields }) => h('section', { className: 'section' },
       h('h3', {}, title), hint && h('p', { className: 'hint' }, hint),
       drawFields({
-        fields, value, ctx: { ...this.ctx, pages: this.pages },
+        fields, value, ctx: { ...this.ctx, pages: this.pages, refresh: () => this.#preview(event) },
         set: (next) => {
           // Mỗi nhóm chỉ biết các ô của mình, nên chỉ lấy những ô đó.
           value = { ...value, ...Object.fromEntries(Object.keys(fields).map((key) => [key, next[key]])) };
@@ -63,12 +66,29 @@ export class EventsPage {
         },
       })));
     this.main.replaceChildren(
-      h('header', { className: 'event-head' }, h('span', { className: 'slot plain' }, picture(faceOf(this.ctx, { id: event.icon }))),
+      h('header', { className: 'event-head' }, this.#face(event),
         h('div', {}, h('h2', {}, event.name), h('p', { className: 'hint' }, [event.note, event.status].filter(Boolean).join(' '))),
         event.changed && h('button', { type: 'button', onclick: () => this.#reset(event) }, 'Về mặc định')),
       h('form', { className: 'stack event', noValidate: true, onsubmit: (e) => { e.preventDefault(); this.#save(event); } },
         sections, h('div', { className: 'save' }, this.saveButton, this.undoButton, this.problem)));
     this.#showButtons();
+    this.#preview(event);
+  }
+
+  /** Hỏi server các câu tính từ những ô đang sửa, như chỉ số thật của quái, rồi ghi vào đúng trang. */
+  #preview(event) {
+    if (!event.previews) return;
+    clearTimeout(this.previewing);
+    this.previewing = setTimeout(async () => {
+      if (this.key !== event.key) return;
+      const value = this.drafts.get(event.key) ?? this.events.get(event.key).value;
+      const { previews } = await api('POST', `/events/${event.key}/preview`, value).catch(() => ({}));
+      if (this.key !== event.key) return;
+      for (const el of this.main.querySelectorAll('[data-preview]')) {
+        el.textContent = previews?.[el.dataset.preview] ?? '';
+        el.hidden = !el.textContent;
+      }
+    }, PREVIEW_MS);
   }
 
   #showButtons() {
@@ -83,6 +103,7 @@ export class EventsPage {
     else this.drafts.set(event.key, value);
     this.#clearProblem();
     this.#showButtons();
+    this.#preview(event);
     if (was !== this.drafts.has(event.key)) this.#drawList();
   }
 

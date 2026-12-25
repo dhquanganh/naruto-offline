@@ -1,6 +1,6 @@
 import { h, number, numberInput } from '../dom.js';
 import { picture } from '../shelf.js';
-import { editThing, faceOf, pickNinja, pickThing } from './pick.js';
+import { editThing, faceOf, foeFace, foeOf, pickFoe, pickNinja, pickThing } from './pick.js';
 
 /*
  * Vẽ từng loại ô mà server mô tả (src/game/settings/fields.js). Mỗi hàm nhận { field, value, set, path, ctx }: set(value) ghi giá trị mới vào
@@ -9,9 +9,12 @@ import { editThing, faceOf, pickNinja, pickThing } from './pick.js';
 const hintOf = (field) => field.hint && h('small', { className: 'hint' }, field.hint);
 const place = (path, props = {}) => { const el = h('div', props); el.dataset.path = path; return el; };
 
+const LONG = 9_999_999_999; // số dài hơn thế thì cần ô rộng
+
 const DRAW = {
   number({ field, value, set }) {
     const input = numberInput({ value, max: field.max, label: field.label, oninput: set });
+    if (field.max > LONG) input.el.classList.add('long');
     return h('span', { className: 'with-unit' }, input.el, field.unit && h('span', {}, field.unit));
   },
   percent({ field, value, set }) {
@@ -52,6 +55,29 @@ const DRAW = {
     draw(value);
     return el;
   },
+  fighter({ value, set, ctx }) {
+    const el = h('div');
+    const draw = (key) => {
+      const foe = foeOf(ctx, key);
+      el.replaceChildren(h('button', { type: 'button', className: 'good', onclick: () => pickFoe(ctx, { title: 'Chọn quái', onpick: (next) => { set(next); draw(next); } }) },
+        foeFace(foe), h('span', { className: 'good-text' }, h('b', {}, foe.name), h('small', {}, `${foe.level ? `Quái cấp ${foe.level}` : 'Nhẫn giả'}, bấm để đổi`))));
+    };
+    draw(value);
+    return el;
+  },
+  /** Để trống là tự tính. Tỉ lệ lưu trên 10.000, hiện phần trăm. */
+  stat({ field, value, set }) {
+    const unit = field.rate ? 100 : 1;
+    const input = h('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', placeholder: 'Tự tính', className: field.max > LONG ? 'long' : '', value: value === null ? '' : number(value / unit), 'aria-label': field.label });
+    input.addEventListener('focus', () => input.select());
+    input.addEventListener('input', () => {
+      const digits = input.value.replace(/\D/g, '');
+      const next = digits ? Math.min(field.max / unit, Number(digits)) : null;
+      input.value = next === null ? '' : number(next);
+      set(next === null ? null : next * unit);
+    });
+    return h('span', { className: 'with-unit' }, input, field.rate && h('span', {}, '%'));
+  },
   rows: (args) => (args.field.paged ? pagedRows(args) : tableRows(args)),
 };
 
@@ -81,7 +107,7 @@ function slots({ field, ctx, things, save, withMoney = false }) {
 }
 
 /** Giá trị ban đầu của một dòng mới, khi chưa có dòng nào để chép theo. */
-const blank = { number: (f) => Math.max(1, f.min), percent: (f) => f.min, toggle: () => false, choice: (f) => Object.keys(f.options)[0], things: () => [], prize: () => ({ reward: {}, items: [] }), good: () => 0, ninja: () => 0, rows: () => [] };
+const blank = { number: (f) => Math.max(1, f.min), percent: (f) => f.min, toggle: () => false, choice: (f) => Object.keys(f.options)[0], things: () => [], prize: () => ({ reward: {}, items: [] }), good: () => 0, ninja: () => 0, fighter: () => '', stat: () => null, serial: () => 1, rows: () => [] };
 const blankRow = (fields) => Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, blank[field.kind](field)]));
 
 const nameOf = (field, i) => field.names?.[i] ?? `${field.name} ${i + 1}`;
@@ -141,27 +167,60 @@ function tableRows({ field, value, set, path, ctx }) {
 /** Bề rộng cột theo loại ô. */
 const WIDTH = { things: 'minmax(180px, 1fr)', prize: 'minmax(220px, 1fr)', good: 'minmax(200px, 320px)', ninja: 'minmax(200px, 320px)', toggle: '80px', choice: '150px' };
 
-/** Nhiều dòng lớn: mỗi lúc hiện một dòng, chọn bằng hàng nút. */
+/** Tên ghi trên nút của một trang, kèm tên quái nếu trang có ô đó. */
+function titleOf(field, row, i, ctx) {
+  const who = field.titled?.split('.').reduce((value, key) => value?.[key], row);
+  return who ? `${i + 1}. ${foeOf(ctx, who).name}` : nameOf(field, i);
+}
+
+/** Nhiều dòng lớn: mỗi lúc hiện một dòng, chọn bằng hàng nút. Số dòng không cố định thì thêm bớt được. */
 function pagedRows({ field, value, set, path, ctx }) {
   const body = h('div', { className: 'section' });
   const tabs = h('div', { className: 'groups' });
+  const canGrow = field.min !== field.max;
+  const own = field.name?.toLowerCase();
   let list = value;
-  const show = (i) => {
-    ctx.pages.open.set(path, i);
-    for (const [at, b] of [...tabs.children].entries()) b.setAttribute('aria-pressed', String(at === i));
-    body.replaceChildren(...(field.notes ? [h('p', { className: 'hint' }, field.notes[i])] : []), ...drawFields({ fields: field.fields, value: list[i], path: `${path}.${i}`, ctx, set: (next) => { list = list.with(i, next); set(list); } }));
+  const update = (next) => {
+    list = next;
+    set(list);
   };
-  tabs.append(...field.names.map((name, i) => h('button', { type: 'button', onclick: () => show(i) }, name)));
+  const add = () => {
+    const row = structuredClone(list.at(-1) ?? blankRow(field.fields));
+    for (const [key, f] of Object.entries(field.fields)) if (f.kind === 'serial') row[key] = Math.max(0, ...list.map((r) => r[key])) + 1;
+    update([...list, row]);
+    show(list.length - 1);
+  };
+  const drop = (i) => {
+    update(list.toSpliced(i, 1));
+    show(Math.min(i, list.length - 1));
+  };
+  const drawTabs = (current) => tabs.replaceChildren(...list.map((row, i) => h('button', { type: 'button', 'aria-pressed': String(i === current), onclick: () => show(i) }, titleOf(field, row, i, ctx))),
+    ...(canGrow && list.length < field.max ? [h('button', { type: 'button', className: 'add-page', onclick: add }, `Thêm ${own}`)] : []));
+  const show = (wanted) => {
+    const i = Math.min(wanted, list.length - 1);
+    ctx.pages.open.set(path, i);
+    drawTabs(i);
+    const preview = field.preview && h('p', { className: 'note', hidden: true });
+    if (preview) preview.dataset.preview = `${path}.${i}`;
+    body.replaceChildren(...[
+      field.notes && h('p', { className: 'hint' }, field.notes[i]),
+      ...drawFields({ fields: field.fields, value: list[i], path: `${path}.${i}`, ctx, set: (next) => { update(list.with(i, next)); if (field.titled) drawTabs(i); } }),
+      preview,
+      canGrow && list.length > field.min && h('div', { className: 'row' }, h('button', { type: 'button', className: 'danger', onclick: () => drop(i) }, `Bỏ ${own} này`)),
+    ].filter(Boolean));
+    ctx.refresh?.();
+  };
   ctx.pages.show.set(path, show);
   show(ctx.pages.open.get(path) ?? 0);
   return h('div', { className: 'section' }, tabs, body);
 }
 
-const SMALL = new Set(['number', 'percent', 'toggle', 'choice', 'ninja']);
+const SMALL = new Set(['number', 'percent', 'toggle', 'choice', 'ninja', 'fighter', 'stat']);
+const HIDDEN = new Set(['serial']);
 /** Vẽ các ô của một nhóm. Ô nhỏ xếp cạnh nhau, ô lớn mỗi cái một hàng. */
 export function drawFields({ fields, value, set, path = '', ctx }) {
   let current = value;
-  const drawn = Object.entries(fields).map(([key, field]) => {
+  const drawn = Object.entries(fields).filter(([, field]) => !HIDDEN.has(field.kind)).map(([key, field]) => {
     const at = path ? `${path}.${key}` : key;
     const cell = place(at, { className: SMALL.has(field.kind) ? 'field' : 'section' });
     const control = DRAW[field.kind]({ field, value: value[key], path: at, ctx, set: (next) => { current = { ...current, [key]: next }; set(current); } });

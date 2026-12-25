@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { inflateSync } from 'node:zlib';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
+import { BOSS_TUNING } from '../src/game/data/boss.js';
 import { DICE, FLOWERS, GROUP_BUY, REALM, THING } from '../src/game/data/fun.js';
 import { FIRST_CHARGE, OPENING } from '../src/game/data/incomes.js';
 import { shopTabs } from '../src/game/shop.js';
@@ -28,7 +29,7 @@ describe('trang quản lý sự kiện', () => {
     const { token } = await server.app.signUp('naruto');
     for (const [method, path] of [['GET', ''], ['PUT', '/dice'], ['DELETE', '/dice']]) assert.equal((await server.app.api(method, `/admin/events${path}`, { token, body: method === 'PUT' ? {} : undefined })).status, 403);
     const { events, money } = await call('GET', '/events');
-    assert.equal(new Set(events.map((e) => e.key)).size, 19);
+    assert.equal(new Set(events.map((e) => e.key)).size, 20);
     assert.ok(money.gold && money.exp);
     for (const e of events) {
       assert.ok(e.name && e.icon && e.when && e.note && e.changed === false, e.key);
@@ -133,5 +134,34 @@ describe('trang quản lý sự kiện', () => {
     await edit('guild', { feastPrice: 777, shop: [], honors: server.game.settings.get('guild').honors.map(() => ({ prize: { reward: { gold: 1 }, items: [] } })) });
     assert.ok(phrase('Tiêu tốn 777 NB'));
     assert.ok(inflateSync(await server.game.dictionary.fileFor(new Set())).length > 0);
+  });
+});
+
+describe('máu và sức của boss thế giới', () => {
+  it('sửa được riêng từng sự kiện; có câu báo chỉ số thật; công áp dụng ngay, máu đổi khi chưa ai đánh', async () => {
+    const { call, edit } = await admin();
+    await newPlayer('naruto');
+    const boss = server.game.worldBoss('akatsuki');
+    boss.summon();
+    const hp = () => boss.round(session()).bosses.map((b) => b.maxHp);
+    const before = boss.statsOf(boss.round(session()).bosses[0], boss.round(session()));
+    assert.deepEqual(hp(), [BOSS_TUNING.hp, BOSS_TUNING.hp]);
+
+    const events = [BOSS_TUNING, { hp: 50_000_000, attack: 5, defense: 1.5, rate: 0 }];
+    const { previews } = await call('POST', '/events/boss/preview', { events });
+    assert.match(previews['events.1'], /naruto.*máu 50\.000\.000/);
+    assert.equal((await call('POST', '/events/boss/preview', { events: [] })).previews, null, 'chưa nhập xong thì chưa tính');
+    assert.deepEqual(hp(), [BOSS_TUNING.hp, BOSS_TUNING.hp], 'xem trước thì chưa đổi gì');
+
+    assert.equal((await edit('boss', { events })).code, 200);
+    assert.deepEqual(hp(), [50_000_000, 50_000_000]);
+    const round = boss.round(session());
+    const after = boss.statsOf(round.bosses[0], round);
+    assert.ok(Math.abs(after.attack[0] / before.attack[0] - 2) < 0.01 && after.hit === before.hit - 2000);
+
+    boss.hit({ key: round.key, index: 0, character: session().character, damage: 1000 });
+    await edit('boss', null);
+    assert.deepEqual(hp(), [50_000_000, 50_000_000], 'đã có người đánh thì giữ máu tới hết lượt');
+    assert.equal((await edit('boss', { events: [{ ...BOSS_TUNING, hp: 5 }, BOSS_TUNING] })).error.details[0].field, 'events.0.hp');
   });
 });

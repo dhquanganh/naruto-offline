@@ -1,3 +1,5 @@
+import { BOSS_TUNING } from './data/boss.js';
+
 /*
  * ƯỚC LƯỢNG: công thức gốc chỉ có trên server của nhà phát hành. Các số ở đây được chọn để
  * nhân vật cấp 1 ngang sức với quái đầu game trong bảng dữ liệu. Muốn chỉnh độ khó thì sửa ở đây.
@@ -98,24 +100,22 @@ export function stageStats(monster, { level, tough = 1, power = 1, boss = false 
 /** Đội mạnh hơn mức dự kiến x lần thì máu, công, thủ của boss thế giới tăng thêm x mũ chừng này lần. Máu tăng nhanh hơn vì đội mạnh còn có thêm đủ loại hiệu ứng. */
 const BOSS_GROWTH = { hp: 1.3, attack: 1, defense: 0.8 };
 const BOSS_SURPLUS_MAX = 50;
-/** Sau khi tính theo đội thì còn nhân thêm chừng này; rate: cộng thẳng vào chính xác, bạo kích, kháng bạo và xuyên phá, trên 10.000. */
-const BOSS_MIGHT = { attack: 2.5, defense: 1.5, rate: 2000 };
 /** Đòn trừ theo phần trăm máu tối đa chỉ tính trên chừng này của mức máu theo sức đội, nếu không thì máu dày bao nhiêu cũng vô nghĩa. */
 const BOSS_RATE_HP = 0.05;
 /** Từ lượt 30 boss nổi giận: mỗi lượt đòn mạnh thêm 5% và khó né thêm 5%. */
 const BOSS_RAGE = { from: 30, each: 0.05 };
 
 /**
- * Boss thế giới: công và thủ theo người mạnh nhất server và không có trần như quái thường. Máu thật của boss là số cố định trong data/boss.js,
- * hp ở đây chỉ là mức máu hợp với sức đội, để tính các đòn trừ theo phần trăm. Đo với 10 tỷ máu: đội nâng hết mức và đủ mọi bùa mất chừng
- * năm chục trận mỗi con, đội hết mức mà không bùa thì chừng hai trăm rưỡi.
+ * Boss thế giới: công và thủ theo người mạnh nhất server và không có trần như quái thường. tuning: xem BOSS_TUNING trong data/boss.js. Máu thật
+ * của boss là số cố định trong đó, hp trả về ở đây chỉ là mức máu hợp với sức đội, để tính các đòn trừ theo phần trăm.
  */
-export function bossStats(boss, strength) {
+export function bossStats(boss, strength, tuning = BOSS_TUNING) {
   const { level } = boss;
   const stats = stageStats(boss, { level, boss: true }, strength);
   const rage = 0.65 + level / 300;
   const surplus = Math.min(BOSS_SURPLUS_MAX, Math.max(1, strength / expectedStrength(level)));
-  const [hp, attack, defense] = [surplus ** BOSS_GROWTH.hp, surplus ** BOSS_GROWTH.attack * BOSS_MIGHT.attack, surplus ** BOSS_GROWTH.defense * BOSS_MIGHT.defense];
+  const [hp, attack, defense] = [surplus ** BOSS_GROWTH.hp, surplus ** BOSS_GROWTH.attack * tuning.attack, surplus ** BOSS_GROWTH.defense * tuning.defense];
+  const more = Math.round(tuning.rate * 10_000);
   return {
     ...stats,
     hp: Math.round(stats.hp * (7 + level * 0.23) * hp),
@@ -123,10 +123,10 @@ export function bossStats(boss, strength) {
     specialAttack: Math.round(stats.specialAttack * rage * attack),
     defense: stats.defense.map((v) => Math.round(v * defense)),
     specialDefense: Math.round(stats.specialDefense * defense),
-    hit: stats.hit + BOSS_MIGHT.rate,
-    toughness: stats.toughness + BOSS_MIGHT.rate,
-    pierce: stats.pierce + BOSS_MIGHT.rate,
-    crit: Math.round(stats.crit / 2) + BOSS_MIGHT.rate, // số trong bảng giảm nửa vì người chơi chưa có đủ nguồn chống bạo kích như bản gốc
+    hit: stats.hit + more,
+    toughness: stats.toughness + more,
+    pierce: stats.pierce + more,
+    crit: Math.round(stats.crit / 2) + more, // số trong bảng giảm nửa vì người chơi chưa có đủ nguồn chống bạo kích như bản gốc
     lethal: Math.round(stats.lethal / 2),
     rage: BOSS_RAGE,
   };

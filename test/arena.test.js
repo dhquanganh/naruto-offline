@@ -51,16 +51,16 @@ describe('bot của đấu trường', () => {
   it('càng lên cao càng mạnh, cấp và điểm càng cao; mười người đầu vượt hẳn', () => {
     const ranks = [1, 5, 10, 11, 50, 100, 200, 300, 400, 500];
     const falls = (list) => list.every((v, i) => i === 0 || v <= list[i - 1]);
-    assert.ok(falls(ranks.map(pointsOf)) && falls(ranks.map((r) => profileOf(r).level)) && falls(ranks.map((r) => profileOf(r).growth * profileOf(r).might)));
+    assert.ok(falls(ranks.map(pointsOf)) && falls(ranks.map((r) => profileOf(r).level)) && falls(ranks.map((r) => profileOf(r).growth)));
     assert.deepEqual([profileOf(1).level, profileOf(ELITE_BOTS).level, profileOf(1).growth], [120, 120, 1]);
-    assert.ok(profileOf(1).might > profileOf(10).might && profileOf(10).might > 1 && profileOf(11).growth < 0.9);
+    assert.ok(profileOf(11).growth < 0.9);
     const { arenaBots } = server.game;
-    const powers = [1, 10, 11, 100, 300, 500].map((r) => arenaBots.get(r).score);
+    const powers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 300, 500].map((r) => arenaBots.get(r).score);
     assert.ok(falls(powers), String(powers));
     assert.ok(pointsOf(BOT_COUNT) > START_POINTS);
   });
 
-  it('mười người đầu nâng hết mức mọi thứ và có bùa mạnh nhất của từng loại', () => {
+  it('mười người đầu nâng hết mức mọi thứ mà người chơi cũng nâng được, có đủ bùa bán ở Cửa hàng', () => {
     const { arenaBots, data, recruitable } = server.game;
     const { session } = arenaBots.get(ELITE_BOTS);
     const { team, kekkei, gates, foster } = session;
@@ -74,8 +74,11 @@ describe('bot của đấu trường', () => {
     const ids = team.inventory.in('worn').map((e) => e.id);
     assert.equal(new Set(ids).size, ids.length, 'mỗi món một mã');
     const active = team.boosts.active.map((b) => data.boosts.get(b.id));
-    const usable = [...data.boosts.values()].filter((b) => boostWorks(b) && !b.effects.some((e) => e.type === LOOK));
-    for (const b of usable) assert.ok(active.some((own) => own.kind === b.kind && own.level >= b.level), b.name);
+    const sold = data.sales.Buffshop.map(({ id }) => data.boosts.get(data.items.get(id)?.boost)).filter((b) => boostWorks(b) && !b.effects.some((e) => e.type === LOOK));
+    for (const b of sold) assert.ok(active.some((own) => own.kind === b.kind && own.level >= b.level), b.name);
+    const forms = new Set([...data.transforms.forms.values()].flatMap((f) => [f.boost, f.upgradeBoost]));
+    const extra = active.filter((b) => !sold.includes(b) && !forms.has(b.id)).map((b) => b.id);
+    assert.deepEqual(extra, [titleOf(pointsOf(ELITE_BOTS))].filter((id) => data.boosts.has(id)), 'ngoài bùa Cửa hàng chỉ có danh hiệu đấu trường và hình biến thân');
     assert.ok(!arenaBots.get(ELITE_BOTS + 1).session.kekkei, 'hạng 11 trở xuống giữ như cũ');
   });
 
@@ -87,7 +90,7 @@ describe('bot của đấu trường', () => {
     assert.deepEqual([arenaBots.rankOfGuid('bot-7'), arenaBots.rankOfGuid('bot-0'), arenaBots.rankOfGuid('bot-501'), arenaBots.rankOfGuid('x')], [7, 0, 0, 0]);
     const [fighter] = arenaBots.fighters(1);
     const own = arenaBots.get(1).session.team.battleSpecs({ pvp: true })[0];
-    assert.equal(fighter.hp, Math.round(own.hp * profileOf(1).might));
+    assert.deepEqual([fighter.hp, fighter.attack, fighter.defense], [own.hp, own.attack, own.defense], 'không ai được cộng thẳng chỉ số');
     assert.ok(arenaBots.get(1).session.team.inventory.in('worn').length > 0);
   });
 

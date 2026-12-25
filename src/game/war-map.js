@@ -3,12 +3,11 @@ import * as worldModel from '../models/world.model.js';
 import { profileOf } from './arena-bots.js';
 import { Battle, BLUE_WIN, ENEMY_BATTLE_ID } from './battle/battle.js';
 import { BOT_COUNT, ELITE_BOTS } from './data/arena.js';
-import { JADE } from './data/festival.js';
-import { isNewStep } from './data/ladder.js';
-import { HOLD_HOURS, HOUR, KIND, PROTECT_MS, SCROLLS, TOKEN_MAX, WAR_POINTS } from './data/ninja-war.js';
+import { HOLD_HOURS, HOUR, PROTECT_MS, TOKEN_MAX, WAR_VILLAGES } from './data/ninja-war.js';
 import { Features } from './features.js';
 import { festivalAt } from './festival.js';
-import { expectedStrength, monsterReward, stageStats } from './formulas.js';
+import { fighterOf } from './fighters.js';
+import { expectedStrength, stageStats } from './formulas.js';
 import { thingsOf } from './rewards.js';
 import { sessionFor } from './roster.js';
 
@@ -18,7 +17,6 @@ const HOLD_MS = HOLD_HOURS * HOUR;
 const VACANT = 0.2; // tỉ lệ một mỏ đang không có bot nào giữ
 const RAID_CHANCE = 0.35; // tỉ lệ bot tới cướp ở mỗi nửa giờ lẻ (0:30, 1:30...)
 const BOT_LEVELS = [6, 8]; // bot giữ mỏ thấp hơn hoặc cao hơn cấp mỏ chừng này
-const FIRST_CLEAR = 10; // thưởng lần đầu hạ người trấn giữ bằng chừng này giờ tài nguyên
 const NEXT_STEP = HOUR / 2;
 
 const dayOf = (time) => new Date(time).toLocaleDateString('sv');
@@ -54,12 +52,13 @@ export function rollDay(state, time) {
 }
 
 /**
- * Bản đồ mỏ của cả server. Mỏ không có người chơi giữ thì bot thay nhau chiếm, mỗi bot bốn giờ, tính theo giờ nên không phải lưu.
+ * Bản đồ mỏ của cả server. Mỏ, quái và thưởng lấy từ cài đặt ở trang quản lý (settings/war.js). Mỏ không có người chơi giữ thì bot thay nhau chiếm, mỗi bot bốn giờ, tính theo giờ nên không phải lưu.
  * holds: mã mỏ -> { id, name, since, peace, step, garrison }: người chơi đang giữ. bots: mã mỏ -> { turn, hp, gone }: bot của lượt này đã
  * mất bao nhiêu máu, hoặc đã bị đuổi đi. Mọi việc theo giờ được tính bù khi có người xem tới, nên người giữ mỏ không cần ở trong game.
  */
 export class WarMap {
   #ranks = new Map();
+  #built = { version: -1 };
 
   constructor(game, { random = Math.random } = {}) {
     Object.assign(this, { game, random });
@@ -76,21 +75,52 @@ export class WarMap {
   get state() { return { holds: {}, bots: {}, ...worldModel.get(STORE) }; }
   #save = (state) => worldModel.save(STORE, state);
 
-  // ---- Người trấn giữ ----
+  // ---- Các làng và mỏ ----
 
-  /** Nhẫn giả nổi tiếng giữ mỏ. Bộ file game thiếu người đó thì lấy người khác thế vào. */
-  hostOf(point) {
-    const { ninjas } = this.game.data;
-    const ninja = ninjas.get(point.host) ?? [...ninjas.values()].filter((n) => !isNewStep(n.id)).at(-1 - (point.id % 3));
-    return { ninja, name: plain(ninja.name) };
+  /** Dựng lại khi trang quản lý vừa đổi gì đó. */
+  get #world() {
+    const { settings } = this.game;
+    if (this.#built.version !== settings.version) {
+      const villages = WAR_VILLAGES.map(({ id, name }) => {
+        const { level, mines } = settings.get(`war${id}`);
+        const points = mines.map(({ no, ...mine }, i) => ({ ...mine, id: id * 100 + no, village: id, before: i ? id * 100 + mines[i - 1].no : 0 })); // before: mỏ phải hạ trước
+        return { id, name, level, to: Math.max(...points.map((p) => p.level)), points };
+      });
+      this.#built = { version: settings.version, villages, points: new Map(villages.flatMap((v) => v.points).map((p) => [p.id, p])) };
+    }
+    return this.#built;
   }
 
-  /** Một mình chống cả đội nên mạnh hơn quái cùng cấp trong ải, càng về làng sau càng khó, và mạnh thêm một phần theo đội vượt mức dự kiến. */
-  hostFoe(point, strength, hp = 100) {
-    const { ninja, name } = this.hostOf(point);
-    const surplus = Math.max(1, strength / expectedStrength(point.level)) ** 0.6;
-    const stats = stageStats({ ...ninja }, { level: point.level, power: ((point.boss ? 1.9 : 1.45) + point.village * 0.06) * surplus, boss: point.boss }, strength);
-    return { data: { ...stats, name, startHp: Math.max(1, Math.round((stats.hp * hp) / 100)) }, card: true };
+  get villages() { return this.#world.villages; }
+  /** Mỏ theo mã, undefined nếu không có hoặc đã bị bỏ. */
+  point = (id) => this.#world.points.get(Number(id));
+
+  // ---- Quái trấn giữ ----
+
+  /** Tên và hình của mỏ: con quái đầu tiên trấn giữ. */
+  hostOf({ foes: [{ who }] }) {
+    const { name, appr } = fighterOf(who, this.game.data).record;
+    return { name: plain(name), appr };
+  }
+
+  /**
+   * Quái trấn giữ một mỏ, theo thứ tự ra trận. Chống cả đội nên mạnh hơn quái cùng cấp trong ải, càng về làng sau càng khó, và mạnh thêm một phần
+   * theo đội vượt mức dự kiến; đông quái thì chia máu ra. Chỉ số nào ghi sẵn ở trang quản lý thì dùng đúng số đó. hp: phần trăm máu còn lại.
+   */
+  guards({ foes, level, boss, village }, strength, hp = 100) {
+    const surplus = Math.max(1, strength / expectedStrength(level)) ** 0.6;
+    return foes.map(({ who, power, ...own }) => {
+      const { kind, record } = fighterOf(who, this.game.data);
+      const auto = stageStats({ ...record }, { level, power: ((boss ? 1.9 : 1.45) + village * 0.06) * surplus * power, boss }, strength);
+      const { hp: life, attack, defense, special, specialDefense, ...rates } = own;
+      const same = (value, all) => (value === null ? all : [value, value, value]);
+      const stats = {
+        ...auto, ...Object.fromEntries(Object.entries(rates).filter(([, value]) => value !== null)),
+        hp: life ?? Math.round(auto.hp / foes.length ** 0.85), attack: same(attack, auto.attack), defense: same(defense, auto.defense), specialAttack: special ?? auto.specialAttack, specialDefense: specialDefense ?? auto.specialDefense,
+      };
+      // Kỹ năng của nhẫn giả mạnh dần theo cấp, còn quái thì bảng của game đã ghi đúng từng chiêu.
+      return { data: { ...stats, name: plain(record.name), startHp: Math.max(1, Math.round((stats.hp * hp) / 100)) }, card: kind === 'ninja' };
+    });
   }
 
   #turnOf = (point, time) => Math.floor((time - dice(point.id, 0) * HOLD_MS) / HOLD_MS);
@@ -132,7 +162,7 @@ export class WarMap {
     const start = (spec) => ({ data: { ...spec, startHp: Math.max(1, Math.round((spec.hp * occupant.hp) / 100)) }, ready: true });
     if (occupant?.rank) return this.game.arenaBots.fighters(occupant.rank).map(start);
     const specs = occupant ? this.#garrison(occupant.hold) : [];
-    if (!specs.length) return [this.hostFoe(point, strength)];
+    if (!specs.length) return this.guards(point, strength);
     return specs.map((spec) => start({ ...spec, battleId: ENEMY_BATTLE_ID + spec.battleId }));
   }
 
@@ -191,30 +221,22 @@ export class WarMap {
     return true;
   }
 
-  holdsOf = (characterId, state = this.state) => Object.entries(state.holds).filter(([, h]) => h.id === characterId).map(([id, hold]) => ({ point: WAR_POINTS.get(Number(id)), hold }));
+  holdsOf = (characterId, state = this.state) => Object.entries(state.holds).filter(([id, h]) => h.id === characterId && this.point(id)).map(([id, hold]) => ({ point: this.point(id), hold }));
 
   placeName = (point) => `${this.hostOf(point).name}`;
 
   // ---- Tài nguyên ----
 
-  /** Tài nguyên của một mỏ trong times giờ. Mỏ cấp càng cao càng nhiều, luôn có tiền của sự kiện đang mở. */
-  yieldOf(point, times = 1, time = this.now()) {
-    const { level, boss, kind } = point;
-    const base = monsterReward({ level });
-    const reward = {};
-    if (boss || kind === KIND.SILVER) reward.silver = base.silver;
-    if (boss || kind === KIND.ARCANA) reward.arcana = base.arcana * 4;
-    if (!boss && kind === KIND.EXP) Object.assign(reward, { exp: base.exp * 8, cards: Math.round(base.cards / 5) });
-    const { festivals, items } = this.game.data;
-    const coins = Math.round(6 + Math.max(0, level - 60) / 4) * (boss ? 2 : 1);
-    const found = [
-      ...(festivals.length ? [[festivalAt(festivals, time).coin, coins]] : []),
-      ...(boss ? [[SCROLLS.find(([from]) => level >= from)[1], 1], [JADE, 3]] : []),
-    ].filter(([id]) => items.has(id));
+  /** Một phần thưởng nhân lên times lần, kèm tiền của sự kiện đang mở. */
+  #prizeOf({ reward, items }, coins, times, time) {
+    const { festivals, items: known } = this.game.data;
+    const found = [...(coins && festivals.length ? [[festivalAt(festivals, time).coin, coins]] : []), ...items].filter(([id]) => known.has(id));
     return { reward: Object.fromEntries(Object.entries(reward).map(([k, v]) => [k, v * times])), items: found.map(([id, count]) => [id, count * times]) };
   }
 
-  firstClear = (point) => this.yieldOf(point, FIRST_CLEAR);
+  /** Tài nguyên của một mỏ trong times giờ. */
+  yieldOf = (point, times = 1, time = this.now()) => this.#prizeOf(point.hourly, point.coins, times, time);
+  firstClear = (point) => this.#prizeOf(point.first, point.firstCoins, 1, this.now());
   itemsOf = (list) => thingsOf(this.game, list);
 
   // ---- Sổ của từng người ----
@@ -241,7 +263,11 @@ export class WarMap {
     const state = this.state;
     let changed = false;
     for (const [id, hold] of Object.entries(state.holds)) {
-      const point = WAR_POINTS.get(Number(id));
+      const point = this.point(id);
+      if (!point) { // mỏ này vừa bị bỏ ở trang quản lý
+        delete state.holds[id];
+        changed = true;
+      }
       while (state.holds[id] && hold.since + (hold.step + 1) * NEXT_STEP <= time) {
         hold.step += 1;
         this.#step(state, point, hold, hold.since + hold.step * NEXT_STEP);
