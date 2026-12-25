@@ -51,7 +51,7 @@ export const heroProgressSchema = z.object({
 }).partial();
 const itemLevel = z.number().int().min(0).max(MAX_LEVEL, `Cường hóa tối đa ${MAX_LEVEL}`);
 const quality = z.number().int().min(0).max(100);
-const code = z.number().int().min(1).max(10_000_000);
+const code = z.number().int().min(1).max(100_000_000); // mã bậc nhẫn giả dựng thêm bắt đầu từ 40 triệu, xem data/ladder.js
 export const addItemSchema = z.object({
   itemId: code, count: z.number().int().min(1, 'Số lượng ít nhất là 1').max(999_999, 'Mỗi lần thêm tối đa 999.999'), level: itemLevel.optional(), quality: quality.optional(),
 });

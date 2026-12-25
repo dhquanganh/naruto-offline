@@ -4,6 +4,7 @@ import { deflateSync } from 'node:zlib';
 import { STAGES } from '../src/game/data/chapters.js';
 import { BOSS_PLACES } from '../src/game/data/boss.js';
 import { ELITES } from '../src/game/data/elites.js';
+import { stepId } from '../src/game/data/ladder.js';
 import { EXPEDITIONS, EXPEDITION_PLACES } from '../src/game/data/expeditions.js';
 import { QUESTS } from '../src/game/data/quests.js';
 import { PLACES } from '../src/game/data/world.js';
@@ -63,7 +64,8 @@ const vipPerk = (类型, values) => xml('vipfunction', { 类型, ...Object.fromE
 
 export const ELITE_MATE = 1012; // chỉ chiêu mộ được sau phó bản tinh anh đầu tiên
 export const MATE = 5029; // đồng đội chiêu mộ được trong dữ liệu giả
-export const MATE_NEXT = 25029;
+export const MATE_NEXT = 25029; // hạng B, đứng sau C+50 của MATE
+export const MATE_PLUS = stepId(MATE, 3, 1); // C+1, bậc dựng thêm
 export const MATE_CARD = 90012;
 export const SCROLL = 250501;
 export const SWORD = 1;

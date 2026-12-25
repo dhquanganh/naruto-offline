@@ -62,6 +62,7 @@ const RESPAWN_MS = 15_000;
 const WAR_HELP = 'ziyuanzhan'; // nút giới thiệu trên bản đồ Đại chiến Nhẫn giả
 const NOTICE_WAIT_MS = 7000;
 const HIRE_MS = 24 * 3_600_000; // thẻ chiêu mộ tạm thời thuê được một ngày
+const RELOAD_DELAY_MS = 300; // đủ để client nhận xong kết quả thăng cấp
 const SKIP_PRICE = 2; // xem nhanh kết quả trận đấu
 const RATE = 10_000; // các tỉ lệ trong bảng VIP tính trên 10.000
 const PLAYER_UID = 1;
@@ -276,6 +277,8 @@ export class PlayerSession {
     this.close = close;
     this.send = ([cmd, payload]) => send(cmd, payload);
     this.userId = null;
+    this.steps = null; // những bậc nhẫn giả mà client này biết, null là biết hết
+    this.reloading = null;
     this.character = null;
     this.pendingSex = null;
     this.story = null;
@@ -339,6 +342,7 @@ export class PlayerSession {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    clearTimeout(this.reloading);
     this.wallet?.stop();
     this.gestures?.stopFast();
     clearInterval(this.pets?.timer);
@@ -377,6 +381,7 @@ export class PlayerSession {
       return;
     }
     this.userId = user.id;
+    this.steps = this.game.stepsOf(user.id);
     this.game.replaceSession(this);
     this.character = characterService.findByOwner(user.id);
     if (this.character) this.#loggedIn(false);
@@ -448,6 +453,7 @@ export class PlayerSession {
     this.talents = new Talents(this);
     this.wallet.start();
     this.team.endHires();
+    this.checkSteps(); // đội có thể đã đổi từ lúc mở trang
     this.story = new Story(this);
     this.elites = new EliteTrials(this);
     this.expeditions = new Expeditions(this);
@@ -699,6 +705,21 @@ export class PlayerSession {
     const lost = items.filter(({ item, count }) => this.team.inventory.add(item, count) > 0);
     if (lost.length) this.notify('Hết chỗ chứa', 'Túi và kho đều đầy nên một số vật phẩm đã bị mất. Hãy bán bớt đồ.');
     return !lost.length;
+  }
+
+  knowsStep = (id) => !this.steps || this.steps.has(id);
+
+  /**
+   * Gọi sau khi đội thay đổi. Có người ở bậc mà client chưa biết, hay đã đi hết số bậc nạp sẵn, thì cho game tải lại để nạp tiếp, xem dictionary.js.
+   * Đợi một chút vì trang quản lý có thể đổi cả đội một lượt.
+   */
+  checkSteps() {
+    if (!this.steps || this.reloading) return;
+    const { data: { upgrades }, recruitable } = this.game;
+    const families = new Set([...this.team.owned].map(recruitable.familyOf));
+    const needed = [...this.team.owned].flatMap((id) => [id, upgrades.get(id)]).concat(recruitable.list.filter((id) => !families.has(id)));
+    if (needed.every((id) => !id || this.steps.has(id))) return;
+    this.reloading = setTimeout(() => this.game.sessionOf(this.userId) === this && this.game.kick(this.userId), RELOAD_DELAY_MS);
   }
 
   /** Client chỉ có một hộp thông báo, cái sau đè cái trước. Lúc vào game có thể có nhiều tin nên gom lại thành một. */

@@ -1,6 +1,7 @@
 import { ENEMY_BATTLE_ID } from './battle/battle.js';
 import { Bonds } from './bonds.js';
 import { BOT_COUNT, ELITE_BOTS, ELITE_NAMES, FIRST_TITLE, NAME_HEADS, NAME_TAILS, START_POINTS, TITLE_POINTS } from './data/arena.js';
+import { isNewStep } from './data/ladder.js';
 import { ITEM } from './data/tables.js';
 import { ordinaryGem } from './equipment.js';
 import { Features } from './features.js';
@@ -131,12 +132,8 @@ export class ArenaBots {
     return { rank, guid: character.id, name: character.name, sex: character.sex, level, points, hero, appr: session.transform.form?.appr ?? hero.appr, score: session.team.members.reduce((sum, m) => sum + battleScore(strengthen(m.stats, might)), 0), session, might };
   }
 
-  /** Các bậc của một nhẫn giả, từ lúc chiêu mộ tới cao nhất. */
-  #stepsOf(root) {
-    const steps = [];
-    for (let id = root; id && this.game.recruitable.canUse(id); id = this.game.data.upgrades.get(id)) steps.push(id);
-    return steps;
-  }
+  /** Các bậc của một nhẫn giả trong bảng gốc: sức của bot đã cân theo thang này, không tính các bậc dựng thêm. */
+  #stepsOf = (root) => this.game.recruitable.stepsFrom(root).filter((id) => !isNewStep(id) && this.game.recruitable.canUse(id));
 
   /** Hai đồng đội, chọn trong những người mạnh nhất mà cấp này chiêu mộ được. */
   #mates({ level, growth }, random) {

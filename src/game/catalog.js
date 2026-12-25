@@ -9,6 +9,7 @@ import { CURRENCY } from './currency.js';
 import { CHAPTERS } from './data/chapters.js';
 import { ELITES } from './data/elites.js';
 import { GROUP_THINGS, PLAIN_THINGS } from './data/icon-kinds.js';
+import { RANKS } from './data/ladder.js';
 import { QUESTS } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { knownProp } from './equipment.js';
@@ -202,17 +203,12 @@ export class Icons {
 
 // ---- Danh mục ----
 
-const RANKS = { 0: '', 3: 'C', 4: 'B', 5: 'A', 6: 'S', 7: 'SS', 8: 'SSS' };
 
 /** Các bậc của một nhẫn giả, từ dạng ban đầu tới cao nhất. */
-function stepsOf(root, { ninjas, upgrades }, recruitable) {
-  const steps = [];
-  for (let id = root; id && recruitable.canUse(id); id = upgrades.get(id)) {
-    const { name, rank, appr } = ninjas.get(id);
-    steps.push({ id, name: plain(name), rank: RANKS[rank] ?? '', appr });
-  }
-  return steps;
-}
+const stepsOf = (root, { ninjas }, recruitable) => recruitable.stepsFrom(root).filter(recruitable.canUse).map((id) => {
+  const { name, rank, appr } = ninjas.get(id);
+  return { id, name: plain(name), rank: RANKS[rank] ?? '', appr };
+});
 
 export function buildCatalog({ data, recruitable, icons }) {
   const spent = spentItems(data, recruitable);

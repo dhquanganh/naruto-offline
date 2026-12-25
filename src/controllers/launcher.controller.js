@@ -1,4 +1,5 @@
 import { SESSION_COOKIE } from '../middlewares/auth.js';
+import { personalResources } from '../middlewares/personal-files.js';
 import * as authService from '../services/auth.service.js';
 import * as sessionService from '../services/session.service.js';
 import { HttpError } from '../utils/http-error.js';
@@ -90,12 +91,13 @@ export function play(req, res) {
   const { username } = req.user;
   if (!game) return res.render('play', { title: 'Vào game', username, gameRoot, swfUrl: null, flashvars: '' });
 
+  game.prepareSteps(req.user.id);
   // Đúng bộ tham số mà Client.swf đọc lúc khởi động.
   const flashvars = new URLSearchParams({
     serverip: req.hostname,
     serverport: game.port,
     gamepath: `/${gameRoot}/`,
-    respath: `/${gameRoot}/Resource/`,
+    respath: personalResources(gameRoot, req.user.id),
     username,
     token: game.tickets.issue(req.user.id),
     source: 'default',

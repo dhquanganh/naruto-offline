@@ -6,6 +6,7 @@ import { ITEM } from '../src/game/data/tables.js';
 import { QUESTS } from '../src/game/data/quests.js';
 import * as User from '../src/models/user.model.js';
 import { createSession } from '../src/services/session.service.js';
+import { stepId } from '../src/game/data/ladder.js';
 import { ELITE_MATE, MATE, MATE_CARD, MATE_NEXT, SCROLL, VETERAN } from './fixtures.js';
 import { readAllFighters, readPlayerPart } from './game-client.js';
 import { newPlayer, saved, server, signIn } from './game-player.js';
@@ -124,7 +125,7 @@ describe('trang quản lý: danh mục và hình', () => {
     const { items, ninjas, quests, elites, currencies } = await call('GET', '/catalog');
     assert.equal(items.length, server.game.data.items.size);
     assert.ok([...items.map((i) => i.icon), ...Object.values(currencies)].every((url) => /^\/(cdn_rus|_app\/(icons|admin\/glyphs)|admin\/portraits)\//.test(url)));
-    assert.deepEqual(ninjas.find((n) => n.id === MATE).steps.map((s) => s.id), [MATE, MATE_NEXT]);
+    assert.deepEqual(ninjas.find((n) => n.id === MATE).steps.filter((s) => s.id < 40_000_000 || s.name.endsWith('+50)')).map((s) => s.rank), ['C', 'C', 'B', 'B', 'A', 'S', 'SS', 'SSS']);
     assert.ok(ninjas.some((n) => n.id === ELITE_MATE) && !ninjas.some((n) => n.id <= 8), 'không lẫn nhân vật chính');
     assert.deepEqual([quests.length, elites.length], [QUESTS.filter((q) => q.main).length, 11]);
     const glyphs = new Set(items.map((i) => i.icon).filter((url) => url.startsWith('/_app')));
@@ -215,6 +216,9 @@ describe('trang quản lý: sửa nhân vật không chơi', () => {
     assert.equal((await edit('POST', '/ninjas', {})).added, 2, 'thêm những người còn lại, không đòi điều kiện');
     assert.deepEqual((await edit('PATCH', `/ninjas/${MATE}`, { to: MATE_NEXT })).character.ninjas.toSorted(), [ELITE_MATE, VETERAN, MATE_NEXT].toSorted());
     assert.equal((await edit('PATCH', `/ninjas/${MATE_NEXT}`, { to: VETERAN })).code, 400);
+    const extra = stepId(MATE, 7, 37);
+    assert.ok((await edit('PATCH', `/ninjas/${MATE_NEXT}`, { to: extra })).character.ninjas.includes(extra), 'bậc dựng thêm');
+    await edit('PATCH', `/ninjas/${extra}`, { to: MATE_NEXT });
 
     assert.deepEqual((await edit('PUT', '/formation', { slots: [MATE_NEXT, 1, 0] })).character.formation, [MATE_NEXT, 1, 0]);
     for (const slots of [[MATE_NEXT, 0, 0], [1, 1, 0], [1, 5030, 0], [1, 0]]) assert.equal((await edit('PUT', '/formation', { slots })).code, 400);
@@ -223,14 +227,15 @@ describe('trang quản lý: sửa nhân vật không chơi', () => {
     sql("UPDATE items SET place = 'worn', wearer = ?, pos = 0 WHERE id = ?").run(MATE_NEXT, sword.id);
     await edit('PATCH', `/ninjas/${MATE_NEXT}`, { to: MATE });
     const maxed = await edit('POST', '/ninjas/max', {});
-    assert.deepEqual([maxed.changed, maxed.character.ninjas.includes(MATE_NEXT)], [1, true]);
+    const best = stepId(MATE, 8, 50);
+    assert.deepEqual([maxed.changed, maxed.character.ninjas.includes(best)], [3, true]);
     assert.equal((await edit('PUT', '/kekkei', { level: -1 })).code, 400);
     await edit('PUT', '/kekkei', { level: 200 });
     const kekkei = JSON.parse(sql("SELECT data FROM character_features WHERE feature = 'kekkei'").get().data);
     assert.deepEqual([kekkei[1].level, kekkei[MATE].level, kekkei[1].skills.reduce((a, b) => a + b)], [11, 11, 11]);
-    const { character } = await edit('DELETE', `/ninjas/${MATE_NEXT}`);
-    assert.deepEqual([character.ninjas.includes(MATE_NEXT), character.formation, character.items.find((i) => i.id === sword.id).place], [false, [0, 1, 0], 'bag']);
-    assert.equal((await edit('DELETE', `/ninjas/${MATE_NEXT}`)).code, 404);
+    const { character } = await edit('DELETE', `/ninjas/${best}`);
+    assert.deepEqual([character.ninjas.includes(best), character.formation, character.items.find((i) => i.id === sword.id).place], [false, [0, 1, 0], 'bag']);
+    assert.equal((await edit('DELETE', `/ninjas/${best}`)).code, 404);
   });
 
   it('kỹ năng nằm trong giới hạn của từng ô', async () => {

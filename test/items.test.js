@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { Inventory } from '../src/game/inventory.js';
-import { BOOST_FLAT, BOOST_OTHER, BOOST_RATE, COAT, FORGED, GEM_ATTACK, GEM_HP, GIFT, MATE, MATE_CARD, MATE_NEXT, RECIPE, SCROLL, SET, SHARD, SHARD_PRODUCT, SWORD, TSU } from './fixtures.js';
+import { BOOST_FLAT, BOOST_OTHER, BOOST_RATE, COAT, FORGED, GEM_ATTACK, GEM_HP, GIFT, MATE, MATE_CARD, MATE_PLUS, RECIPE, SCROLL, SET, SHARD, SHARD_PRODUCT, SWORD, TSU } from './fixtures.js';
 import { readAllFighters, readFighterChange, readForge, readGuidItem, readPacket, readPlayerPart, readRole, readStore } from './game-client.js';
 import { cell, newPlayer, reloadWith, saved, server } from './game-player.js';
 
@@ -171,12 +171,12 @@ describe('trang bị', () => {
   });
 
   it('đồng đội thăng cấp thì vẫn mặc đồ cũ', async () => {
-    let c = await playerWith({ silver: 5000, cards: 50, fame: 500, ninjas: [MATE], items: [[SWORD, 1, { place: 'worn', wearer: MATE, pos: 0 }], [SCROLL, 1]] });
+    let c = await playerWith({ silver: 5000, cards: 50, fame: 1000, level: 12, ninjas: [MATE], items: [[SWORD, 1, { place: 'worn', wearer: MATE, pos: 0 }], [SCROLL, 1]] });
     c.send(C2S.UPGRADE_NINJA, { fightid: MATE });
     const members = readAllFighters(await c.expect(S2C.ALL_FIGHTERS));
-    assert.deepEqual(members.find((f) => f.id === MATE_NEXT).equips.filter(Boolean).map((e) => e.id), [SWORD]);
+    assert.deepEqual(members.find((f) => f.id === MATE_PLUS).equips.filter(Boolean).map((e) => e.id), [SWORD]);
     c = await reloadWith(c, 'naruto', () => {});
-    assert.deepEqual(worn(c, MATE_NEXT).map((e) => e.id), [SWORD]);
+    assert.deepEqual(worn(c, MATE_PLUS).map((e) => e.id), [SWORD]);
   });
 
   it('đủ bộ thì có thêm máu, chakra và tấn công', async () => {

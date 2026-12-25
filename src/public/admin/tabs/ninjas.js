@@ -51,9 +51,16 @@ export function ninjasTab({ detail, catalog, change, fail }) {
       const step = stepOf(id);
       const best = steps.at(-1);
       const to = (next) => change('PATCH', `/ninjas/${id}`, { to: next }, `Đã đổi thành ${stepOf(next).name}`).catch(fail);
-      const rank = h('select', { 'aria-label': `Bậc của ${family.name}`, disabled: steps.length === 1, onchange: () => to(Number(rank.value)) }, steps.map((s) => h('option', { value: s.id }, s.name)));
-      rank.value = id;
-      return h('div', { className: `ninja r${step.rank}` }, pic(step.appr, step.rank), h('div', { className: 'body' }, h('b', {}, family.name), rank,
+      // Mỗi hạng 50 bậc nên chọn hạng và bậc riêng.
+      const inRank = (name) => steps.filter((s) => s.rank === name);
+      const place = inRank(step.rank).indexOf(step);
+      const rank = h('select', { 'aria-label': `Hạng của ${family.name}`, onchange: () => to(inRank(rank.value)[Math.min(place, inRank(rank.value).length - 1)].id) },
+        [...new Set(steps.map((s) => s.rank))].map((r) => h('option', { value: r }, `Hạng ${r}`)));
+      rank.value = step.rank;
+      const plus = h('select', { 'aria-label': `Bậc của ${family.name}`, disabled: inRank(step.rank).length === 1, onchange: () => to(Number(plus.value)) },
+        inRank(step.rank).map((s, i) => h('option', { value: s.id }, i ? `+${i}` : 'Đầu hạng')));
+      plus.value = id;
+      return h('div', { className: `ninja r${step.rank}` }, pic(step.appr, step.rank), h('div', { className: 'body' }, h('b', {}, step.name), h('div', { className: 'row' }, rank, plus),
         h('div', { className: 'row' },
           h('button', { type: 'button', disabled: id === best.id, onclick: () => to(best.id) }, 'Tối đa'),
           h('button', {

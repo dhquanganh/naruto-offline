@@ -4,6 +4,7 @@ import { profileOf } from './arena-bots.js';
 import { Battle, BLUE_WIN, ENEMY_BATTLE_ID } from './battle/battle.js';
 import { BOT_COUNT } from './data/arena.js';
 import { JADE } from './data/festival.js';
+import { isNewStep } from './data/ladder.js';
 import { HOLD_HOURS, HOUR, KIND, PROTECT_MS, SCROLLS, TOKEN_MAX, WAR_POINTS } from './data/ninja-war.js';
 import { Features } from './features.js';
 import { festivalAt } from './festival.js';
@@ -79,7 +80,7 @@ export class WarMap {
   /** Nhẫn giả nổi tiếng giữ mỏ. Bộ file game thiếu người đó thì lấy người khác thế vào. */
   hostOf(point) {
     const { ninjas } = this.game.data;
-    const ninja = ninjas.get(point.host) ?? [...ninjas.values()].at(-1 - (point.id % 3));
+    const ninja = ninjas.get(point.host) ?? [...ninjas.values()].filter((n) => !isNewStep(n.id)).at(-1 - (point.id % 3));
     return { ninja, name: plain(ninja.name) };
   }
 

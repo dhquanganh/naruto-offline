@@ -1,5 +1,7 @@
 import net from 'node:net';
 import path from 'node:path';
+import * as teamModel from '../models/team.model.js';
+import * as characterService from '../services/character.service.js';
 import { FrameReader, encodeFrame } from './codec.js';
 import { Portraits } from './art/portraits.js';
 import { Icons, buildCatalog } from './catalog.js';
@@ -12,6 +14,7 @@ import { BOSS_PLACES } from './data/boss.js';
 import { EXPEDITION_PLACES } from './data/expeditions.js';
 import { MAP_UI, PLACES } from './data/world.js';
 import { CHAPTERS, stageKey } from './data/chapters.js';
+import { Dictionary } from './dictionary.js';
 import { GameMaster } from './game-master.js';
 import { createItemWriter } from './item-messages.js';
 import { rankItems, starItems } from './loot.js';
@@ -54,6 +57,7 @@ function createFoes({ monsters }, recruitable) {
 export class GameServer {
   #bots = null;
   #sessions = new Map();
+  #steps = new Map(); // tài khoản -> những bậc nhẫn giả mà client của họ biết
   #connections = new Map();
   #catalog = null;
   #worldBosses = {};
@@ -67,6 +71,7 @@ export class GameServer {
     this.art = new ArtLibrary(resourceDir);
     this.portraits = new Portraits(resourceDir);
     this.recruitable = new Recruitable(data, this.art);
+    this.dictionary = new Dictionary(this, resourceDir);
     // Thư mục game nằm trong thư mục web, nên tên của nó cũng là địa chỉ, ví dụ /cdn_rus.
     this.icons = new Icons({ resourceDir, root: `/${path.basename(path.dirname(resourceDir))}`, data, recruitable: this.recruitable, portraits: this.portraits });
     this.master = new GameMaster(this);
@@ -164,6 +169,15 @@ export class GameServer {
     this.#sessions.set(session.userId, session);
     if (old) this.#drop(old);
   }
+
+  /** Trang vào game vừa mở: chọn những bậc nhẫn giả sẽ gửi cho client của tài khoản này. */
+  prepareSteps(userId) {
+    const character = characterService.findByOwner(userId);
+    const steps = character ? this.dictionary.stepsFor(teamModel.listNinjas(character.id), teamModel.getFormation(character.id) ?? []) : this.dictionary.stepsFor([]);
+    this.#steps.set(userId, steps);
+  }
+
+  stepsOf = (userId) => this.#steps.get(userId) ?? null;
 
   /** Danh mục vật phẩm và nhẫn giả cho trang quản lý. */
   get catalog() {

@@ -40,7 +40,7 @@ Bấm đúp **`admin.bat`**: trình duyệt mở trang quản lý, đã đăng n
 
 - **Nhân vật:** sửa cấp, bạc, nguyên bảo, phiếu, bí kỹ, uy danh, số thẻ, tinh lực, kinh nghiệm VIP, tên, giới tính và hệ phái. Tài khoản chưa có nhân vật thì tạo luôn ở đây.
 - **Vật phẩm:** tìm theo tên hoặc mã, không cần gõ dấu; lọc theo loại, vị trí, màu. Bấm vào món để chọn số lượng, cường hóa và phẩm chất rồi thêm vào túi. Bấm món đang có để sửa hoặc xóa.
-- **Nhẫn giả:** bấm vào chân dung để thêm, không cần thẻ hay cấp; chọn bậc từ thấp nhất tới cao nhất; xếp đội hình. Muốn thử hết thiên phú thì thêm đủ nhẫn giả, rồi bấm *Bậc tối đa cho tất cả* và *Huyết kế tối đa cho tất cả*.
+- **Nhẫn giả:** bấm vào chân dung để thêm, không cần thẻ hay cấp; chọn hạng rồi chọn bậc, từ thấp nhất tới SSS+50; xếp đội hình. Muốn thử hết thiên phú thì thêm đủ nhẫn giả, rồi bấm *Bậc tối đa cho tất cả* và *Huyết kế tối đa cho tất cả*.
 - **Kỹ năng, Cốt truyện:** đặt cấp kỹ năng và cấm thuật, chuyển tới một nhiệm vụ bất kỳ, đánh dấu phó bản tinh anh đã qua.
 - **Tài khoản:** tạo, khóa, đổi mật khẩu, đổi quyền, cho thoát game, xóa.
 
@@ -84,6 +84,10 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 - **Cấm thuật:** trang thứ hai của bảng Kỹ năng, mở từ cấp 15. Kích hoạt xong thì kéo vào ô ở trên để mang vào trận.
 - **Chiêu mộ:** Đội hình → *Recruit partner*, 67 nhân vật: 59 người bảng gốc cho chiêu mộ thẳng, từ Ebisu tới Madara Lục Đạo, và 8 người mở khóa nhờ phó bản tinh anh. Điều kiện giữ nguyên: cấp, tiền, thẻ, và người cấp cao thì phải có sẵn đồng đội khác ở một bậc nào đó. Thẻ mua ở *Shop* hoặc nhận khi thắng chính người đó ở bãi luyện tập.
 - **Thăng cấp nhẫn giả:** cũng trong bảng Chiêu mộ, cần *uy danh*, *số thẻ* và cuộn thăng cấp, đều có ở bãi luyện tập.
+  - Khác bản gốc, **ai cũng nâng được tới SSS+50**: C → B → A → S → SS → SSS, mỗi hạng 50 bậc, bắt đầu từ hạng sẵn có của người đó (Ebisu từ C là 305 bậc, Itachi từ SS là 101 bậc). Lên SS cần thêm Tinh túy lục đạo, lên SSS cần Tinh túy vĩ thú.
+  - Các bậc có sẵn trong game giữ nguyên giá và điều kiện. Sasuke, Naruto và Gaara vẫn đổi hình khi lên hạng S. Người khác giữ hình, kỹ năng và thiên phú cũ, chỉ mạnh lên.
+  - Cấp nhân vật cần có ở bậc +50: C 30, B 50, A 65, S 85, SS 105, SSS 120. Chỉnh sức, giá và cấp ở đầu file `data/ladder.js`.
+  - Mỗi lần vào game chỉ nạp sẵn những bậc sắp tới (vài chục tới vài trăm bậc mỗi người, càng đông đồng đội càng ít). Đi hết số đó thì game hiện thông báo và tải lại, bấm nút là chơi tiếp.
 - **Thiên phú theo đồng hành:** mỗi nhẫn giả có ba hoặc bốn thiên phú, và gần như cái nào cũng đòi bạn phải *sở hữu* những đồng hành nhất định, ở bậc nhất định (bậc cao hơn vẫn tính, không cần cho họ ra trận). Nhiều cái còn đòi huyết kế của chính người đó đủ cấp. Rê chuột lên biểu tượng ở mục *Talent* trong bảng Chiêu mộ để xem còn thiếu ai: tên màu xanh là đã có. Vừa đủ điều kiện thì game báo ngay.
 - **Huyết kế giới hạn** (*Bloodline*, cấp 70): trả kinh nghiệm và bí kỹ để lên cấp cho từng người, tối đa cấp 179. Mỗi cấp được một điểm: Sharingan ở giữa cộng máu, tám kỹ năng xung quanh hồi chakra, rút ngắn hồi chiêu, tăng khống chế... Bốn kỹ năng ghi "chỉ trong PvP" có tác dụng ở Đấu trường và khi cướp thuyền. Đặt lại điểm tốn 50 nguyên bảo.
 - **Đội hình:** ba người ra trận lần lượt theo số vị trí, người trước gục thì người sau vào.
@@ -339,6 +343,7 @@ npm run user -- full-ninja <tên>
 - Bot đấu trường và quái luôn bật mọi thiên phú, bot cũng gắn ràng buộc mà không cần đủ người.
 - Trang Ràng buộc trong bảng Thuộc tính chỉ vẽ lại khi nhận gói đổi một người (`sendMember`), gói cả đội thì nó bỏ qua.
 - Client không tự dọn icon buff khi đổi người, nên người gục phải được gỡ hết icon trước gói đổi người. Icon nội tại (`battle/badges.js`) gửi trong phần phản hồi đầu lượt.
+- Client đọc tên, chỉ số và giá từng bậc nhẫn giả trong `CompressXML.swf`, và dò bảng này rất chậm khi nó dài ra, nên không thể thêm cả chín nghìn bậc. `dictionary.js` dựng cho mỗi tài khoản một bản riêng khi mở trang vào game, gửi qua địa chỉ `/cdn_rus/u-<mã tài khoản>/Resource/...`; mọi file khác ở địa chỉ đó vẫn lấy từ thư mục game chung. File gốc trên đĩa không bị sửa.
 - Cache của launcher thiếu hơn 500 icon vật phẩm. Lớp `Icons` trong `catalog.js` tìm hình thay thế, dùng chung cho client và trang quản lý: hình thật của món cùng loại, chân dung thật của nhẫn giả hay linh thú, rồi tới hình vẽ sẵn trong `src/public/icons` (phông Noto Color Emoji, giấy phép OFL; riêng `9004.png` là Kabutowari tự vẽ). Tên nào dùng hình nào thì sửa ở `data/icon-kinds.js`.
 - Mười bốn nhân vật (Konan, Killer Bee, Tobirama...) thiếu `fight.swf` và `d04.swf` trong cache của launcher. `art/battle-art.js` dựng hai file này từ dáng đứng và dáng chạy trên bản đồ của chính người đó. Có file gốc thì server tự dùng file gốc.
 - Điều kiện chiêu mộ nằm trong bảng mà client tự kiểm tra, nên không giảm được từ server. Muốn nhanh hay chậm hơn thì chỉnh phần thưởng: `monsterReward` trong `formulas.js`, `SUPPLIES` trong `loot.js`.

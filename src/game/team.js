@@ -193,7 +193,8 @@ export class Team {
   recruitEntry = (id, owned) => {
     const ninja = this.#record(id);
     const skills = ninja.slots.map((s, i) => ({ id: Math.abs(s), level: this.book.levels[i] })).filter((s) => s.id);
-    return { id, school: ninja.school, owned, next: owned && id !== MAIN ? this.#nextOf(id) : 0, unlocked: this.#hasUnlocked(id), skills };
+    const next = owned && id !== MAIN ? this.#nextOf(id) : 0;
+    return { id, school: ninja.school, owned, next: this.session.knowsStep?.(next) === false ? 0 : next, unlocked: this.#hasUnlocked(id), skills };
   };
 
   sendRecruits() {
@@ -340,12 +341,14 @@ export class Team {
     this.refresh();
     this.sendRecruits();
     this.session.bonds?.send();
+    this.session.checkSteps?.();
   }
 
   #joined(id) {
     this.refresh();
     this.sendRecruits();
     this.session.send(teamMsg.recruitResult(id));
+    this.session.checkSteps?.();
   }
 
   // ---- Cập nhật cho client ----

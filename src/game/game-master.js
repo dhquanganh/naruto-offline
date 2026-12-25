@@ -176,8 +176,7 @@ export class GameMaster {
   /** Đưa cả đội lên bậc cao nhất. Trả về số người được đổi. */
   maxRanks(userId) {
     const { team } = this.#open(userId);
-    const { upgrades } = this.game.data;
-    const best = (id) => (upgrades.has(id) ? best(upgrades.get(id)) : id);
+    const best = (id) => this.game.recruitable.stepsFrom(id).at(-1);
     return [...team.owned].filter((id) => best(id) !== id && team.changeRank(id, best(id))).length;
   }
 

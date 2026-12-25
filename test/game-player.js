@@ -51,7 +51,7 @@ export async function ticketFor(username) {
   assert.equal(page.headers.get('cache-control'), 'no-store');
   const vars = new URLSearchParams(/flashvars="([^"]+)"/.exec(await page.text())[1].replaceAll('&amp;', '&'));
   assert.equal(Number(vars.get('serverport')), server.game.port);
-  assert.equal(vars.get('respath'), '/cdn_rus/Resource/');
+  assert.match(vars.get('respath'), /^\/cdn_rus\/u-[\w-]+\/Resource\/$/);
   return vars.get('token');
 }
 

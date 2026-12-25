@@ -53,7 +53,7 @@ describe('launcher', () => {
   });
 
   it('nhúng game bằng vé riêng, và phục vụ file đúng kiểu nội dung', async () => {
-    const game = { port: 9010, tickets: new TicketStore() };
+    const game = { port: 9010, tickets: new TicketStore(), prepareSteps() {} };
     await writeFile(path.join(app.dir, 'Main.swf'), 'FWS');
     await writeFile(path.join(app.dir, '.env'), 'SECRET=1');
     app = await env.start({}, game);

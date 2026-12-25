@@ -14,6 +14,7 @@ import { clearReward, levelOf, planPace, questReward } from '../src/game/pace.js
 import { loadoutOf } from '../src/game/loadout.js';
 import { traitsOf } from '../src/game/battle/traits.js';
 import { TicketStore } from '../src/game/tickets.js';
+import { stepId } from '../src/game/data/ladder.js';
 import { COMPRESS_XML, MATE, MATE_NEXT, SCROLL } from './fixtures.js';
 
 const data = parseGameData(splitTables(COMPRESS_XML));
@@ -70,9 +71,9 @@ describe('dữ liệu game', () => {
 
   it('đọc điều kiện chiêu mộ và chuỗi thăng cấp', () => {
     const need = data.recruits.get(MATE_NEXT);
-    assert.deepEqual([need.requires, need.owned[3], need.items], [[MATE], 1, [{ id: SCROLL, count: 1 }]]);
+    assert.deepEqual([need.requires, need.owned[3], need.items], [[stepId(MATE, 3, 50)], 1, [{ id: SCROLL, count: 1 }]]);
     assert.deepEqual(need.costs, [{ type: 22, amount: 10 }, { type: 6, amount: 100 }]);
-    assert.equal(data.upgrades.get(MATE), MATE_NEXT);
+    assert.deepEqual([data.upgrades.get(MATE), data.upgrades.get(stepId(MATE, 3, 50))], [stepId(MATE, 3, 1), MATE_NEXT]);
     assert.throws(() => parseGameData(new Map([['config', 'x'], ['skill', 'x']])), /thiếu bảng zhaomu/);
   });
 

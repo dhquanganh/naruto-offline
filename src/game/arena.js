@@ -203,7 +203,8 @@ export class Arena {
     const { points = 0, fights = 0 } = features.get(FEATURE, {});
     const hero = game.data.ninjas.get(c.heroId);
     const info = { name: c.name, title: fights ? this.#titleName(titleOf(points)) : '', hero, sex: c.sex, appr: transform.form?.appr ?? hero.appr, level: c.level, points: fights ? points : 0, place: 0 };
-    this.session.send(msg.otherRole(info, team.members, team.formation, game.itemMsg));
+    const { publicId } = game.recruitable;
+    this.session.send(msg.otherRole(info, team.members.map((m) => ({ ...m, id: publicId(m.id) })), team.formation.map(publicId), game.itemMsg));
     return true;
   }
 

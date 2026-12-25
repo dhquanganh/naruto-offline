@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { RATE_ROWS } from './holidays.js';
+import { extendLadders } from './ladder.js';
+
+/** Nằm trong thư mục Resource. */
+export const TABLES_FILE = 'ui/newshare/CompressXML.swf';
 
 /*
  * Bảng dữ liệu của game nằm trong CompressXML.swf (thật ra là XML nén zlib, các bảng nối nhau
@@ -23,16 +27,18 @@ const ENTITIES = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
 const unescape = (s) => s.replace(/&(lt|gt|quot|apos|amp);/g, (_, e) => ENTITIES[e]);
 const num = (v) => Number.parseFloat(v) || 0;
 
-function fieldsOf(body) {
+/** Các cột của một dòng: tên -> chữ. */
+export function fieldsOf(body) {
   const fields = {};
   for (const [, key, value] of body.matchAll(/<([^\s/<>]+)>([^<]*)<\/\1>/g)) fields[key] ??= unescape(value);
   return fields;
 }
 
+/** Phần ruột của mọi dòng trong một bảng. */
+export const recordsOf = (xml, tag) => [...xml.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map(([, body]) => body);
+
 function* records(xml, tag) {
-  for (const [, body] of xml.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))) {
-    yield fieldsOf(body);
-  }
+  for (const body of recordsOf(xml, tag)) yield fieldsOf(body);
 }
 
 /** Đọc các cột đánh số: tên1, tên2... */
@@ -410,7 +416,7 @@ export function parseGameData(tables) {
   };
   const [config, skill, recruit, item, npcsell] = ['config', 'skill', 'zhaomu', 'item', 'npcsell'].map(table);
   const bosses = parseBosses(config);
-  return {
+  return extendLadders({
     bosses,
     bossById: new Map([...bosses.values()].flatMap((family) => [...family.values()]).map((b) => [b.id, b])),
     ninjas: byId(config, '主角-忍术', parseNinja),
@@ -449,10 +455,10 @@ export function parseGameData(tables) {
     boosts: byId(skill, '非战斗buff', parseBoost),
     festivals: parseFestivals(npcsell),
     sales: Object.fromEntries(SALE_TABS.map((tab) => [tab, [...records(npcsell, tab)].map(parseSale)])),
-  };
+  });
 }
 
 export async function loadGameData(resourceDir) {
-  const file = path.join(resourceDir, 'ui/newshare/CompressXML.swf');
+  const file = path.join(resourceDir, TABLES_FILE);
   return parseGameData(splitTables(inflateSync(await readFile(file)).toString('utf8')));
 }
