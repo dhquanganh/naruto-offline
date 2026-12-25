@@ -7,7 +7,7 @@ import { battleScore, ninjaStats } from './formulas.js';
 import { Inventory } from './inventory.js';
 import { loadoutOf } from './loadout.js';
 import * as msg from './messages.js';
-import { SkillBook } from './skill-book.js';
+import { ART_SCROLL, SkillBook } from './skill-book.js';
 import * as teamMsg from './team-messages.js';
 import { gearBadges, rowBadge, talentBadges } from './battle/badges.js';
 import { combine, traitsOf } from './battle/traits.js';
@@ -25,7 +25,7 @@ export class Team {
     this.game = session.game;
     this.store = store;
     const { id } = this.character;
-    this.book = new SkillBook(this.character, store);
+    this.book = new SkillBook(this.character, store, session.features);
     this.owned = new Set(store.listNinjas(id));
     this.formation = store.getFormation(id) ?? [MAIN, 0, 0];
     // Bot của đấu trường có kho riêng trong bộ nhớ, người chơi thì dùng database.
@@ -123,6 +123,18 @@ export class Team {
 
   openNode = ({ fid, sl, unique }) => this.#buySkill(this.book.nextNode(unique ? 'art' : 'skill', fid, sl));
   upgradeSkill = ({ fid, unique }) => this.#buySkill(this.book.nextLevel(unique ? 'art' : 'skill', fid));
+
+  /** Mở ô cấm thuật thứ ba bằng một Cuộn Phong ấn Kinjutsu. Trả về lý do nếu không mở được. */
+  openArtSlot() {
+    const { book, inventory } = this;
+    if (!book.canOpenSlot) return 'Phải mở hai ô đầu trước: ô thứ nhất ở cấp 15, ô thứ hai ở cấp 25.';
+    if (book.hasExtraSlot) return 'Ô này đã mở rồi.';
+    if (!inventory.count(ART_SCROLL)) return 'Cần một Cuộn Phong ấn Kinjutsu, có bán ở Cửa hàng.';
+    inventory.take(ART_SCROLL, 1);
+    book.openSlot();
+    this.sendSkills();
+    return null;
+  }
 
   equipArt({ fid, skillIdx }) {
     this.book.equipArt(fid, skillIdx);
@@ -262,6 +274,7 @@ export class Team {
   }
 
   #join(fightid) {
+    this.game.herald?.joined(this.character.name, this.game.data.ninjas.get(fightid));
     this.owned.add(fightid);
     this.store.addNinja(this.character.id, fightid);
     this.#joined(fightid);
@@ -274,6 +287,8 @@ export class Team {
   upgrade({ fightid }) {
     const next = this.owned.has(fightid) ? this.#nextOf(fightid) : 0;
     if (!next || !this.#payFor(next)) return;
+    const { ninjas } = this.game.data;
+    if (ninjas.get(next).rank > ninjas.get(fightid).rank) this.game.herald?.joined(this.character.name, ninjas.get(next));
     const pos = this.#replace(fightid, next);
     this.#joined(next);
     if (pos >= 0) this.#saveFormation();

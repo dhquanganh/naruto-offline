@@ -256,6 +256,7 @@ export class LeafWarDesk {
     state.streak = me.streak;
     state.best = Math.max(state.best, me.best);
     me.best = state.best;
+    if (won) session.game.herald.leafWarStreak(session.character.name, me.streak);
     const reward = prize();
     for (const key of ['silver', 'fame']) state.earned[key] += reward[key];
     this.#save(state);

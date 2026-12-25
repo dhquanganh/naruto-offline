@@ -59,6 +59,7 @@ import { Flowers } from './events/flowers.js';
 import { GroupBuy } from './events/group-buy.js';
 import { Bookmark, HolidayLogin } from './events/login.js';
 import { SecretRealm } from './events/realm.js';
+import { ART_SCROLL } from './skill-book.js';
 import { Slot } from './events/slot.js';
 import { VipThanks } from './events/thanks.js';
 import { GuildDesk } from './guild/desk.js';
@@ -357,6 +358,7 @@ export class PlayerSession {
     [C2S.OPEN_SKILL_NODE]: (data) => this.team?.openNode(data),
     [C2S.UPGRADE_SKILL]: (data) => this.team?.upgradeSkill(data),
     [C2S.EQUIP_ART]: (data) => this.team?.equipArt(data),
+    [C2S.OPEN_ART_SLOT]: () => this.#openArtSlot(),
     [C2S.RECRUIT_LIST]: () => this.team?.sendRecruits(),
     [C2S.RECRUIT]: (data) => this.team?.recruit(data),
     [C2S.UPGRADE_NINJA]: (data) => this.team?.upgrade(data),
@@ -948,7 +950,10 @@ export class PlayerSession {
 
   sendProgress() {
     this.send(msg.levelExp(this.character));
-    if (this.shownLevel !== this.character.level) this.game.crowd.changed(this);
+    if (this.shownLevel !== this.character.level) {
+      this.game.crowd.changed(this);
+      this.game.herald.leveled(this.character.name, this.shownLevel, this.character.level);
+    }
     this.shownLevel = this.character.level;
     this.team.refresh();
     this.raids?.levelChanged();
@@ -1021,6 +1026,11 @@ export class PlayerSession {
     this.team.refresh();
   }
 
+  #openArtSlot() {
+    const refused = this.team?.openArtSlot();
+    if (refused !== undefined) this.notify('Cấm thuật', refused ?? 'Đã mở ô cấm thuật thứ ba.');
+  }
+
   #useItem({ guid }) {
     const entry = this.team?.inventory.find(guid, 'bag');
     if (!entry || this.battle) return;
@@ -1064,6 +1074,7 @@ export class PlayerSession {
       if (why) this.notify('Chưa dùng được', why);
       return;
     }
+    if (item.id === ART_SCROLL && this.team.book.canOpenSlot && !this.team.book.hasExtraSlot) return void this.#openArtSlot();
     const opened = openItem(item, this.character.level, this.game.data, { has: (id) => inventory.count(id) > 0, hasPet: this.pets.has, coin: this.festival?.current.coin });
     if (!opened) {
       if (item.id === this.festival?.current.coin) return void this.notify(this.festival.coinName, 'Dùng để đổi quà ở trang Sự kiện của Cửa hàng.');

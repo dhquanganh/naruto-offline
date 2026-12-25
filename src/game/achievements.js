@@ -5,6 +5,7 @@ import { QUESTS } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { expToNext } from './formulas.js';
 import { MAX_RANK } from './gates.js';
+import { NEWS } from './herald.js';
 import * as msg from './messages.js';
 
 const FEATURE = 'achievements';
@@ -168,6 +169,7 @@ export class Achievements {
       reward.exp += exp;
       reward.silver += silver;
       this.state.claimed.push(a.id);
+      session.game.herald?.tell([session], NEWS.ACHIEVEMENT, '', ACHIEVEMENTS.find((group) => group.key === a.group).name, a.name);
     }
     this.#save();
     session.reward(reward);

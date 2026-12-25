@@ -436,6 +436,7 @@ export function parseGameData(tables) {
     pets: parsePets(table('netpet'), table('petskill')),
     bonds: byId(table('jiban'), 'Sheet1', parseBond),
     kekkei: parseKekkei(table('xuejijiexian')),
+    announcements: new Map([...records(tables.get('notice') ?? '', 'announcement')].map((r) => [num(r.index), r.notice ?? ''])),
     road: [...records(table('hyzl'), 'hyzl')].map(parseRoadTask).filter((t) => t.steps.length),
     timetable: [...records(table('dingshihuodong'), 'Sheet1')].map(parseEvent),
     raids: parseRaids(table('mystical')),

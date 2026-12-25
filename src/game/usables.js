@@ -3,6 +3,7 @@ import { SLOT_UI } from './data/fun.js';
 import { ITEM } from './data/tables.js';
 import { ordinaryGem } from './equipment.js';
 import { expUnit } from './formulas.js';
+import { ART_SCROLL } from './skill-book.js';
 
 /*
  * Những vật phẩm bấm vào là có tác dụng mà bảng dữ liệu chỉ kể bằng lời: mỗi mã một hàm.
@@ -150,8 +151,8 @@ export const USABLES = {
     const missing = TAILED_CONTRACTS.filter((id) => !hasPet(id)).length;
     return missing ? { refused: `Phải nuôi đủ vĩ thú từ Nhất Vĩ tới Thất Vĩ, còn thiếu ${missing} con.` } : prize({}, thing(data.items.get(EIGHT_TAILS)));
   },
-  // Cuộn phong ấn cấm thuật: ô cấm thuật thứ ba mở theo cấp, nên cuộn này đổi ra bí kỹ như mô tả
-  250_019: () => prize({ arcana: 20_000 }),
+  // Cuộn Phong ấn Kinjutsu mở ô cấm thuật thứ ba, xem Team.openArtSlot. Mở rồi thì đổi ra bí kỹ như mô tả
+  [ART_SCROLL]: () => prize({ arcana: 20_000 }),
   // Hộp ngẫu nhiên
   ...Object.fromEntries([301_085, 301_086, 301_087, 301_088, 301_089].map((id) => [id, luckyCard])),
   ...Object.fromEntries([250_051, 259_113, 259_999, 260_047, 260_048, 260_050, 295_136, 295_137, 295_138, 295_139, 295_140, 295_141, 295_142, 295_209, 301_231].map((id) => [id, festival])),

@@ -16,6 +16,7 @@ import { GUILD_PLACES, ZONE_MAPS, zoneFoe } from './data/guilds.js';
 import { MAP_UI, PLACES } from './data/world.js';
 import { CHAPTERS, stageKey } from './data/chapters.js';
 import { Crowd } from './crowd.js';
+import { Herald } from './herald.js';
 import { Dictionary } from './dictionary.js';
 import { GameMaster } from './game-master.js';
 import { createItemWriter } from './item-messages.js';
@@ -86,6 +87,7 @@ export class GameServer {
     this.recruitable = new Recruitable(data, this.art);
     this.settings = new EventSettings(this);
     this.crowd = new Crowd(this, { strollers });
+    this.herald = new Herald(this);
     this.dictionary = new Dictionary(this, resourceDir);
     // Thư mục game nằm trong thư mục web, nên tên của nó cũng là địa chỉ, ví dụ /cdn_rus.
     this.icons = new Icons({ resourceDir, root: `/${path.basename(path.dirname(resourceDir))}`, data, recruitable: this.recruitable, portraits: this.portraits });
@@ -165,6 +167,7 @@ export class GameServer {
       this.server.listen(port, host, () => {
         this.server.off('error', reject);
         this.port = this.server.address().port;
+        this.herald.start();
         resolve(this.port);
       });
     });
@@ -174,6 +177,7 @@ export class GameServer {
   async close() {
     const closed = new Promise((resolve) => this.server.close(resolve));
     this.crowd.stop();
+    this.herald.stop();
     for (const [socket, session] of this.#connections) {
       session.dispose();
       socket.destroy();

@@ -11,7 +11,7 @@ const MESSAGE_MOST = 4000; // client gửi cả định dạng chữ và hình t
 const TALK_MS = 1000;
 const CHANNEL = { PRIVATE: 0, WORLD: 1, ECHO: 5, GUILD: 6, HORN: 7 };
 const INBOX_WAIT_MS = 6000; // đợi giao diện của client dựng xong
-const HORN = 119_737;
+export const HORN = 119_737;
 const EMPTY = { friends: [], blacks: [], inbox: [] };
 
 const clock = (time) => { const d = new Date(time); return `${d.getFullYear()}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())} ${twoDigits(d.getHours())}:${twoDigits(d.getMinutes())}:${twoDigits(d.getSeconds())}`; };

@@ -192,6 +192,8 @@ const TABLES = {
   })),
   dingshihuodong: [['Hoang mạc Lục Đạo', '09:00', '09:30', 18], ['Hoang mạc Lục Đạo', '18:00', '18:30', 18], ['Akatsuki: Deidara, Sasori', '14:00', '14:30', 730], ['Đại chiến Làng Lá', '21:00', '21:30', 0]]
     .map(([name, stime, etime, mapid], i) => xml('Sheet1', { index: i + 1, name, icon: 1, stime, etime, uiwords: '', tips: '', Uiindex: 0, levelmin: 1, levelmax: 999, mapid })),
+  notice: [[104, 'Hoang mạc mở sau 10 phút'], [105, 'Hoang mạc mở sau 5 phút'], [106, 'Hoang mạc mở'], [112, 'Hoang mạc đóng'], [103, 'Boss bị "|param1|" hạ'], [120, '[param1] đạt cấp |. param2 |!'], [300, 'Thành tựu [| param2 | - | param3 |]'], [601, '|param1| nhận được đồng đội S [|param2|]'], [700, 'Trận Konoha bắt đầu'], [702, '|param1| đạt | param2 | chuỗi']]
+    .map(([index, notice]) => xml('announcement', { index, type: 5, notice })),
   duobeijiangli: [[1, 250], [2, 125], [3, 200], [4, 200], [5, 200], [6, 200], [7, 200], [9, 300], [10, 300]]
     .map(([index, rate]) => xml('Sheet1', { index, name: 'Việc', icon: 1, uiwords: `Tỷ lệ thưởng: ${rate}%`, tips: 'Thưởng thêm', Uiindex: 0 })),
   mystical: [

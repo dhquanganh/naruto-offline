@@ -2,6 +2,7 @@ import {
   GUILD_HALL, HONOR_WAIT_MS, MAX_APPLIES, NAME_LENGTH, NOTICE_LENGTH, OPEN_LEVEL, SIGN_HOURS, TOKEN, VICES,
 } from '../data/guilds.js';
 import { TOWN } from '../data/world.js';
+import { NEWS } from '../herald.js';
 import { awardHint } from '../messages.js';
 import { midnight, weekStart } from '../calendar.js';
 import { POST, rankOfKey } from './guilds.js';
@@ -226,6 +227,7 @@ export class GuildDesk {
     if (!this.session.team.pay({ gold: feastPrice })) return void this.session.notify('Không đủ nguyên bảo', `Mở yến tiệc tốn ${feastPrice} nguyên bảo hoặc phiếu.`);
     this.#save({ duties: { ...duties, feast: true } });
     this.contribute({ exp: feastExp, tribute: feastTribute });
+    this.session.game.herald.tell(this.guilds.online(this.mine), NEWS.FEAST, this.session.character.name);
     this.sendDuties();
   }
 

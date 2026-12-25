@@ -1,8 +1,11 @@
 import { DID } from './activity.js';
 import { ITEM } from './data/tables.js';
 import { rollQuality, strengthenCost } from './equipment.js';
+import { NEWS } from './herald.js';
+import { plainName } from './text.js';
 import { PERK } from './vip.js';
 
+const FAMED_COLOR = 4; // đồ từ màu tím trở lên thì cả server biết
 const REFINE_LEVEL = 40; // client khóa trang Tẩy luyện trước cấp này
 const GEMS_PER_MERGE = 3;
 
@@ -100,6 +103,7 @@ export class Workshop {
     for (const id of gems) this.inventory.add(this.inventory.data.items.get(id));
     this.inventory.add(product, 1, { level: holdlevel ? level : 0, quality: holdquality ? quality : rollQuality(product) });
     if (wearer) this.changed(base);
+    if (product.color >= FAMED_COLOR) this.session.game?.herald.say(NEWS.FORGED, this.session.character.name, plainName(product.name));
   }
 
   // ---- Ngọc ----

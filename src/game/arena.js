@@ -9,9 +9,11 @@ import { COINS } from './data/festival.js';
 import { ARENA_POINTS_LIMIT } from './data/holidays.js';
 import { today } from './features.js';
 import { expUnit, monsterReward } from './formulas.js';
+import { NEWS } from './herald.js';
 import { awardHint, fightRefused } from './messages.js';
 import { thingsOf } from './rewards.js';
 import { sessionFor } from './roster.js';
+import { plainName } from './text.js';
 import { PERK } from './vip.js';
 
 const FEATURE = 'arena';
@@ -294,6 +296,11 @@ export class Arena {
     if (won) achievements?.count('arenaWins');
     if (won && wanted) achievements?.count('arenaWanted');
     achievements?.streak('arenaStreak', won);
+    const mark = STREAKS.findIndex((s) => s.wins === state.streak);
+    if (mark >= 0) {
+      const { reward, items } = this.#streakPrize(STREAKS[mark]);
+      session.game.herald.say(NEWS.ARENA_STREAK + mark, session.character.name, ...items.map((i) => `${plainName(i.item.name)} x${i.count}`), reward.exp || reward.silver);
+    }
     achievements?.streak('arenaLosses', !won);
     if (state.opponents.every((o) => o.beaten)) this.#deal();
     this.#report({ name: bot.name, own: true, won, points: change, before: rank });

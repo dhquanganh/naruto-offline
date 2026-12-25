@@ -98,6 +98,9 @@ export class WorldBoss {
     const fled = boss.hp > 0 ? FLEE_AT.find((mark) => was > mark && percent() <= mark) : undefined;
     if (fled) boss.spot += state.bosses.length;
     this.#save(state);
+    const { name } = this.dataOf(boss);
+    if (fled) this.game.herald?.bossHurt(this.key, name, fled, FLEE_AT);
+    if (killed) this.game.herald?.bossKilled(this.key, name, character.name);
     return { boss, killed, fled };
   }
 

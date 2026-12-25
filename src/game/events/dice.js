@@ -1,6 +1,7 @@
 import * as characterModel from '../../models/character.model.js';
 import { DICE_GOAL, DICE_STEP } from '../data/fun.js';
 import { Features } from '../features.js';
+import { NEWS } from '../herald.js';
 import { PRIZE } from '../income-messages.js';
 import { awardHint } from '../messages.js';
 import { thingsOf } from '../rewards.js';
@@ -100,7 +101,9 @@ export class Dice {
     } else this.#save({ failed: true });
     this.session.send(msg.diceThrown(right, mine, hers));
     this.#sendState();
-    if (right && (streak + 1) % DICE_STEP === 0) this.#sendBoxes();
+    if (!right || (streak + 1) % DICE_STEP) return;
+    this.#sendBoxes();
+    this.session.game.herald.say(NEWS.DICE, this.session.character.name, streak + 1);
   }
 
   /** Vừa thua: giữ chuỗi thắng (vài lần đầu trong ngày miễn phí) hoặc bỏ, chơi lại từ đầu. */

@@ -1,5 +1,6 @@
 import { DID } from './activity.js';
 import { statsOfProp } from './equipment.js';
+import { NEWS } from './herald.js';
 import * as sceneMsg from './messages.js';
 import * as msg from './pet-messages.js';
 import { plainName } from './text.js';
@@ -163,7 +164,10 @@ export class Pets {
       grew = true;
     }
     const top = pet.level >= this.#maxLevel(pet);
-    if (top) pet.exp = 0;
+    if (top) {
+      pet.exp = 0;
+      session.game.herald?.say(NEWS.PET, session.character.name, plainName(this.#row(pet).name));
+    }
     this.#save();
     session.send(msg.petTrained({ crit: times > 1 ? times : 0, gained, top, pet: this.#view(pet) }));
     if (grew) session.team.refresh();
