@@ -78,7 +78,8 @@ export class CustomBuffs {
   });
   noteOf = (buff) => escapeHtml(buff.note).replaceAll('\n', '<br>');
   itemOf = (buff) => ({
-    id: buff.id, type: ITEM.BOOST, name: buff.name, icon: this.#iconOf(buff), color: buff.color, useLevel: 1, ...SELL, maxStack: STACK, ninja: 0,
+    // Tên món đồ trong bảng của game là HTML, giống mọi món khác.
+    id: buff.id, type: ITEM.BOOST, name: escapeHtml(buff.itemName || buff.name), icon: this.#iconOf(buff), color: buff.color, useLevel: buff.itemLevel ?? 1, ...SELL, maxStack: STACK, ninja: 0,
     tips: this.noteOf(buff), gift: false, stages: [], boost: buff.id, custom: true, retired: Boolean(buff.retired),
   });
 
@@ -120,21 +121,36 @@ export class CustomBuffs {
 
   // ---- Sửa ----
 
-  create({ picture, ...input }) {
+  create({ picture, shop = null, ...input }) {
     if (!picture) refuse(400, 'BAD_PICTURE', 'Hãy chọn hình cho buff');
     if (this.list.length >= MOST_BUFFS) refuse(409, 'TOO_MANY', `Tối đa ${MOST_BUFFS} buff, hãy xóa bớt`);
     const buff = { id: FIRST_BUFF + this.state.serial, ...input, picture: this.#checked(picture) };
     this.state.serial += 1;
     this.state.list.push(buff);
     this.#changed(buff);
+    this.#sell(buff.id, shop);
     return buff;
   }
 
+  // ---- Bán ở Cửa hàng: cùng một chỗ với thẻ Cửa hàng ở phần Sự kiện ----
+
+  shopRow = (id) => this.game.settings.get('shop').goods.find((r) => r.id === id) ?? null;
+
+  /** shop: { price, currency }, null là không bán. */
+  #sell(id, shop) {
+    const old = this.shopRow(id);
+    if (!shop && !old) return;
+    const { goods, event } = this.game.settings.get('shop');
+    const row = shop && { id, price: shop.price, currency: shop.currency, tab: old?.tab ?? 'boost' };
+    this.game.settings.save('shop', { event, goods: old ? goods.flatMap((r) => (r.id === id ? row ?? [] : r)) : [...goods, row] });
+  }
+
   /** Người đang dùng buff này nhận chỉ số mới ngay. picture bỏ trống thì giữ hình cũ. */
-  update(id, { picture, ...input }) {
+  update(id, { picture, shop, ...input }) {
     const buff = this.#find(id);
     Object.assign(buff, input, picture && { picture: this.#checked(picture) });
     this.#changed(buff);
+    if (shop !== undefined) this.#sell(id, shop);
     for (const player of this.game.players()) if (player.team.boosts.active.some((b) => b.id === id)) player.boostsChanged();
     return buff;
   }
@@ -142,8 +158,11 @@ export class CustomBuffs {
   /** Lấy lại buff và món đồ của nó từ mọi nhân vật. */
   remove(id) {
     const buff = this.#find(id);
-    const events = this.game.settings.eventsWith(id);
-    if (events.length) refuse(409, 'BUFF_IN_USE', `Đang là quà hoặc hàng bán ở: ${events.join(', ')}. Hãy bỏ khỏi đó trước.`);
+    const { settings } = this.game;
+    const { goods, event } = settings.get('shop');
+    const events = settings.eventsWith(id).filter((name) => name !== settings.describe('shop').name);
+    if (events.length) refuse(409, 'BUFF_IN_USE', `Đang là quà ở: ${events.join(', ')}. Hãy bỏ khỏi đó trước.`);
+    if (settings.eventsWith(id).length) settings.save('shop', { goods: goods.filter((r) => r.id !== id), event: event.filter((r) => r.id !== id) });
     this.game.master.takeBack(id);
     buff.retired = true;
     this.#changed(buff);
@@ -151,6 +170,7 @@ export class CustomBuffs {
 
   describe = (buff) => {
     const { png, ...picture } = buff.picture;
-    return { ...buff, picture: png ? { uploaded: true } : picture, url: `${this.game.icons.root}/Resource/icon/${this.#iconOf(buff)}.png` };
+    const shop = this.shopRow(buff.id);
+    return { ...buff, shop: shop && { price: shop.price, currency: shop.currency }, usedIn: this.game.settings.eventsWith(buff.id), picture: png ? { uploaded: true } : picture, url: `${this.game.icons.root}/Resource/icon/${this.#iconOf(buff)}.png` };
   };
 }

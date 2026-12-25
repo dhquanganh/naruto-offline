@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { dialogButtons, field, h, openDialog, toast } from './dom.js';
 import { BuffsPage } from './buffs/page.js';
 import { EventsPage } from './events/page.js';
+import { selfId } from './self.js';
 import { accountTab } from './tabs/account.js';
 import { createHero, heroTab } from './tabs/hero.js';
 import { itemsTab } from './tabs/items.js';
@@ -30,7 +31,6 @@ const list = document.querySelector('#users');
 const search = document.querySelector('#search-users');
 
 const state = { users: [], total: 0, detail: null, tab: 'hero', view: null };
-export const selfId = document.body.dataset.userId;
 
 const loadCatalog = () => api('GET', '/catalog').catch((err) => ({ error: err.message }));
 let catalog = loadCatalog();

@@ -24,6 +24,7 @@ import { TOKEN, ZONE } from './data/guilds.js';
 import { HORN } from './friends.js';
 import { FRUIT, isContract } from './pets.js';
 import { powerCatalog } from './power-catalog.js';
+import { plainText as plain } from './text.js';
 import { POTION as TOWER_POTION } from './tower.js';
 import { HIRE_CARD, USABLES, isHireCard } from './usables.js';
 import { SKILL_LIMITS } from './skill-book.js';
@@ -32,16 +33,15 @@ const HEROES = 8; // mã 1-8 là nhân vật chính
 
 /* Danh mục cho trang quản lý: mọi vật phẩm và nhẫn giả của game, kèm hình và ghi chú món nào có tác dụng trong bản offline. */
 
-const plain = (html) => html.normalize('NFC').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
-
 /** Nhóm trên trang quản lý, theo thứ tự hiện. */
 const GROUPS = {
-  equip: 'Trang bị', gem: 'Ngọc', card: 'Thẻ nhẫn giả', scroll: 'Cuộn, nguyên liệu', gift: 'Rương, đồ dùng', boost: 'Bùa, bình', shard: 'Mảnh ghép', recipe: 'Công thức', other: 'Khác',
+  equip: 'Trang bị', gem: 'Ngọc', card: 'Thẻ nhẫn giả', scroll: 'Cuộn, nguyên liệu', gift: 'Rương, đồ dùng', boost: 'Bùa, bình', shard: 'Mảnh ghép', recipe: 'Công thức', custom: 'Buff tự tạo', other: 'Khác',
 };
 const GROUP_OF_TYPE = { [ITEM.EQUIP]: 'equip', [ITEM.GEM]: 'gem', [ITEM.SHARD]: 'shard', [ITEM.RECIPE]: 'recipe', [ITEM.BOOST]: 'boost', [ITEM.TREASURE]: 'gift', [ITEM.MATERIAL]: 'scroll' };
 const CARD_NAME = /^(\[[^\]]*\] )?thẻ (chiêu mộ|biến hình|dùng thử|ninja|\[)/i;
 
 function groupOf(item, name, works) {
+  if (item.custom) return 'custom';
   if (item.ninja || CARD_NAME.test(name)) return 'card';
   if (GROUP_OF_TYPE[item.type]) return GROUP_OF_TYPE[item.type];
   if (/^cuộn/i.test(name)) return 'scroll';

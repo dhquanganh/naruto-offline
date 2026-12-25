@@ -48,6 +48,9 @@ const priceOf = (item, prices) => Math.round(prices[item.useLevel] * (item.slot 
 const byLevelAndSlot = (a, b) => a.item.useLevel - b.item.useLevel || a.item.slot - b.item.slot;
 const unique = (rows) => rows.filter((r, i) => rows.findIndex((o) => o.item === r.item) === i);
 
+/** Hàng thêm ở trang quản lý đứng trước, và thay cho món cùng loại có sẵn. */
+const withExtra = (extra, rows) => [...extra, ...rows.filter((r) => !extra.some((e) => e.item === r.item))];
+
 /** Các trang hàng cho một người chơi cấp level. game: GameServer. */
 export function shopTabs({ data: { items, sales, recruits, ninjas }, recruitable, settings }, level) {
   const equips = [...items.values()].filter((i) => i.type === ITEM.EQUIP && i.useLevel <= level + PREVIEW_LEVELS);
@@ -83,7 +86,8 @@ export function shopTabs({ data: { items, sales, recruits, ninjas }, recruitable
     { key: 'guild', name: 'Cống hiến', rows: settings.get('guild').shop.map(row).filter((r) => r.item) },
     { key: 'points', name: 'Đổi điểm', rows: settings.get('slot').shop.map((r) => row({ ...r, currency: 'points' })).filter((r) => r.item) },
   ];
-  return tabs.filter((t) => t.rows.length);
+  const extra = settings.get('shop').goods.map(row).filter((r) => r.item);
+  return tabs.map((t) => ({ ...t, rows: withExtra(extra.filter((r) => r.tab === t.key), t.rows) })).filter((t) => t.rows.length);
 }
 
 /** Nút cửa hàng nằm trong các bảng khác: Chiêu mộ, Biến hình, Đấu trường. Mỗi nút chỉ mở trang của nó. */

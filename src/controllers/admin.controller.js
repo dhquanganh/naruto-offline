@@ -1,5 +1,5 @@
 import { BUFF_STATS, COLORS, MOST_EFFECTS, drawings } from '../game/custom-buffs.js';
-import { MONEY, MOST_THINGS } from '../game/settings/fields.js';
+import { MONEY, MOST_THINGS, SHOP_MONEY } from '../game/settings/fields.js';
 import { register, setPassword } from '../services/auth.service.js';
 import * as characterService from '../services/character.service.js';
 import * as userService from '../services/user.service.js';
@@ -115,7 +115,7 @@ const buffIdOf = (req) => parse(buffParamSchema, req.params).buff;
 
 export const listBuffs = (req, res) => {
   const buffs = buffsOf(req);
-  res.json({ buffs: buffs.list.map(buffs.describe), stats: BUFF_STATS, colors: COLORS, drawings: drawings(), mostEffects: MOST_EFFECTS });
+  res.json({ buffs: buffs.list.map(buffs.describe), stats: BUFF_STATS, colors: COLORS, drawings: drawings(), mostEffects: MOST_EFFECTS, shopMoney: SHOP_MONEY, events: settingsOf(req).list().map(({ key, name }) => ({ key, name })) });
 };
 export const createBuff = (req, res) => {
   const buffs = buffsOf(req);

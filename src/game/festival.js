@@ -103,7 +103,9 @@ export class Festival {
     const tier = VIP_TIERS.find((t) => vipLevel >= t && vip[t]);
     const buyCoins = { id: coin, price: COIN_PRICE, currency: 'gold', stock: COIN_STOCK };
     // Hai dòng cùng bán tiền sự kiện, nên dòng mua bằng nguyên bảo phải có bộ đếm riêng.
-    const main = this.#tab('event', 'Sự kiện', [exchange, ...others]);
+    // Hàng thêm ở trang quản lý đứng ngay sau hai dòng đó, và thay cho món cùng loại có sẵn.
+    const extra = this.session.game.settings.get('shop').event.map(({ id, price, stock }) => ({ id, price, stock, currency: -coin }));
+    const main = this.#tab('event', 'Sự kiện', [exchange, ...extra, ...others.filter((r) => !extra.some((e) => e.id === r.id))]);
     const [paid] = this.#tab('eventgold', '', [buyCoins]).rows;
     main.rows.splice(1, 0, ...(paid ? [paid] : []));
     return [main, ...(tier ? [this.#tab('eventvip', `VIP${tier}`, vip[tier])] : [])];

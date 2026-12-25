@@ -10,6 +10,8 @@ export const MONEY = {
   gold: 'Nguyên bảo', gift: 'Phiếu', silver: 'Bạc', fame: 'Uy danh', arcana: 'Bí kỹ', exp: 'Kinh nghiệm', cards: 'Số thẻ',
   vigour: 'Tinh lực', transform: 'Điểm biến hình', tribute: 'Cống hiến', points: 'Điểm mỹ vị',
 };
+/** Những loại tiền mà client trừ được khi mua ở Cửa hàng. */
+export const SHOP_MONEY = { gold: 'Nguyên bảo', silver: 'Bạc', fame: 'Uy danh', cards: 'Số thẻ', points: 'Điểm mỹ vị', tribute: 'Cống hiến' };
 const MOST = 2_000_000_000; // client giữ số bằng 32 bit
 const MOST_SILVER = 999_999_999_999; // riêng bạc client nhận dạng chuỗi
 export const MOST_THINGS = 999_999;

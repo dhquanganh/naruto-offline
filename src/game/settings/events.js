@@ -6,7 +6,7 @@ import { BET_STAGES, FINISHES, TOURNAMENT } from '../data/tournament.js';
 import { MAX_LEVEL } from '../formulas.js';
 import { holidayAt } from '../holiday.js';
 import { weekNo } from '../calendar.js';
-import { MOST_THINGS, choice, good, ninja, number, percent, prize, rows, things, toggle } from './fields.js';
+import { MOST_THINGS, SHOP_MONEY, choice, good, ninja, number, percent, prize, rows, things, toggle } from './fields.js';
 
 /*
  * Các sự kiện sửa được ở trang quản lý, mỗi sự kiện một thẻ. icon: vật phẩm lấy hình; defaults: số ban đầu; sections: các ô để sửa;
@@ -26,7 +26,26 @@ const sumOf = (list, key) => list.reduce((sum, row) => sum + row[key], 0);
 
 const TRIBUTE = 16; // mã tiền cống hiến trong bảng hàng của game
 
+/** Trang nào của Cửa hàng nhận thêm hàng: khung của client đã đủ mười trang nên không mở trang mới được. */
+export const SHOP_TABS = { boost: 'Bùa, bình', goods: 'Đạo cụ' };
+const twice = (list) => list.findIndex((row, i) => list.findIndex((other) => other.id === row.id) < i);
+
 export const EVENTS = [
+  {
+    key: 'shop', name: 'Cửa hàng', icon: T.CHEST_GOLD, when: 'Luôn mở',
+    note: 'Hàng bán thêm, đứng đầu trang. Món nào trong danh mục cũng bán được, kể cả món đồ của buff tự tạo. Món đã có sẵn ở trang đó thì giá ở đây thay giá cũ.',
+    defaults: () => ({ goods: [], event: [] }),
+    sections: [
+      { title: 'Hàng thường', fields: { goods: goods('Hàng', { currency: choice('Trả bằng', SHOP_MONEY), tab: choice('Bày ở trang', SHOP_TABS) }) } },
+      { title: 'Hàng sự kiện', hint: 'Bày ở trang Sự kiện của Cửa hàng, trả bằng tiền sự kiện của tuần. Sang tuần mới thì số đã mua tính lại từ đầu.', fields: {
+        event: goods('Hàng', { stock: number('Mỗi tuần mua tối đa', { min: 1, max: 9999, unit: 'món' }) }, { unit: 'tiền sự kiện' }),
+      } },
+    ],
+    check: (value) => {
+      const field = ['goods', 'event'].find((key) => twice(value[key]) >= 0);
+      return field ? [[field, twice(value[field]), 'id'], 'Món này đã có ở dòng trên'] : null;
+    },
+  },
   {
     key: 'opening', name: 'Khai mở server', icon: T.CARD_S, when: '7 ngày đầu của mỗi nhân vật',
     note: 'Mười hai cuộc đua trong bảy ngày đầu, thêm ba ngày để nhận thưởng.',

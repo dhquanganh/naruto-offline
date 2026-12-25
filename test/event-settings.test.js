@@ -28,7 +28,7 @@ describe('trang quản lý sự kiện', () => {
     const { token } = await server.app.signUp('naruto');
     for (const [method, path] of [['GET', ''], ['PUT', '/dice'], ['DELETE', '/dice']]) assert.equal((await server.app.api(method, `/admin/events${path}`, { token, body: method === 'PUT' ? {} : undefined })).status, 403);
     const { events, money } = await call('GET', '/events');
-    assert.equal(new Set(events.map((e) => e.key)).size, 18);
+    assert.equal(new Set(events.map((e) => e.key)).size, 19);
     assert.ok(money.gold && money.exp);
     for (const e of events) {
       assert.ok(e.name && e.icon && e.when && e.note && e.changed === false, e.key);

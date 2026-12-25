@@ -6,6 +6,7 @@ import { Boosts } from '../src/game/boosts.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { FIRST_BUFF } from '../src/game/custom-buffs.js';
 import { fieldsOf, recordsOf, splitTables } from '../src/game/data/tables.js';
+import { shopTabs } from '../src/game/shop.js';
 import * as User from '../src/models/user.model.js';
 import { newPlayer, reloadWith, saved, server, session, settle } from './game-player.js';
 
@@ -56,9 +57,11 @@ describe('buff tự tạo: tạo và sửa', () => {
     assert.deepEqual([boost.effects, boost.seconds, boost.timing], [[{ type: 3, value: 0.1 }, { type: 45, value: 5000 }], 7 * DAY, 1]);
     const { items, power } = await call('GET', '/catalog');
     const item = items.find((i) => i.id === buff.id);
-    assert.deepEqual([item.name, item.group, item.works, item.color], ['Ý chí của lửa', 'boost', true, 6]);
+    assert.deepEqual([item.name, item.group, item.works, item.color], ['Ý chí của lửa', 'custom', true, 6]);
     assert.equal(power.boosts.find((b) => b.id === buff.id).text, 'Máu +10%, Công +5.000');
-    assert.equal((await make({ name: 'Khác' })).id, FIRST_BUFF + 1);
+    assert.equal((await make({ name: 'Khác', itemName: 'Bình <lửa>', itemLevel: 30 })).id, FIRST_BUFF + 1);
+    const other = (await call('GET', '/catalog')).items.find((i) => i.id === FIRST_BUFF + 1);
+    assert.deepEqual([other.name, other.level], ['Bình <lửa>', 30], 'món đồ có tên và cấp dùng riêng');
     assert.deepEqual((await call('GET', '/buffs')).buffs.map((b) => b.name), ['Ý chí của lửa', 'Khác']);
   });
 
@@ -66,7 +69,7 @@ describe('buff tự tạo: tạo và sửa', () => {
     const { call } = await admin();
     const effect = (changes) => ({ effects: [{ ...FIRE.effects[0], ...changes }] });
     const wrong = [
-      { name: ' ' }, { name: 'a\nb' }, { color: 9 }, { seconds: 5 }, { effects: [] }, effect({ value: 101 }), effect({ percent: false, value: 1 }), effect({ type: 20_001 }), effect({ type: 1101, percent: false, value: 50 }),
+      { name: ' ' }, { name: 'a\nb' }, { color: 9 }, { itemLevel: 0 }, { itemLevel: 121 }, { seconds: 5 }, { effects: [] }, effect({ value: 101 }), effect({ percent: false, value: 1 }), effect({ type: 20_001 }), effect({ type: 1101, percent: false, value: 50 }),
       { picture: undefined }, { picture: { drawing: 'không-có' } }, { picture: { drawing: 'khongco' } }, { picture: { png: Buffer.from('không phải ảnh').toString('base64') } }, { effects: Array(11).fill(FIRE.effects[0]) },
     ];
     for (const body of wrong) {
@@ -100,7 +103,7 @@ describe('buff tự tạo: tạo và sửa', () => {
     const plain = (text) => text.replaceAll('&#64;', '@');
     assert.deepEqual([plain(row.名称), plain(row.Tips), row.Icon, row.功能1, row.数值1, row.持续时间], ['<font color="#FF4444">A@B &lt;i&gt;</font>', 'x@y<br>&lt;b&gt;', '500', '3', '0.1', String(7 * DAY)]);
     const item = rowOf(tables, 'item', 'buff道具', buff.id);
-    assert.deepEqual([item.buff编号, item.名字颜色, item.可叠加上限], [String(buff.id), '6', '999']);
+    assert.deepEqual([plain(item.道具名), item.buff编号, item.名字颜色, item.可叠加上限, item.使用等级], ['A@B &lt;i&gt;', String(buff.id), '6', '999', '1'], 'tên món đồ là HTML nên dấu < phải được mã hóa');
     assert.ok(tables.has('zhaomu') && tables.has('config'), 'các bảng phía sau vẫn nguyên');
   });
 });
@@ -182,5 +185,66 @@ describe('buff tự tạo: trao cho người chơi', () => {
     assert.equal((await call('DELETE', `/buffs/${buff.id}`)).code, 409, 'đang là quà thì không cho xóa');
     await call('DELETE', '/events/firstCharge');
     assert.deepEqual(server.game.settings.eventsWith(buff.id), []);
+  });
+});
+
+describe('buff tự tạo: bán ở Cửa hàng', () => {
+  const shelf = (tab, level = 60) => shopTabs(server.game, level).find((t) => t.key === tab)?.rows ?? [];
+
+  it('đặt giá ngay lúc tạo, sửa giá, thôi bán; cùng một chỗ với thẻ Cửa hàng', async () => {
+    const { call, make } = await admin();
+    const buff = await make({ shop: { price: 300, currency: 'gold' } });
+    assert.deepEqual([buff.shop, buff.usedIn], [{ price: 300, currency: 'gold' }, ['Cửa hàng']]);
+    const [first] = shelf('boost');
+    assert.deepEqual([first.item.id, first.price, first.currency], [buff.id, 300, 'gold'], 'đứng đầu trang Bùa, bình');
+    const goods = () => server.game.settings.get('shop').goods;
+    await call('PUT', '/events/shop', { goods: [{ ...goods()[0], tab: 'goods' }], event: [] });
+    const { buff: cheaper } = await call('PUT', `/buffs/${buff.id}`, { ...FIRE, shop: { price: 5, currency: 'fame' } });
+    assert.deepEqual([cheaper.shop, goods()], [{ price: 5, currency: 'fame' }, [{ id: buff.id, price: 5, currency: 'fame', tab: 'goods' }]], 'giữ trang đã chọn');
+    assert.deepEqual((await call('PUT', `/buffs/${buff.id}`, FIRE)).buff.shop, { price: 5, currency: 'fame' }, 'không nhắc tới thì giữ nguyên');
+    assert.equal((await call('PUT', `/buffs/${buff.id}`, { ...FIRE, shop: null })).buff.shop, null);
+    assert.deepEqual(goods(), []);
+    for (const shop of [{ price: 0, currency: 'gold' }, { price: 5, currency: 'exp' }]) assert.equal((await call('POST', '/buffs', { ...FIRE, shop })).code, 400);
+  });
+
+  it('xóa buff thì cửa hàng tự gỡ món đó', async () => {
+    const { call, make } = await admin();
+    const buff = await make({ shop: { price: 300, currency: 'gold' } });
+    await call('PUT', '/events/shop', { goods: server.game.settings.get('shop').goods, event: [{ id: buff.id, price: 20, stock: 3 }] });
+    assert.equal((await call('DELETE', `/buffs/${buff.id}`)).code, 204);
+    assert.deepEqual(server.game.settings.get('shop'), { goods: [], event: [] });
+  });
+
+  it('mua được trong game rồi dùng được', async () => {
+    const { call, make } = await admin();
+    let c = await newPlayer('naruto');
+    const { owner_id: id } = saved('naruto');
+    const buff = await make({ shop: { price: 7, currency: 'gold' } });
+    await tablesFor(id);
+    c = await reloadWith(c, 'naruto', (hero) => sql('UPDATE characters SET gold = 100, gift = 0, level = 30 WHERE id = ?').run(hero));
+    c.send(C2S.OPEN_SHOP, { fun: 'boost' });
+    const { normal } = await c.json(S2C.SHOP);
+    const { lablename, itemlist } = normal[0].lable;
+    assert.deepEqual([lablename, itemlist[0].item.id, itemlist[0].price], ['boost', buff.id, 7]);
+    c.send(C2S.SHOP_BUY, { lablename, id: 1, num: 2 });
+    await settle(c);
+    const entry = session().team.inventory.in('bag').find((e) => e.item.id === buff.id);
+    assert.deepEqual([entry.count, session().character.gold], [2, 86]);
+    c.send(C2S.USE_ITEM, { guid: `item-${entry.id}` });
+    await settle(c);
+    assert.deepEqual([entry.count, session().team.boosts.active.map((b) => b.id)], [1, [buff.id]]);
+  });
+
+  it('hàng sự kiện: trả bằng tiền sự kiện của tuần, có giới hạn', async () => {
+    const { call, make } = await admin();
+    const buff = await make();
+    assert.equal((await call('PUT', '/events/shop', { goods: [], event: [{ id: buff.id, price: 20, stock: 3 }] })).code, 200);
+    assert.equal((await call('PUT', '/events/shop', { goods: [], event: Array(2).fill({ id: buff.id, price: 20, stock: 3 }) })).code, 400, 'không ghi trùng');
+    await newPlayer('naruto');
+    const { festival } = session();
+    const row = festival.tabs(0)[0].rows.find((r) => r.item.id === buff.id);
+    assert.deepEqual([row.price, row.left, row.currency], [20, 3, -festival.current.coin]);
+    festival.bought(row, 2);
+    assert.equal(festival.tabs(0)[0].rows.find((r) => r.item.id === buff.id).left, 1);
   });
 });

@@ -1,4 +1,5 @@
 import { api } from '../api.js';
+import { selfId } from '../self.js';
 import { confirmDanger, field, h, number, numberInput, toast } from '../dom.js';
 import { pickPicture, uploadButton } from './picture.js';
 
@@ -8,6 +9,8 @@ const UNITS = [[60, 'phút'], [3600, 'giờ'], [86_400, 'ngày']];
 const QUICK = [[3600, '1 giờ'], [86_400, '1 ngày'], [7 * 86_400, '7 ngày'], [30 * 86_400, '30 ngày']];
 const VALUE_MAX = 2_000_000_000;
 const PAGE = 100;
+const EVERYONE = 'all';
+const NOBODY = '';
 
 const unitOf = (seconds) => UNITS.findLast(([size]) => seconds % size === 0) ?? UNITS[0];
 export const durationText = ({ forever, seconds }) => {
@@ -15,7 +18,7 @@ export const durationText = ({ forever, seconds }) => {
   const [size, name] = unitOf(seconds);
   return `${number(seconds / size)} ${name}`;
 };
-const blank = () => ({ name: '', note: '', color: 5, forever: false, seconds: 7 * 86_400, effects: [{ type: 3, percent: true, value: 10 }], picture: null, url: null });
+const blank = () => ({ name: '', note: '', color: 5, forever: false, seconds: 7 * 86_400, effects: [{ type: 3, percent: true, value: 10 }], picture: null, url: null, itemName: '', itemLevel: 1, shop: null });
 
 /** Phần tạo và quản lý buff: danh sách bên trái, mỗi buff một trang. */
 export class BuffsPage {
@@ -56,16 +59,18 @@ export class BuffsPage {
     this.draft = saved ? { ...structuredClone(saved), picture: null } : blank();
     this.problem = h('p', { className: 'error', role: 'alert', hidden: true });
     this.preview = h('div', { className: 'game-tip', 'aria-live': 'off' });
+    this.itemPreview = h('div', { className: 'gift-line' });
+    this.gift = null;
     const save = h('button', { type: 'submit', className: 'primary' }, saved ? 'Lưu thay đổi' : 'Tạo buff');
     const form = h('form', { className: 'section buff-form', noValidate: true, onsubmit: (e) => { e.preventDefault(); this.#save(save); } },
-      this.#pictureField(), this.#nameField(), this.#effectsField(), this.#durationField(), this.#noteField(),
+      this.#pictureField(), this.#nameField(), this.#effectsField(), this.#durationField(), this.#noteField(), this.#itemField(saved),
       h('div', { className: 'save' }, save, saved && h('button', { type: 'button', className: 'danger', onclick: () => this.#remove(saved) }, 'Xóa buff'), this.problem));
     this.main.replaceChildren(h('header', { className: 'buff-head' }, h('h2', {}, saved ? saved.name : 'Tạo buff mới'),
       h('p', { className: 'hint' }, 'Buff cộng chỉ số cho cả đội, và hiện thành một hình nhỏ cạnh ảnh đại diện trong game. Các buff tự tạo dùng chung được với nhau.')),
     h('div', { className: 'buff' }, form,
       h('aside', { className: 'stack' },
-        h('section', { className: 'section' }, h('h3', {}, 'Trong game sẽ hiện'), this.preview),
-        saved ? this.#giveSection(saved) : h('p', { className: 'hint' }, 'Tạo xong thì chỗ này có nút để trao buff cho người chơi.'))));
+        h('section', { className: 'section' }, h('h3', {}, 'Trong game sẽ hiện'), this.preview, this.itemPreview),
+        saved ? this.#giveSection(saved) : h('p', { className: 'hint' }, 'Tạo xong thì chỗ này có nút để trao thêm cho người chơi.'))));
     this.#drawPreview();
   }
 
@@ -158,6 +163,39 @@ export class BuffsPage {
     return field('Mô tả', note);
   }
 
+  /** Mỗi buff luôn có một món đồ đi kèm; người chơi bấm đúp vào nó trong túi để nhận buff. */
+  #itemField(saved) {
+    const name = h('input', { value: this.draft.itemName ?? '', maxLength: 40, autocomplete: 'off', placeholder: 'Để trống thì lấy tên buff', oninput: () => this.#edit({ itemName: name.value }) });
+    const level = numberInput({ value: this.draft.itemLevel ?? 1, max: this.items.maxLevel, label: 'Cấp dùng', oninput: (n) => this.#edit({ itemLevel: n }) });
+    const line = h('div', { className: 'item-line' }, field('Tên món đồ', name), field('Dùng từ cấp', level.el));
+    if (!saved) {
+      const who = h('select', { 'aria-label': 'Gửi món đồ cho ai' }, h('option', { value: NOBODY }, 'Chưa gửi ai'), h('option', { value: EVERYONE }, 'Mọi nhân vật'));
+      const count = numberInput({ value: 1, max: 9999, label: 'Số món gửi' });
+      // Mặc định gửi cho chính mình, để tạo xong là vào game thử được ngay.
+      this.#fillPlayers(who).then(() => { if ([...who.options].some((o) => o.value === selfId)) who.value = selfId; }, (err) => toast(err.message, true));
+      this.gift = { who, count };
+      line.append(field('Tạo xong gửi vào túi của', who), field('Số món', count.el));
+    }
+    return h('fieldset', { className: 'field item-box' }, h('span', {}, 'Món đồ để dùng buff'), line, this.#shopField(),
+      h('p', { className: 'hint' }, 'Tạo buff là có luôn món đồ này. Người chơi bấm đúp vào nó trong túi thì nhận buff, mỗi món một lần.'));
+  }
+
+  /** Bán món đồ ở Cửa hàng của game. */
+  #shopField() {
+    const { shopMoney } = this.data;
+    const now = this.draft.shop;
+    const sold = h('input', { type: 'checkbox', checked: Boolean(now), onchange: () => change() });
+    const price = numberInput({ value: now?.price ?? 100, max: VALUE_MAX, label: 'Giá bán', oninput: () => change() });
+    const currency = h('select', { 'aria-label': 'Trả bằng', onchange: () => change() }, Object.entries(shopMoney).map(([key, name]) => h('option', { value: key }, name)));
+    if (now) currency.value = now.currency;
+    const change = () => {
+      price.el.disabled = currency.disabled = !sold.checked;
+      this.#edit({ shop: sold.checked ? { price: price.value, currency: currency.value } : null });
+    };
+    price.el.disabled = currency.disabled = !now;
+    return h('div', { className: 'shop-line' }, h('label', { className: 'check' }, sold, 'Bán ở Cửa hàng với giá'), price.el, currency);
+  }
+
   /** Giống khung chú thích mà game vẽ khi trỏ vào buff. */
   #drawPreview() {
     if (!this.preview) return;
@@ -166,18 +204,21 @@ export class BuffsPage {
     this.preview.replaceChildren(
       h('div', { className: 'tip-top' }, h('div', {}, h('b', { style: `color:${colors[color]}` }, name || 'Tên buff'), note && h('p', {}, note)), url ? h('img', { src: url, alt: '' }) : h('span', { className: 'face none' }, '?')),
       h('ul', {}, effects.map((e) => h('li', {}, `${stats.find((s) => s.type === e.type).name}+${e.percent ? `${e.value}%` : e.value}`))),
-      ...[h('p', { className: 'tip-time' }, `Thời hạn: ${durationText(this.draft)}`)]);
+      h('p', { className: 'tip-time' }, `Thời hạn: ${durationText(this.draft)}`));
+    this.itemPreview.replaceChildren(h('span', { className: `slot q${color}` }, url ? h('img', { src: url, alt: '' }) : '?'),
+      h('span', { className: 'good-text' }, h('b', {}, this.draft.itemName || name || 'Tên món đồ'), h('small', {}, `Món đồ trong túi, dùng từ cấp ${this.draft.itemLevel ?? 1}`)));
   }
 
   // ---- Lưu và xóa ----
 
   async #save(button) {
-    const { name, note, color, forever, seconds, effects, picture } = this.draft;
+    const { name, note, color, forever, seconds, effects, picture, itemName = '', itemLevel = 1, shop } = this.draft;
     const saved = this.#saved;
     button.disabled = true;
     try {
-      const { buff } = await api(saved ? 'PUT' : 'POST', saved ? `/buffs/${saved.id}` : '/buffs', { name, note, color, forever, seconds, effects, ...(picture && { picture }) });
-      toast(saved ? `Đã lưu ${buff.name}` : `Đã tạo ${buff.name}. Giờ trao cho người chơi được rồi.`);
+      const { buff } = await api(saved ? 'PUT' : 'POST', saved ? `/buffs/${saved.id}` : '/buffs', { name, note, color, forever, seconds, effects, itemName, itemLevel, shop, ...(picture && { picture }) });
+      toast(saved ? `Đã lưu ${buff.name}` : `Đã tạo ${buff.name} và món đồ để dùng nó`);
+      if (!saved && this.gift.who.value !== NOBODY) await this.#give(buff, { asItem: true, to: this.gift.who.value, count: this.gift.count.value }).catch((err) => toast(err.message, true));
       this.onchange();
       if (saved) await this.open(this.key, () => this.main.contains(button));
       else location.hash = `#/buff/${buff.id}`;
@@ -202,29 +243,41 @@ export class BuffsPage {
 
   // ---- Trao cho người chơi ----
 
+  /** to: mã một tài khoản, hoặc EVERYONE. */
+  async #give(buff, { asItem, to, count = 1 }) {
+    const amount = Math.max(1, count);
+    const { given, failed } = await api('POST', `/buffs/${buff.id}/give`, { asItem, count: amount, ...(to !== EVERYONE && { to: [to] }) });
+    if (given) toast(asItem ? `Đã gửi ${number(amount)} ${buff.itemName || buff.name} vào túi của ${given} người` : `${given} người đang dùng ${buff.name}`);
+    for (const { name, message } of failed.slice(0, 3)) toast(`${name}: ${message}`, true);
+    if (!given && !failed.length) toast('Chưa có nhân vật nào để trao', true);
+  }
+
   #giveSection(buff) {
-    const who = h('select', { 'aria-label': 'Trao cho ai' }, h('option', { value: '' }, 'Mọi nhân vật'));
+    const who = h('select', { 'aria-label': 'Trao cho ai' }, h('option', { value: EVERYONE }, 'Mọi nhân vật'));
     this.#fillPlayers(who).catch((err) => toast(err.message, true));
     const count = numberInput({ value: 1, max: 9999, label: 'Số lượng' });
     const give = (asItem) => async (e) => {
       const button = e.currentTarget;
       button.disabled = true;
-      try {
-        const { given, failed } = await api('POST', `/buffs/${buff.id}/give`, { asItem, count: Math.max(1, count.value), ...(who.value && { to: [who.value] }) });
-        if (given) toast(asItem ? `Đã gửi ${number(Math.max(1, count.value))} ${buff.name} cho ${given} người` : `${given} người đang dùng ${buff.name}`);
-        for (const { name, message } of failed.slice(0, 3)) toast(`${name}: ${message}`, true);
-        if (!given && !failed.length) toast('Chưa có nhân vật nào để trao', true);
-      } catch (err) {
-        toast(err.message, true);
-      }
+      await this.#give(buff, { asItem, to: who.value, count: count.value }).catch((err) => toast(err.message, true));
       button.disabled = false;
     };
-    return h('section', { className: 'section' }, h('h3', {}, 'Thêm vào game'),
+    return h('section', { className: 'section' }, h('h3', {}, 'Trao cho người chơi'),
       field('Trao cho', who),
-      h('button', { type: 'button', className: 'primary', onclick: give(false) }, 'Cho dùng ngay'),
-      h('div', { className: 'row' }, h('button', { type: 'button', onclick: give(true) }, 'Gửi vào túi'), h('span', { className: 'with-unit' }, count.el, h('span', {}, 'món'))),
+      h('div', { className: 'row' }, h('button', { type: 'button', className: 'primary', onclick: give(true) }, 'Gửi món đồ vào túi'), h('span', { className: 'with-unit' }, count.el, h('span', {}, 'món'))),
+      h('div', { className: 'row' }, h('button', { type: 'button', onclick: give(false) }, 'Cho dùng buff ngay')),
       h('p', { className: 'hint' }, 'Người đang chơi mà chưa tải tên của buff này thì game mời tải lại một lần.'),
-      h('p', { className: 'hint' }, `Buff cũng là một món đồ tên ${buff.name}: tìm được ở mục Vật phẩm, và chọn làm quà hay hàng bán ở phần Sự kiện.`));
+      this.#useSection(buff));
+  }
+
+  /** Dẫn tới chỗ đặt món đồ làm quà. */
+  #useSection(buff) {
+    const { events } = this.data;
+    const event = h('select', { 'aria-label': 'Sự kiện' }, events.filter((e) => e.key !== 'shop').map((e) => h('option', { value: e.key }, e.name)));
+    return h('div', { className: 'section use' }, h('h3', {}, 'Làm quà sự kiện'),
+      buff.usedIn.length > 0 && h('p', {}, `Đang dùng ở: ${buff.usedIn.join(', ')}.`),
+      h('div', { className: 'row' }, event, h('button', { type: 'button', onclick: () => { location.hash = `#/su-kien/${event.value}`; } }, 'Mở sự kiện')),
+      h('p', { className: 'hint' }, `Ở đó bấm vào một ô quà, chọn nhóm Buff tự tạo hoặc tìm "${buff.itemName || buff.name}". Muốn bán bằng tiền sự kiện của tuần thì vào thẻ `, h('a', { href: '#/su-kien/shop' }, 'Cửa hàng'), '.'));
   }
 
   async #fillPlayers(select) {

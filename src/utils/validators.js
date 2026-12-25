@@ -4,6 +4,7 @@ import { BUFF_STATS, COLORS, LONGEST, MOST_EFFECTS } from '../game/custom-buffs.
 import { GATE_COUNT, MAX_RANK } from '../game/gates.js';
 import { ALL_POINTS, SKILL_COUNT } from '../game/kekkei.js';
 import { GOALS, SYSTEMS } from '../game/power-desk.js';
+import { SHOP_MONEY } from '../game/settings/fields.js';
 import { ROLES } from '../models/user.model.js';
 import { HttpError } from './http-error.js';
 
@@ -102,10 +103,13 @@ const text = (max, name) => z.string().trim().normalize('NFC').max(max, `${name}
 export const buffSchema = z.object({
   name: text(40, 'Tên').min(1, 'Chưa đặt tên cho buff').refine((s) => !s.includes('\n'), 'Tên chỉ có một dòng'),
   note: text(300, 'Mô tả').default(''),
+  itemName: text(40, 'Tên món đồ').default('').refine((s) => !s.includes('\n'), 'Tên món đồ chỉ có một dòng'),
+  itemLevel: z.number({ error: 'Chưa nhập cấp dùng' }).int().min(1, 'Cấp dùng thấp nhất là 1').max(MAX_LEVEL, `Cấp dùng cao nhất là ${MAX_LEVEL}`).default(1),
   color: z.number().refine((c) => c in COLORS, 'Không có màu này'),
   forever: z.boolean(),
   seconds: z.number({ error: 'Chưa nhập thời hạn' }).int().min(60, 'Thời hạn ít nhất một phút').max(LONGEST, 'Thời hạn dài nhất là mười năm, lâu hơn thì chọn vĩnh viễn'),
   effects: z.array(buffEffect).min(1, 'Hãy thêm ít nhất một chỉ số').max(MOST_EFFECTS, `Tối đa ${MOST_EFFECTS} dòng chỉ số`),
+  shop: z.object({ price: z.number({ error: 'Chưa nhập giá bán' }).int().min(1, 'Giá bán ít nhất là 1').max(COIN_MAX), currency: z.enum(Object.keys(SHOP_MONEY), 'Không trả bằng loại tiền này được') }).nullable().optional(),
   picture: z.union([z.object({ icon: z.number().int().min(1).max(9_999_999) }), z.object({ drawing: z.string().regex(/^[\w-]{1,40}$/) }), z.object({ png: z.base64().max(60_000, 'Ảnh quá nặng') })], { error: 'Hình không hợp lệ' }).optional(),
 });
 export const giveBuffSchema = z.object({ to: z.array(id).min(1, 'Chưa chọn ai').max(1000).optional(), asItem: z.boolean(), count: z.number().int().min(1, 'Số lượng ít nhất là 1').max(9999).default(1) });

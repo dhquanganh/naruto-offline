@@ -1,6 +1,7 @@
 import { api } from '../api.js';
-import { closeUser, selfId } from '../app.js';
+import { closeUser } from '../app.js';
 import { confirmDanger, h, toast } from '../dom.js';
+import { selfId } from '../self.js';
 
 const randomPassword = () => {
   const letters = 'abcdefghjkmnpqrstuvwxyz23456789';

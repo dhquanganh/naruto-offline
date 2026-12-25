@@ -3,10 +3,10 @@ import { BATTLE_EXP, LOOK, QUEST_EXP, boostWorks } from './boosts.js';
 import { ITEM } from './data/tables.js';
 import { ordinaryGem, statsOfProp, traitsOfProps } from './equipment.js';
 import { GATE_TABLE } from './gates.js';
+import { plainText as plain } from './text.js';
 
 /* Danh mục các hệ thống sức mạnh cho trang quản lý: tên, hình, mức cao nhất và lời mô tả của từng thứ. */
 
-const plain = (html) => html.normalize('NFC').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
 const count = (n) => n.toLocaleString('vi');
 const percent = (n) => `${Number((n * 100).toFixed(2)).toLocaleString('vi')}%`;
 
