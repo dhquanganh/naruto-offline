@@ -29,8 +29,9 @@ function writeRole(w, c, hero, withGuid, status = NO_STATUS) {
 }
 
 const NO_GATES = { left: 0, gates: [] };
+const NO_POINTS = [0, 0, 0, 0];
 /** member: { id, name, appr, ninja, stats, skills, worn, gates }, xem Team.members. */
-function writeStats(w, { id, name, appr, ninja, stats: s, skills, gates = NO_GATES, pet = '', bonds = [] }) {
+function writeStats(w, { id, name, appr, ninja, stats: s, skills, gates = NO_GATES, pet = '', bonds = [], foster = NO_POINTS }) {
   w.int(id).str(name).ints(appr, s.hp, s.chakra, ninja.school, s.speed);
   const { body, ninjutsu, genjutsu, special } = ninja.rates;
   w.ints(body, ninjutsu, genjutsu, special);
@@ -39,7 +40,7 @@ function writeStats(w, { id, name, appr, ninja, stats: s, skills, gates = NO_GAT
   w.ints(s.specialDefense, s.specialAttack);
   w.ints(s.crit, s.toughness, s.hit, s.dodge, s.block, s.pierce, s.lethal);
   w.ints(battleScore(s), 0).bool(false); // lực chiến, ds, hồn
-  w.ints(0, 0, 0, 0); // điểm tu luyện
+  w.ints(...foster); // điểm bồi dưỡng, bảng Truyền thừa cần tới
   writeGates(w, gates);
   w.list(ninja.talents, (_, t) => w.int(t)).list(skills, (_, k) => w.int(k));
   w.str(pet).ints(0, 0); // linh thú
@@ -175,7 +176,7 @@ const TYPE_MONSTER = 3;
 const QUEST_ARROW = 20110; // Resource/effects/buff
 const NPC_REACH = 3; // số ô quanh NPC mà bấm vào là nói chuyện được
 
-/** status: 1 là đang đánh nhau, hiện hình hai thanh kiếm trên đầu. */
+/** status: 1 là đang đánh nhau. */
 const sceneObject = (uid, name, type, { x, y, facing = FACING.FRONT }, appr, status = 0) =>
   new BinaryWriter().int(uid).str(name).byte(type).byte(facing).ints(x, y, appr, 0).bool(false).ints(0, 0, status);
 

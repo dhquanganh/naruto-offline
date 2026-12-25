@@ -160,7 +160,7 @@ const readNinja = (r) => {
   [f.defense, f.attack, , , , , f.specialDefense, f.specialAttack] = r.ints(8);
   r.ints(7 + 2);
   if (r.bool()) throw new Error('chưa hỗ trợ hồn');
-  r.ints(4);
+  f.foster = r.ints(4);
   f.gates = readGates(r);
   Object.assign(f, { talents: r.list(() => r.int()), skills: r.list(() => r.int()), pet: r.str() });
   r.ints(3); // mã và cấp linh thú, số ô ràng buộc

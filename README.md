@@ -1,10 +1,10 @@
 # naruto-offline-server
 
-Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
+Server chạy trên máy cá nhân cho launcher Naruto Infinity, chơi một mình hoặc cùng bạn bè: Node.js, Express 5, SQLite, kiến trúc MVC.
 
-**Chơi được:** trọn cốt truyện 18 chương, phó bản tinh anh và phó bản ẩn, chiêu mộ và thăng cấp nhẫn giả, trang bị, thiên phú, linh thú, biến hình, boss thế giới, đấu trường, Đại hải trình, tháp, bang hội, giải đấu, sự kiện tuần, ngày lễ và mọi sự kiện có biểu tượng trên màn hình chính. Những chỗ cần người chơi khác thì có 500 bot.
+**Chơi được:** trọn cốt truyện 18 chương, phó bản tinh anh và phó bản ẩn, chiêu mộ và thăng cấp nhẫn giả, trang bị, thiên phú, linh thú, biến hình, boss thế giới, đấu trường, Đại hải trình, tháp, bang hội, giải đấu, sự kiện tuần, ngày lễ và mọi sự kiện có biểu tượng trên màn hình chính. Những chỗ cần người chơi khác thì có 500 bot, và nhiều người vào chung một server thì gặp nhau thật: trong làng, đấu tập, đấu trường, Đại chiến Làng Lá, cướp và hộ tống thuyền, nông trại.
 
-**Chưa có, vì launcher chưa từng tải file giao diện của chúng:** bang chiến trên bản đồ (nút của nó chỉ mở bảng lực chiến các bang), đấu bang liên server, bùa nhẫn giả, truyền thừa, càn quét đấu trường, xác minh điện thoại, nhật ký trong Bảng hoa, World Cup. Nút *Nhật Ký* trong Bảng hoa làm client hiện thanh tải đứng ở 0% cho tới khi tải lại game, nên đừng bấm.
+**Chưa có, vì launcher chưa từng tải file giao diện của chúng:** bang chiến trên bản đồ (nút của nó chỉ mở bảng lực chiến các bang), đấu bang liên server, bùa nhẫn giả, truyền thừa riêng cho bát môn, càn quét đấu trường, xác minh điện thoại, nhật ký trong Bảng hoa, World Cup. Nút *Nhật Ký* trong Bảng hoa làm client hiện thanh tải đứng ở 0% cho tới khi tải lại game, nên đừng bấm.
 
 - [Hướng dẫn chơi](docs/huong-dan-choi.md): từng hệ thống, mở ở đâu, khác bản gốc chỗ nào.
 - [Ghi chú kỹ thuật](docs/ky-thuat.md): cấu trúc mã, API, những điều cần biết về client.

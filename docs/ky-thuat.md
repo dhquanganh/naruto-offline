@@ -89,6 +89,9 @@ Mật khẩu và token được ẩn, nhưng dữ liệu nhị phân và chữ t
 - Phân cảnh có `AttackMonster` tự gọi trận đấu với quái mang mã đội đó (`DRAMA_TEAMS` trong `story.js`). Server mà từ chối trận này thì client kẹt trong phân cảnh.
 - Trận đấu treo ở màn hình đen nếu thiếu hình nền. Bản đồ không có hình nền riêng thì `data/maps.js` chọn cảnh giống nhất.
 - Đừng gửi `CLOSE_NPC_DIALOG` rồi mới gửi câu nói tiếp: đóng hộp thoại là client quên NPC đang nói và bỏ qua câu sau. Khung hội thoại chỉ hiện ba dòng lời nói và ba dòng lựa chọn.
+- Hai người thật đánh nhau thì chung một `Battle` và nhận đúng những gói như nhau (`duel.js`): client tự nhận ra bên của mình theo guid. Phải đặt cờ PVP trong gói mở trận, báo `BATTLE_PRELOADED` của đối thủ, và chỉ tính lượt kế khi cả hai đã xin.
+- `crowd.js` lo việc nhìn thấy nhau. Người khác mang mã riêng từ 100.000 trở lên, còn chính mình luôn là 1.
+- Câu cảnh báo, thư và loa có sẵn trong bảng `notice` của game: gửi mã câu bằng `warning`, `letter` trong `messages.js` và `herald.js`, đừng viết lại câu mới.
 - Bảng Đại hải trình giữ chung giờ đến cho mọi thuyền trên cùng tuyến, nên mỗi tuyến chỉ có một thuyền, và phải gửi lại tuyến trước mỗi lần gửi thuyền.
 - Vài bảng (xếp hạng đấu trường, hai quỹ) chỉ nghe trả lời sau khi tải xong giao diện, nên lần mở đầu server gửi nhắc lại vài lần.
 - Client chỉ có một hộp thông báo, cái sau đè cái trước: lúc vào game mọi `notify` được gom thành một.

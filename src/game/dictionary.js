@@ -91,6 +91,10 @@ const withDiceRules = (notice) => notice.replace(new RegExp(`(<index>${DICE_HELP
 const TREASURE_ROW = 6;
 const withTreasureRate = (xml) => xml.replace(new RegExp(`<Sheet1>\\s*<index>${TREASURE_ROW}</index>[\\s\\S]*?</Sheet1>`), (row) => row.replaceAll('200%', `${EVENT_RATE * 100}%`));
 
+/** Nút đồng ý của mọi hộp xác nhận bị dịch nhầm thành "Chakra". */
+const OK_LABEL = 32_000;
+const withOkLabel = (notice) => notice.replace(new RegExp(`(<index>${OK_LABEL}</index>\\s*<notice>)[^<]*(</notice>)`), '$1Đồng ý$2');
+
 const closing = (xml) => xml.lastIndexOf('</');
 
 export class Dictionary {
@@ -127,7 +131,7 @@ export class Dictionary {
     tables.delete('zhaomu');
     // Bài dạy xếp Ebisu vào đội gắn với một nhiệm vụ của server gốc, bỏ đi thì client mới chịu diễn.
     if (tables.has('xinshou')) tables.set('xinshou', tables.get('xinshou').replace('task="4022"', ''));
-    if (tables.has('notice')) tables.set('notice', this.#withEventNumbers(withDiceRules(this.#withReloadText(tables.get('notice')))));
+    if (tables.has('notice')) tables.set('notice', this.#withEventNumbers(withOkLabel(withDiceRules(this.#withReloadText(tables.get('notice'))))));
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     const text = [...tables].map(([name, xml]) => `${xml}${name}@`).join('') + others.slice(0, closing(others)) + known.join('');
     const buffer = Buffer.from(text);

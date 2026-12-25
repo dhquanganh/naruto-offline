@@ -4,7 +4,7 @@ import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { stepId } from '../src/game/data/ladder.js';
 import { ELITE_MATE, MATE, MATE_NEXT, SCROLL } from './fixtures.js';
-import { Reader } from './game-client.js';
+import { Reader, readRole } from './game-client.js';
 import { newPlayer, reloadWith, saved } from './game-player.js';
 
 const TOP_VIP = 99_999_999;
@@ -31,6 +31,7 @@ const pair = { fightid: FROM, inheritid: ELITE_MATE };
 describe('truyền thừa nhẫn giả', () => {
   it('cho xem trước điểm bồi dưỡng, phần hoàn trả và giá', async () => {
     const c = await player();
+    assert.deepEqual(readRole(c.role).fighters.find((f) => f.id === FROM).foster, [100, 55, 0, 9]);
     await act(c, C2S.INHERIT_INFO, pair);
     const [id, body, ninjutsu, genjutsu, special, chakra, shards, cards, items, silver, gold] = new Reader(c.history.findLast((m) => m.cmd === S2C.INHERIT_INFO).body).ints(11);
     assert.deepEqual([id, body, ninjutsu, genjutsu, special], [FROM, 100, 55, 0, 9]);

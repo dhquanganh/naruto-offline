@@ -66,6 +66,7 @@ export class Team {
       gates: this.session.gates?.describe(id),
       pet: this.session.pets?.guidOf(id),
       bonds: this.session.bonds?.describe(id),
+      foster: this.session.foster?.pointsOf(id),
     };
   }
 
