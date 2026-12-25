@@ -7,6 +7,7 @@ import { boostWorks } from './boosts.js';
 import { CURRENCY } from './currency.js';
 import { CHAPTERS } from './data/chapters.js';
 import { ELITES } from './data/elites.js';
+import { GROUP_THINGS, PLAIN_THINGS } from './data/icon-kinds.js';
 import { QUESTS } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { knownProp } from './equipment.js';
@@ -25,7 +26,7 @@ const HEROES = 8; // mã 1-8 là nhân vật chính
 
 /* Danh mục cho trang quản lý: mọi vật phẩm và nhẫn giả của game, kèm hình và ghi chú món nào có tác dụng trong bản offline. */
 
-const plain = (html) => html.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+const plain = (html) => html.normalize('NFC').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
 
 /** Nhóm trên trang quản lý, theo thứ tự hiện. */
 const GROUPS = {
@@ -71,22 +72,20 @@ function worksHere(item, data, recruitable, spent) {
 // ---- Hình ----
 
 const NINJA_ITEM = /^(\[[^\]]*\] )?thẻ (?!triệu hồi)|^orochimaru/i;
-/** Các từ trong tên, bỏ dấu câu và số: những món cùng một họ bắt đầu giống nhau. */
-const wordsOf = (name) => name.toLowerCase().match(/\p{L}+/gu) ?? [];
-/** Hình vẽ sẵn trong src/public/admin/glyphs, cho những món không còn cách nào khác. */
-const GLYPHS = [
-  ['paw', /triệu hồi|tinh linh|linh hồn|khế ước|vĩ thú|cưng|đồng hành/i],
-  ['book', /sách/i],
-  ['scroll', /cuộn|công thức|lệnh|thông tin|trang |bản đồ/i],
-  ['gift', /quà|gói|hộp|rương|bao lì xì|túi|phần thưởng|mục tiêu|thưởng/i],
-  ['medal', /huy hiệu|huy chương|cúp|dấu ấn|cờ /i],
-  ['coin', /xu\b|đồng xu|nạp tiền/i],
-  ['card', /thẻ|phiếu/i],
-  ['gem', /tinh thể|ngọc|đá|khoáng|lõi/i],
-  ['food', /bánh|trái|táo|dưa|dừa|xoài|bơ|sầu|sữa|trứng|bột|socola|bí ngô|gà|ngải|gừng|tráng miệng|hoa/i],
-];
+/** Các từ trong tên, bỏ dấu câu và số: những món cùng một họ bắt đầu giống nhau. Bảng của game trộn hai kiểu ghép dấu nên phải chuẩn hóa. */
+const wordsOf = (name) => name.normalize('NFC').toLowerCase().match(/\p{L}+/gu) ?? [];
+/** Những món liên quan tới linh thú, và phiên bản nhỏ của vĩ thú. */
+const PET_ITEM = /khế ước|hợp đồng|tinh linh|linh hồn/i;
+const SMALL_PET = /mini|tiểu|\bcon$/i;
+const PET_NOISE = new Set(['sao', 'vĩ', 'mini', 'tiểu', 'con', 'ninja']);
 
-/** Tìm hình cho vật phẩm và kỹ năng. Trả về { url, exact }; exact là false khi phải dùng hình khác thay thế. */
+/** Hình vẽ sẵn, tên file không có đuôi. */
+const DRAWINGS = new Set(readdirSync(new URL('../public/icons', import.meta.url)).map((f) => path.parse(f).name));
+
+/**
+ * Tìm hình cho vật phẩm và kỹ năng, dùng chung cho trang quản lý và client. Cache của launcher chỉ có những icon từng hiện ra, nên thiếu
+ * nhiều; thiếu thì lần lượt thử hình vẽ riêng, món cùng loại, chân dung nhẫn giả hay linh thú, món cùng họ, rồi tới hình của cả nhóm.
+ */
 export class Icons {
   #files;
   #skills;
@@ -94,12 +93,12 @@ export class Icons {
   #known; // những món có hình gốc, để tìm món cùng họ
 
   /** root: địa chỉ thư mục game trên web, ví dụ /cdn_rus. */
-  constructor({ resourceDir, root, data, recruitable }) {
+  constructor({ resourceDir, root, data, recruitable, portraits }) {
     const pngs = (name) => {
       const dir = path.join(resourceDir, name);
       return new Set(existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.png')).map((f) => Number(f.slice(0, -4))) : []);
     };
-    Object.assign(this, { root, data });
+    Object.assign(this, { root, data, portraits });
     this.#files = pngs('icon');
     this.#skills = pngs('icon/skill');
     // Tên trơn hoặc tên gọi (từ cuối) của từng nhẫn giả -> người đó. Tên dài đứng trước để "Pain Thiên Đạo" không nhầm thành "Pain".
@@ -110,11 +109,13 @@ export class Icons {
         return [[words.join(' '), n], [words.at(-1), n]];
       })
       .sort((a, b) => b[0].length - a[0].length);
+    this.byIcon = Map.groupBy(data.items.values(), (i) => i.icon);
+    this.pets = [...new Map([...data.pets.kinds.values()].map(([p]) => [p.appr, p])).values()].map((p) => ({ appr: p.appr, small: SMALL_PET.test(plain(p.name)), words: wordsOf(plain(p.name)).filter((w) => !PET_NOISE.has(w)) }));
     this.#known = [...data.items.values()].filter((i) => this.#files.has(i.icon)).map((i) => ({ icon: i.icon, type: i.type, words: wordsOf(plain(i.name)) }));
   }
 
   #file = (id) => (this.#files.has(id) ? `${this.root}/Resource/icon/${id}.png` : null);
-  #firstFile = (ids) => ids.map(this.#file).find(Boolean) ?? null;
+  #firstFile = (ids) => ids.find((id) => this.#files.has(id));
   portrait = (appr, size = 'head') => `/admin/portraits/${size}/${appr}.svg`;
 
   #ninjaOn(item) {
@@ -124,19 +125,31 @@ export class Icons {
     return direct ?? (NINJA_ITEM.test(name) ? this.#names.find(([n]) => ` ${wordsOf(name).join(' ')} `.includes(` ${n} `))?.[1] : null);
   }
 
-  /** Món cùng loại gần giống nhất mà có hình. */
+  /** Hình của linh thú ghi trong tên món đồ. Loài nhỏ không có hình thì dùng hình của loài lớn, và ngược lại. */
+  #petOn(item) {
+    const name = plain(item.name);
+    if (!PET_ITEM.test(name)) return undefined;
+    const words = wordsOf(name);
+    const small = SMALL_PET.test(name);
+    const score = (pet) => pet.words.filter((w) => words.some((own) => w.endsWith(own))).length / pet.words.length;
+    const near = this.pets.filter((pet) => score(pet) > 0).sort((a, b) => score(b) - score(a) || Number(b.small === small) - Number(a.small === small));
+    const [best] = near;
+    return near.filter((pet) => pet.words[0] === best.words[0]).sort((a, b) => Number(b.small === small) - Number(a.small === small)).find((pet) => this.portraits?.icon(pet.appr))?.appr;
+  }
+
+  /** Icon của món cùng loại gần giống nhất mà có hình. */
   #similar(item) {
     const { items } = this.data;
     if (item.type === ITEM.SHARD || item.type === ITEM.RECIPE) {
       const product = items.get(item.makes);
-      return product?.type === ITEM.EQUIP ? this.item(product).url : null;
+      return product?.type === ITEM.EQUIP ? this.#source(product).icon : undefined;
     }
-    const closest = (match, key) => [...items.values()].filter((i) => i.type === item.type && this.#files.has(i.icon) && match(i)).sort((a, b) => Math.abs(a[key] - item[key]) - Math.abs(b[key] - item[key]))[0];
-    const other = (item.type === ITEM.EQUIP && closest((i) => i.slot === item.slot && i.tier >= 4, 'useLevel')) || (item.type === ITEM.GEM && closest(() => true, 'level'));
-    return other ? this.#file(other.icon) : null;
+    if (item.type !== ITEM.EQUIP) return undefined;
+    return [...items.values()].filter((i) => i.type === ITEM.EQUIP && i.slot === item.slot && i.tier >= 4 && this.#files.has(i.icon))
+      .sort((a, b) => Math.abs(a.useLevel - item.useLevel) - Math.abs(b.useLevel - item.useLevel))[0]?.icon;
   }
 
-  /** Món có tên bắt đầu giống nhất, như các Huy hiệu hay các hộp Quà. */
+  /** Icon của món có tên bắt đầu giống nhất, như các Huy hiệu hay các hộp Quà. */
   #relative(item) {
     const words = wordsOf(plain(item.name));
     let best = null;
@@ -146,16 +159,35 @@ export class Icons {
       const score = same * 10 + (known.type === item.type ? 5 : 0) - Math.abs(known.words.length - words.length);
       if (same && score > (best?.score ?? -Infinity)) best = { icon: known.icon, score };
     }
-    return best && this.#file(best.icon);
+    return best?.icon;
+  }
+
+  /** Lấy hình ở đâu: { icon } là mã icon của game, { appr } là chân dung, { drawing } là hình vẽ sẵn. */
+  #source(item) {
+    if (this.#files.has(item.icon)) return { icon: item.icon };
+    if (DRAWINGS.has(String(item.icon))) return { drawing: String(item.icon) };
+    const name = plain(item.name);
+    const thing = (list) => list.find(([, match]) => match.test(name))?.[0];
+    const sameNumber = this.#firstFile(itemIcons(item.icon));
+    if (sameNumber) return { icon: sameNumber };
+    const appr = this.#ninjaOn(item)?.appr ?? this.#petOn(item);
+    if (appr && this.portraits?.icon(appr)) return { appr };
+    const drawing = thing(PLAIN_THINGS);
+    if (drawing) return { drawing };
+    const icon = this.#similar(item) ?? this.#relative(item);
+    return icon ? { icon } : { drawing: thing(GROUP_THINGS) };
+  }
+
+  /** Hình cho client, theo mã icon mà nó hỏi. undefined nếu không phải icon vật phẩm. */
+  forGame(icon) {
+    const [item] = this.byIcon.get(icon) ?? [];
+    return item && this.#source(item);
   }
 
   item(item) {
-    const exact = this.#file(item.icon);
-    if (exact) return { url: exact, exact: true };
-    const ninja = this.#ninjaOn(item);
-    const url = this.#firstFile(itemIcons(item.icon)) ?? (ninja ? this.portrait(ninja.appr) : this.#similar(item) ?? this.#relative(item));
-    const name = plain(item.name);
-    return { url: url ?? `/_app/admin/glyphs/${GLYPHS.find(([, match]) => match.test(name))?.[0] ?? 'pouch'}.svg`, exact: false };
+    const { icon, appr, drawing } = this.#source(item);
+    const url = icon ? this.#file(icon) : appr ? this.portrait(appr) : `/_app/icons/${drawing}.png`;
+    return { url, exact: icon === item.icon };
   }
 
   skill(icon) {

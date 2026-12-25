@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
+import jpeg from 'jpeg-js';
 import { sameHero } from './substitutes.js';
 import { TAG, parseSwf } from './swf.js';
 
@@ -55,7 +56,7 @@ function losslessPng(body) {
     for (let c = 0; c < 3; c += 1) rgba[i + c] = alpha ? Math.min(255, Math.round((argb[i + 1 + c] * 255) / alpha)) : 0;
     rgba[i + 3] = alpha;
   }
-  return { width, height, png: encodePng(width, height, RGBA, rgba) };
+  return { width, height, rgba, png: encodePng(width, height, RGBA, rgba) };
 }
 
 const ARGB32 = 5;
@@ -84,6 +85,35 @@ function toSvg({ width, height, jpeg, alpha, png }) {
   return `<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="0 0 ${width} ${height}">${mask}${picture}</svg>`;
 }
 
+const ICON = 40; // cỡ icon vật phẩm của client; túi đồ không tự co hình to hơn
+const EDGE = 0x20;
+
+/** Thu nhỏ thành icon vuông có viền tối như các thẻ của game: mỗi điểm là trung bình của vùng nó phủ lên. */
+function toIcon({ width, height, data }) {
+  const side = Math.min(width, height);
+  const left = (width - side) / 2;
+  const step = side / ICON;
+  const out = Buffer.alloc(ICON * ICON * CHANNELS[RGBA]);
+  for (let y = 0; y < ICON; y += 1) {
+    for (let x = 0; x < ICON; x += 1) {
+      const sum = [0, 0, 0];
+      let area = 0;
+      for (let sy = Math.floor(y * step); sy < Math.min(height, Math.ceil((y + 1) * step)); sy += 1) {
+        const tall = Math.min(sy + 1, (y + 1) * step) - Math.max(sy, y * step);
+        for (let sx = Math.floor(left + x * step); sx < Math.min(width, Math.ceil(left + (x + 1) * step)); sx += 1) {
+          const part = tall * (Math.min(sx + 1, left + (x + 1) * step) - Math.max(sx, left + x * step));
+          const at = (sy * width + sx) * 4;
+          for (let c = 0; c < 3; c += 1) sum[c] += data[at + c] * part;
+          area += part;
+        }
+      }
+      const edge = x === 0 || y === 0 || x === ICON - 1 || y === ICON - 1;
+      out.set([...sum.map((v) => (edge ? EDGE : Math.round(v / area))), 255], (y * ICON + x) * 4);
+    }
+  }
+  return encodePng(ICON, ICON, RGBA, out);
+}
+
 export class Portraits {
   #cache = new Map();
 
@@ -99,11 +129,33 @@ export class Portraits {
     return this.#cache.get(key);
   }
 
+  /** Ảnh đầu nhân vật thu nhỏ thành icon PNG cho client, vì client không đọc được SVG. null nếu máy này không có. */
+  icon(appr) {
+    const key = `${appr}/icon`;
+    if (!this.#cache.has(key)) this.#cache.set(key, this.#icon(appr));
+    return this.#cache.get(key);
+  }
+
+  #icon(appr) {
+    const image = this.#image(appr, 'head');
+    if (!image) return null;
+    try {
+      return toIcon(image.rgba ? { ...image, data: image.rgba } : jpeg.decode(image.jpeg, { useTArray: true }));
+    } catch {
+      return null; // ảnh hỏng
+    }
+  }
+
   #read(appr, size) {
+    const image = this.#image(appr, size);
+    return image && toSvg(image);
+  }
+
+  #image(appr, size) {
     for (const file of FILES[size]) {
       for (const id of [appr, ...sameHero(appr)]) {
         try {
-          return toSvg(readImage(readFileSync(path.join(this.dir, String(id), `${file}.swf`))));
+          return readImage(readFileSync(path.join(this.dir, String(id), `${file}.swf`)));
         } catch {
           /* thiếu file hoặc file hỏng thì thử file khác */
         }

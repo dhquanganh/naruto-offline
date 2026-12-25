@@ -62,7 +62,7 @@ export class GameServer {
     this.portraits = new Portraits(resourceDir);
     this.recruitable = new Recruitable(data, this.art);
     // Thư mục game nằm trong thư mục web, nên tên của nó cũng là địa chỉ, ví dụ /cdn_rus.
-    this.icons = new Icons({ resourceDir, root: `/${path.basename(path.dirname(resourceDir))}`, data, recruitable: this.recruitable });
+    this.icons = new Icons({ resourceDir, root: `/${path.basename(path.dirname(resourceDir))}`, data, recruitable: this.recruitable, portraits: this.portraits });
     this.master = new GameMaster(this);
     this.itemMsg = createItemWriter(data);
     this.foeOf = createFoes(data, this.recruitable);

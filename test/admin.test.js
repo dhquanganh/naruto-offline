@@ -123,7 +123,7 @@ describe('trang quản lý: danh mục và hình', () => {
     const { call } = await admin();
     const { items, ninjas, quests, elites, currencies } = await call('GET', '/catalog');
     assert.equal(items.length, server.game.data.items.size);
-    assert.ok([...items.map((i) => i.icon), ...Object.values(currencies)].every((url) => /^\/(cdn_rus|_app\/admin\/glyphs|admin\/portraits)\//.test(url)));
+    assert.ok([...items.map((i) => i.icon), ...Object.values(currencies)].every((url) => /^\/(cdn_rus|_app\/(icons|admin\/glyphs)|admin\/portraits)\//.test(url)));
     assert.deepEqual(ninjas.find((n) => n.id === MATE).steps.map((s) => s.id), [MATE, MATE_NEXT]);
     assert.ok(ninjas.some((n) => n.id === ELITE_MATE) && !ninjas.some((n) => n.id <= 8), 'không lẫn nhân vật chính');
     assert.deepEqual([quests.length, elites.length], [QUESTS.filter((q) => q.main).length, 11]);

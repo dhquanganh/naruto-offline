@@ -57,7 +57,7 @@ Danh mục mặc định chỉ hiện những món có tác dụng trong bản o
 - **Sao:** ít hiệp và mất ít máu thì được nhiều sao, tối đa 5. Gom sao để nhận thưởng ở bảng xếp hạng, góc trên bên trái bản đồ thế giới. Qua trọn chương thì nhận thêm một phần thưởng ở đó.
 - **Càn quét:** từ cấp 19, ải đã qua có nút càn quét để lấy thưởng mà không cần đánh lại.
 - **Đồ rơi:** bảng chương liệt kê những món rơi ở đó. Lần đầu qua ải chắc chắn có món riêng của ải.
-- **Thử trận** (nói chuyện với Gai ở Làng Lá): đánh thử bất kỳ màn nào trong 414 màn của phó bản ẩn, kể cả màn chưa mở. Không tốn thể lực, không có thưởng, không tính sao, xem nhanh cũng miễn phí. Quái mặc định được chỉnh ngang sức bạn; bấm *Sức quái* để đổi sang sức gốc.
+- **Thử trận** (nói chuyện với Gai ở Làng Lá): đánh một bao cát hình Shukaku có 250 triệu máu. Nó chỉ đánh thường và rất nhẹ, để bạn thoải mái xem chiêu, buff và đồ đỏ. Không tốn thể lực, không có thưởng, bỏ qua cũng miễn phí. Xong trận thì báo tổng sát thương và trung bình mỗi hiệp. Máu và độ nặng tay chỉnh ở đầu `src/game/battle-test.js`.
 - **Bãi luyện tập** (nói chuyện với Kakashi) là chỗ kiếm thêm thẻ, cuộn thăng cấp và nguyên liệu.
 - Nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước, nhận thưởng bằng cách bấm dòng chữ xanh.
 
@@ -150,7 +150,7 @@ Trang *Sự kiện* của Cửa hàng, giống bản gốc: 24 sự kiện nối
 - Hết sự kiện thì tiền cũ đổi sang tiền mới 1 ăn 1, ở món đầu tiên của trang. Chỉ đổi được tiền của kỳ liền trước.
 - *Ngọc bội ba tầng* (chiến dịch, boss, phó bản tinh anh) đổi Quà Cầu; 15.000 *Coupon* bấm đúp đổi được huy hiệu VIP của sự kiện, mỗi kỳ một lần.
 - Số tiền rơi ở từng nơi là ước lượng, chỉnh trong `data/festival.js`. Không bán hoa (chỉ để tặng bạn) và hai mã kinh nghiệm VIP giá gần như cho không.
-- Icon của 15 loại tiền và các hộp quà lễ không có trong file game nên dùng hình tự vẽ trong `src/public/icons`, từ phông Noto Color Emoji (giấy phép OFL).
+- Icon của 15 loại tiền và các hộp quà lễ không có trong file game nên dùng hình tự vẽ.
 
 ## Ngày lễ và các quỹ
 
@@ -333,6 +333,7 @@ npm run user -- full-ninja <tên>
 - Bot đấu trường và quái luôn bật mọi thiên phú, bot cũng gắn ràng buộc mà không cần đủ người.
 - Trang Ràng buộc trong bảng Thuộc tính chỉ vẽ lại khi nhận gói đổi một người (`sendMember`), gói cả đội thì nó bỏ qua.
 - Client không tự dọn icon buff khi đổi người, nên người gục phải được gỡ hết icon trước gói đổi người. Icon nội tại (`battle/badges.js`) gửi trong phần phản hồi đầu lượt.
+- Cache của launcher thiếu hơn 500 icon vật phẩm. Lớp `Icons` trong `catalog.js` tìm hình thay thế, dùng chung cho client và trang quản lý: hình thật của món cùng loại, chân dung thật của nhẫn giả hay linh thú, rồi tới hình vẽ sẵn trong `src/public/icons` (phông Noto Color Emoji, giấy phép OFL; riêng `9004.png` là Kabutowari tự vẽ). Tên nào dùng hình nào thì sửa ở `data/icon-kinds.js`.
 - Mười bốn nhân vật (Konan, Killer Bee, Tobirama...) thiếu `fight.swf` và `d04.swf` trong cache của launcher. `art/battle-art.js` dựng hai file này từ dáng đứng và dáng chạy trên bản đồ của chính người đó. Có file gốc thì server tự dùng file gốc.
 - Điều kiện chiêu mộ nằm trong bảng mà client tự kiểm tra, nên không giảm được từ server. Muốn nhanh hay chậm hơn thì chỉnh phần thưởng: `monsterReward` trong `formulas.js`, `SUPPLIES` trong `loot.js`.
 - Client chỉ có những hình mà launcher từng tải. `data/art.js` lo hoạt ảnh trận, `middlewares/missing-art.js` lo icon kỹ năng, icon vật phẩm và chân dung.

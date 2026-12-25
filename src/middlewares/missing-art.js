@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { itemIcons, renameClass, sameHero, skillIcons } from '../game/art/substitutes.js';
 
-/** Icon tiền sự kiện tự vẽ (bằng phông Noto Color Emoji, giấy phép OFL), cho những loại không có hình trong file game. */
+/** Icon tự vẽ (bằng phông Noto Color Emoji, giấy phép OFL), cho những loại không có hình trong file game. */
 const DRAWN_ICONS = fileURLToPath(new URL('../public/icons', import.meta.url));
 
 /** Mười cấp của kỹ năng huyết kế Tân Luân Hồi dùng chung một hình. */
@@ -36,7 +36,7 @@ const fresh = (res) => res.set('Cache-Control', 'no-store');
  * Người chơi chỉ có những hình mà launcher từng tải về, nên hay thiếu icon của các cấp kỹ năng cao và chân dung
  * của hệ phái chưa chơi, icon của trang bị chưa gặp, hai file chiến đấu của vài nhân vật (dựng lại từ hình bản đồ). Đứng sau phần file tĩnh: thiếu hình nào thì trả hình gần giống nhất.
  */
-export function missingArt(gameFilesDir, art) {
+export function missingArt(gameFilesDir, { art, icons, portraits } = {}) {
   return (req, res, next) => {
     if (req.method !== 'GET') return next();
     const battle = BATTLE_ART.exec(req.path);
@@ -51,9 +51,13 @@ export function missingArt(gameFilesDir, art) {
       const near = [1, 2, 3, 4].map((step) => Number(crystal) - step).find((n) => n > 0 && existsSync(file(n)));
       return near ? fresh(res).type('swf').send(renameClass(readFileSync(file(near)), `skill${near}`, `skill${crystal}`)) : next();
     }
-    const [, , wanted] = ITEM_ICON.exec(req.path) ?? [];
+    const [, itemDir, wanted] = ITEM_ICON.exec(req.path) ?? [];
     const icon = SHARED_DRAWING.test(wanted) ? '210641' : wanted;
     if (icon && existsSync(path.join(DRAWN_ICONS, `${icon}.png`))) return fresh(res).sendFile(`${icon}.png`, { root: DRAWN_ICONS });
+    const source = wanted && icons?.forGame(Number(wanted));
+    if (source?.drawing) return fresh(res).sendFile(`${source.drawing}.png`, { root: DRAWN_ICONS });
+    if (source?.appr) return fresh(res).type('png').send(portraits.icon(source.appr));
+    if (source?.icon && source.icon !== Number(wanted)) return fresh(res).sendFile(`${itemDir}/${source.icon}.png`, { root: gameFilesDir });
     const found = substitutes(req.path).find((file) => existsSync(path.join(gameFilesDir, file)));
     if (found) return fresh(res).sendFile(found, { root: gameFilesDir });
     return BOOST_ICON.test(wanted) ? fresh(res).sendFile('boost.png', { root: DRAWN_ICONS }) : next();

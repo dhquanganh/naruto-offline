@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { deflateSync, inflateSync } from 'node:zlib';
+import jpegJs from 'jpeg-js';
 import { Portraits, encodePng, jpegSize } from '../src/game/art/portraits.js';
 import { TAG, buildSwf } from '../src/game/art/swf.js';
 
@@ -25,12 +26,12 @@ const embedded = (svg, type) => Buffer.from(new RegExp(`data:image/${type};base6
 describe('tách chân dung từ file SWF', () => {
   let dir;
   let portraits;
+  const put = async (appr, files) => {
+    await mkdir(path.join(dir, 'creature', String(appr)), { recursive: true });
+    for (const [name, file] of Object.entries(files)) await writeFile(path.join(dir, 'creature', String(appr), `${name}.swf`), file);
+  };
   before(async () => {
     dir = await mkdtemp(path.join(os.tmpdir(), 'portraits-'));
-    const put = async (appr, files) => {
-      await mkdir(path.join(dir, 'creature', String(appr)), { recursive: true });
-      for (const [name, file] of Object.entries(files)) await writeFile(path.join(dir, 'creature', String(appr), `${name}.swf`), file);
-    };
     await put(100, { 99000: jpeg3(80, 80, 200), 99003: jpeg3(250, 240, 255) });
     await put(101, { 99004: swf(TAG.JPEG, Buffer.concat([u16(1), jpeg(52, 52)])) });
     await put(102, { 99000: 'không phải SWF', 99004: lossless(2, 3, [128, 64, 32, 0]) });
@@ -69,5 +70,20 @@ describe('tách chân dung từ file SWF', () => {
   it('báo lỗi khi JPEG không có kích thước', () => {
     assert.throws(() => jpegSize(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 2])), /kích thước/);
     assert.equal(encodePng(1, 1, 0, Buffer.from([7])).subarray(1, 4).toString(), 'PNG');
+  });
+
+  it('thu nhỏ thành icon 40x40 cho client, ảnh ngang thì lấy phần giữa', async () => {
+    const [width, height] = [120, 80];
+    const data = Buffer.alloc(width * height * 4, 255);
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) data.set(x < 60 ? [250, 0, 0] : [0, 0, 250], (y * width + x) * 4);
+    const photo = jpegJs.encode({ width, height, data }, 95).data;
+    await put(700, { 99000: swf(TAG.JPEG, Buffer.concat([u16(1), photo])) });
+    const png = portraits.icon(700);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [40, 40]);
+    const rows = pixels(png);
+    const at = (x, y) => [...rows.subarray(y * 161 + 1 + x * 4, y * 161 + 4 + x * 4)];
+    assert.ok(at(10, 20)[0] > 200 && at(10, 20)[2] < 60 && at(30, 20)[2] > 200 && at(30, 20)[0] < 60);
+    assert.deepEqual(at(0, 0), [32, 32, 32], 'viền tối');
+    assert.equal(portraits.icon(701), null);
   });
 });

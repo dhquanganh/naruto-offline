@@ -4,10 +4,9 @@
  * có thêm thẻ ấn chú. Lệnh thuyền là phần tự thêm, để có thuyền đi Đại hải trình. Số lượng, tỉ lệ và những món còn lại là ƯỚC LƯỢNG.
  */
 export const OPEN_LEVEL = 31;
-export const DIFFICULTY_NAMES = ['Thường', 'Khó', 'Vực sâu', 'Hỏa ngục'];
 export const DROP_CHANCE = 0.3; // mỗi món; lần đầu qua màn thì được hết
 
-/** Theo độ khó. also: độ khó sau cũng rơi những món này. */
+/** Theo độ khó: Thường, Khó, Vực sâu, Hỏa ngục. also: độ khó sau cũng rơi những món này. */
 export const DROPS = [
   { ticket: [119_747, 1], also: [[250_090, 3]] },
   { ticket: [119_748, 1], also: [[250_017, 2]] },
