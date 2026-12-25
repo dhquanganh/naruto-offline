@@ -1,7 +1,7 @@
 import { ITEM } from './data/tables.js';
 import { boostWorks } from './boosts.js';
 import { ordinaryGem } from './equipment.js';
-import { expToNext, lateBonus } from './formulas.js';
+import { expUnit, lateBonus } from './formulas.js';
 import { giftContents } from './gift-text.js';
 import { USABLES } from './usables.js';
 
@@ -201,7 +201,7 @@ function readTreasure(id, level, items, random) {
   if (TREASURES.MAPS.includes(id)) return { reward: {}, items: one(items.get(weighted(CHEST_WEIGHTS, random))) };
   const grade = 1 + Math.floor((id - TREASURES.FIRST) / 10);
   const kind = TREASURES.REWARDS[(id - TREASURES.FIRST) % 10];
-  const amount = { exp: expToNext(level) / 4, fame: scaled(200, level, random), arcana: scaled(40, level, random) }[kind];
+  const amount = { exp: expUnit(level) / 4, fame: scaled(200, level, random), arcana: scaled(40, level, random) }[kind];
   return { reward: { [kind]: Math.round((amount * (1 + grade)) / 2) }, items: [] };
 }
 
@@ -225,7 +225,7 @@ export function openItem(item, level, data, { random = Math.random, has = () => 
     return { reward, items: [...Object.entries(extra).flatMap(([i, count]) => one(items.get(Number(i)), count)), ...gems(gemCount), ...one(next)] };
   }
   if (GEM_BOX[id]) return { reward: {}, items: gemsOf(items, GEM_BOX[id]).map((item) => ({ item, count: 1 })) };
-  if (EXP_ITEMS.includes(id)) return { reward: { exp: Math.round(expToNext(useLevel) / 2) }, items: [] };
+  if (EXP_ITEMS.includes(id)) return { reward: { exp: Math.round(expUnit(useLevel) / 2) }, items: [] };
   switch (id) {
     case FAME_BOX: return { reward: { fame: scaled(200, level, random) }, items: [] };
     case CHESTS.IRON: return { reward: { silver: scaled(3000, level, random) }, items: [] };

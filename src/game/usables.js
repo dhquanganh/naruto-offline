@@ -1,6 +1,7 @@
 import { boostWorks } from './boosts.js';
 import { ITEM } from './data/tables.js';
 import { ordinaryGem } from './equipment.js';
+import { expUnit } from './formulas.js';
 
 /*
  * Những vật phẩm bấm vào là có tác dụng mà bảng dữ liệu chỉ kể bằng lời: mỗi mã một hàm.
@@ -62,7 +63,7 @@ function soulBond({ data, random }) {
 
 /** Lông VIP Vàng: ngẫu nhiên một trong các loại tiền. */
 function feather({ level, random }) {
-  const kinds = { exp: 40 * level, fame: 12 * level, gift: 6, arcana: 6 * level, cards: 10 };
+  const kinds = { exp: Math.round(expUnit(level) / 25), fame: 12 * level, gift: 6, arcana: 6 * level, cards: 10 };
   const kind = pick(Object.keys(kinds), random);
   return prize({ [kind]: Math.round(kinds[kind] * (0.7 + random() * 0.6)) });
 }
@@ -77,7 +78,7 @@ function luckyCard({ item, data, random }) {
 /** Quà lễ hội: mô tả chỉ nói là ngẫu nhiên. */
 function festival({ level, data, random }) {
   const gifts = [
-    () => prize({ silver: 800 * level }), () => prize({ arcana: 5 * level }), () => prize({ exp: 60 * level }), () => prize({ gift: between(5, 20, random) }), () => prize({ transform: 100 }),
+    () => prize({ silver: 800 * level }), () => prize({ arcana: 5 * level }), () => prize({ exp: Math.round(expUnit(level) / 18) }), () => prize({ gift: between(5, 20, random) }), () => prize({ transform: 100 }),
     () => prize({}, thing(data.items.get(ITEMS.GEM_BOX))), () => prize({}, thing(data.items.get(ITEMS.SEAL), 5)), () => prize({}, thing(data.items.get(ITEMS.FRUIT), 5)), () => prize({}, thing(data.items.get(ITEMS.SCROLL_A))),
   ];
   return pick(gifts, random)();

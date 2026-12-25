@@ -1,0 +1,34 @@
+import * as msg from './war-messages.js';
+
+const RESEND_MS = 8000;
+
+/** Hộp thư thưởng (biểu tượng đỏ ở góc trên): gom những phần thưởng đang chờ nhận của boss thế giới và Đại chiến Nhẫn giả. */
+export class Mailbox {
+  constructor(session) {
+    this.session = session;
+    this.sent = '';
+  }
+
+  start() {
+    this.send();
+    // Lúc vào game giao diện của client có thể chưa dựng xong nên bỏ lỡ gói đầu.
+    this.session.later(() => this.send(true), RESEND_MS);
+  }
+
+  /** Báo số thư của từng loại, chỉ khi có thay đổi. again: gửi lại dù không đổi. */
+  send(again = false) {
+    const { desert, akatsuki, war } = this.session;
+    const counts = { desert: desert.prizes, akatsuki: akatsuki.prizes, war: Number(war.hasMail) };
+    const key = Object.values(counts).join();
+    if (key === this.sent && !again) return;
+    this.sent = key;
+    this.session.send(msg.allPrizes(counts));
+  }
+
+  /** Còn đủ chỗ cho chừng này món không. Không đủ thì báo, để thư nằm chờ chứ không mất đồ. */
+  hasRoom(count) {
+    if (this.session.team.inventory.room >= count) return true;
+    this.session.notify('Túi đầy', `Cần ${count} ô trống trong túi hoặc kho để nhận thư này.`);
+    return false;
+  }
+}

@@ -47,6 +47,11 @@ export class Inventory {
 
   /** Client tính cả đồ trong kho khi kiểm tra điều kiện. */
   #stacks = (itemId) => [...this.in('bag'), ...this.in('store')].filter((e) => e.item.id === itemId);
+  /** Số ô còn trống trong túi và kho. */
+  get room() {
+    return ['bag', 'store'].reduce((sum, place) => sum + SIZE[place] - this.in(place).length, 0);
+  }
+
   count = (itemId) => this.#stacks(itemId).reduce((sum, e) => sum + e.count, 0);
 
   #freePos(place) {

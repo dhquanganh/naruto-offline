@@ -4,7 +4,7 @@ import { COINS, JADES } from './data/festival.js';
 import { TOWN } from './data/world.js';
 import * as msg from './expedition-messages.js';
 import { today } from './features.js';
-import { expToNext, monsterReward, squadStats } from './formulas.js';
+import { expUnit, monsterReward, squadStats } from './formulas.js';
 import { cardPrizes, expeditionItems } from './loot.js';
 import * as sceneMsg from './messages.js';
 import { S2C } from './commands.js';
@@ -206,7 +206,7 @@ export class Expeditions {
     const { arcana, fame } = monsterReward({ level: foeLevel });
     const scale = 6 + level * 2;
     return {
-      exp: Math.round(expToNext(foeLevel) * (0.5 + level * 0.15)),
+      exp: Math.round(expUnit(foeLevel) * (0.5 + level * 0.15)),
       reward: { arcana: arcana * scale, fame: fame * scale, gateChakra: 600 * e.id * (level + 2), gateShards: e.id + level },
     };
   }

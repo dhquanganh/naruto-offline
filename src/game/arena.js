@@ -8,7 +8,7 @@ import { BOT_COUNT, FIRST_TITLE, OPEN_LEVEL, OPPONENTS, RANKING_SIZE, RANK_PRIZE
 import { COINS } from './data/festival.js';
 import { ARENA_POINTS_LIMIT } from './data/holidays.js';
 import { today } from './features.js';
-import { monsterReward } from './formulas.js';
+import { expUnit, monsterReward } from './formulas.js';
 import { awardHint, fightRefused } from './messages.js';
 import { sessionFor } from './roster.js';
 import { PERK } from './vip.js';
@@ -397,7 +397,7 @@ export class Arena {
   }
 
   #streaks = () => STREAKS.map((s, i) => ({ ...s, id: i + 1, state: this.state.claimed.includes(i + 1) ? 2 : Number(this.state.bestStreak >= s.wins) }));
-  #streakPrize = ({ exp = 0, silver = 0, items }) => ({ reward: this.#festive('arenaStreak', { exp: exp * this.#level, silver: silver * this.#level }), items: this.#items(items) });
+  #streakPrize = ({ exp = 0, silver = 0, items }) => ({ reward: this.#festive('arenaStreak', { exp: Math.round(exp * expUnit(this.#level)), silver: silver * this.#level }), items: this.#items(items) });
   #sendStreaks = () => this.session.send(msg.arenaStreaks(this.#streaks().map((s) => ({ ...s, prize: this.#streakPrize(s) })), this.session.game.itemMsg));
 
   claimStreak({ prizeid }) {

@@ -1,7 +1,7 @@
 import { DID } from './activity.js';
 import { S2C } from './commands.js';
 import { today } from './features.js';
-import { expToNext } from './formulas.js';
+import { expUnit } from './formulas.js';
 import { awardHint } from './messages.js';
 
 const FEATURE = 'farm';
@@ -205,7 +205,7 @@ export class Farm {
 
   // ---- Cây kinh nghiệm: tích đủ 24 giờ rồi dừng ----
 
-  #hourExp = () => Math.round(expToNext(this.session.character.level) / 50);
+  #hourExp = () => Math.round(expUnit(this.session.character.level) / 50);
   #treeHours = () => Math.min(TREE_HOURS, (this.now() - this.state.treeAt) / HOUR);
 
   #sendTree() {

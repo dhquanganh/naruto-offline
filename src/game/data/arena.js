@@ -16,7 +16,7 @@ export const FIRST_TITLE = 3001;
 
 /** Thưởng chuỗi thắng, mốc theo thông báo của game. money: kinh nghiệm hay bạc, nhân với cấp. */
 export const STREAKS = [
-  { wins: 5, exp: 100 }, { wins: 10, exp: 200 }, { wins: 15, exp: 300 },
+  { wins: 5, exp: 0.1 }, { wins: 10, exp: 0.2 }, { wins: 15, exp: 0.3 },
   { wins: 20, silver: 5000 }, { wins: 30, silver: 10_000 }, { wins: 50, silver: 20_000 }, { wins: 99, silver: 50_000, items: [[250_122, 3]] },
 ];
 

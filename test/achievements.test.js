@@ -84,7 +84,7 @@ describe('thành tựu', () => {
     c.send(C2S.CLAIM_QUEST, { id: TASK + 500 });
     c.send(C2S.CLAIM_QUEST, { id: TASK + 530 }); // chưa tới cấp 70
     await settle(c);
-    assert.deepEqual([state().claimed, saved('naruto').silver, saved('naruto').exp], [[500], 100_000, Math.round(expToNext(60) / 2)]);
+    assert.deepEqual([state().claimed, saved('naruto').silver, saved('naruto').exp], [[500], 100_000, Math.min(200_000, Math.round(expToNext(60) / 2))]);
   });
 
   it('dưới cấp 10 thì chưa hiện', async () => {

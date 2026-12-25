@@ -28,7 +28,7 @@ export const COINS = {
   ELITE: 8, RAID: 8, TOWER: 6,
   BOSS_ROUND: 20, // cộng thêm khi hạ boss cuối của ải, phó bản, và cứ mười tầng tháp
   EXPEDITION: [60, 90, 130], // theo độ khó
-  BOSS: 15, BOSS_KILL: 200, // boss thế giới: mỗi trận, và khi hạ
+  BOSS_KILL: 350, // boss thế giới, nhận cùng thư thưởng khi boss bị hạ
   ARENA_WIN: 15, ARENA_LOSS: 5,
   ESCORT: 25, ROB: 10,
 };

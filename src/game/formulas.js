@@ -3,7 +3,13 @@
  * nhân vật cấp 1 ngang sức với quái đầu game trong bảng dữ liệu. Muốn chỉnh độ khó thì sửa ở đây.
  */
 export const MAX_LEVEL = 120;
-export const expToNext = (level) => Math.round(80 * level ** 1.6 + 120);
+/** Kinh nghiệm để lên cấp kế tiếp: cấp 10 cần 45 nghìn, cấp 30 cần 1,1 triệu, cấp 60 cần 8,8 triệu, cấp 100 cần 40 triệu, cấp 119 cần 67 triệu. */
+export const expToNext = (level) => Math.round(50 * level ** 2.95 + 150);
+/**
+ * Một suất kinh nghiệm, thước đo chung cho mọi nguồn: một trận bằng 1/7 suất, qua ải lần đầu bằng 1/10 suất... Lúc đầu một suất gần bằng một
+ * cấp, rồi teo dần: cấp 10 phải 3 suất mới lên cấp, cấp 60 là 14 suất, cấp 100 là 22 suất.
+ */
+export const expUnit = (level) => (expToNext(level) * 7) / (7 + 1.5 * level);
 
 const growth = (level) => 1 + 0.12 * (level - 1);
 const HERO_HP = 17_500; // hệ số máu của nhân vật chính hệ thể thuật, dùng làm mốc
@@ -161,7 +167,7 @@ export const lateBonus = (level, from, power, scale) => Math.round(scale * Math.
  * cần 158 triệu uy danh. Vì vậy phần thưởng cấp cao tăng mạnh, để một người chơi vẫn gom đủ.
  */
 export const monsterReward = ({ level }) => ({
-  exp: Math.round(expToNext(level) / 7 + 20),
+  exp: Math.round(expUnit(level) / 7 + 20),
   gift: 2 + Math.floor(level / 10) + lateBonus(level, 50, 1.2, 0.5),
   silver: 500 + level * 400 + lateBonus(level, 40, 2.2, 60),
   arcana: 6 + level,

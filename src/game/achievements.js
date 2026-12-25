@@ -107,7 +107,7 @@ export class Achievements {
 
   // ---- Bảng Nhiệm vụ ----
 
-  /** Kinh nghiệm gốc bằng nhiều cấp ở bản offline, nên chỉ cho tối đa nửa cấp. */
+  /** Kinh nghiệm trong bảng gốc bằng nhiều cấp ở những cấp đầu, nên chỉ cho tối đa nửa cấp. */
   #reward = ({ exp, silver }) => ({ exp: Math.min(exp, Math.round(expToNext(this.session.character.level) / 2)), silver });
 
   #visible() {

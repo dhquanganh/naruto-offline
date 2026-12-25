@@ -18,6 +18,7 @@ import { Activity, DID } from './activity.js';
 import { Bonds } from './bonds.js';
 import { Arena } from './arena.js';
 import { BossEvent } from './boss.js';
+import { Mailbox } from './mailbox.js';
 import { NinjaWar } from './ninja-war.js';
 import { Club } from './club.js';
 import { EliteTrials } from './elite.js';
@@ -114,6 +115,8 @@ export class PlayerSession {
     [C2S.WAR_MINES]: () => this.war?.sendMines(),
     [C2S.WAR_PEACE]: (data) => this.war?.addPeace(data),
     [C2S.WAR_AWARDS]: (data) => this.war?.awards(data),
+    [C2S.DESERT_PRIZE]: () => this.battle || this.desert?.claim(),
+    [C2S.AKATSUKI_PRIZE]: () => this.battle || this.akatsuki?.claim(),
     [C2S.ELITE_RANKS]: ({ rankid }) => this.team && this.game.ranking.sendTo(this, rankid),
     [C2S.BOSS_TREASURE]: () => {}, // bảo vật tranh giữa nhiều người chơi, bản một người không có
     [C2S.BOSS_PK_MODE]: () => {},
@@ -281,6 +284,7 @@ export class PlayerSession {
     this.desert = null;
     this.akatsuki = null;
     this.war = null;
+    this.mailbox = null;
     this.arena = null;
     this.raids = null;
     this.escort = null;
@@ -450,6 +454,7 @@ export class PlayerSession {
     this.desert = new BossEvent(this, 'desert');
     this.akatsuki = new BossEvent(this, 'akatsuki');
     this.war = new NinjaWar(this);
+    this.mailbox = new Mailbox(this);
     this.arena = new Arena(this);
     this.tower = new Tower(this);
     this.raids = new HiddenRaids(this);
@@ -471,6 +476,7 @@ export class PlayerSession {
     this.desert.watch();
     this.akatsuki.watch();
     this.war.start();
+    this.mailbox.start();
     this.arena.catchUp();
     this.raids.send();
     this.escort.resume();

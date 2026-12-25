@@ -27,21 +27,21 @@ const hpOf = (c, id) => readRole(c.role).fighters.find((f) => f.id === id).hp;
 
 describe('huyết kế giới hạn', () => {
   it('lên cấp tốn kinh nghiệm và bí kỹ, giá hiện theo bảng của game', async () => {
-    const c = await player({ mates: [MATE], exp: 3500, arcana: 45 });
+    const c = await player({ mates: [MATE], exp: 70_000, arcana: 45 });
     assert.deepEqual(last(c, S2C.KEKKEI_INFO).list(() => 0).length, 2, 'gửi ngay lúc vào game cho cả đội');
     await act(c, C2S.KEKKEI_OPEN);
     assert.deepEqual(readSkills(last(c, S2C.KEKKEI_SKILLS)), [[1, NONE], [MATE, NONE]]);
     await act(c, C2S.KEKKEI_LEVEL_UP, { id: MATE });
     assert.deepEqual(readInfo(last(c, S2C.KEKKEI_LEVEL)), { id: MATE, level: 1, points: 1, arcana: 3500, exp: '2500000' });
     await act(c, C2S.KEKKEI_LEVEL_UP, { id: MATE });
-    await act(c, C2S.KEKKEI_LEVEL_UP, { id: MATE }); // còn 500 kinh nghiệm, không đủ
+    await act(c, C2S.KEKKEI_LEVEL_UP, { id: MATE }); // còn 10.000 kinh nghiệm, không đủ
     await act(c, C2S.KEKKEI_LEVEL_UP, { id: ELITE_MATE }); // chưa có người này
     assert.equal(readInfo(last(c, S2C.KEKKEI_LEVEL)).level, 2);
-    assert.deepEqual([saved('naruto').exp, saved('naruto').arcana], [500, 15]);
+    assert.deepEqual([saved('naruto').exp, saved('naruto').arcana], [10_000, 15]);
   });
 
   it('chưa đủ cấp nhân vật thì không lên được, và dừng ở cấp client cho phép', async () => {
-    const low = await player({ level: 69, exp: 9000, arcana: 9000 });
+    const low = await player({ level: 69, exp: 900_000, arcana: 9000 });
     await act(low, C2S.KEKKEI_LEVEL_UP, { id: 1 });
     assert.equal(saved('naruto').arcana, 9000);
     const session = { character: { level: 120, exp: 1e9, arcana: 1e9 }, features: { get: (_, d) => d, set() {} }, game: server.game, send() {}, team: { owned: new Set(), pay: () => true, sendMember() {} } };

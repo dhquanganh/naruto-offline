@@ -93,7 +93,9 @@ describe('dữ liệu game', () => {
     const hero = data.ninjas.get(1);
     assert.ok(ninjaStats(hero, 10).hp > ninjaStats(hero, 1).hp);
     assert.equal(ninjaStats(hero, 1, { hp: 100 }).hp, ninjaStats(hero, 1).hp + 100);
-    assert.ok(expToNext(10) > expToNext(1));
+    const fights = (level) => expToNext(level) / monsterReward({ level }).exp;
+    assert.ok(fights(5) < 20 && fights(60) > 80 && fights(110) > 150, 'càng lên cao càng cần nhiều trận cho một cấp');
+    assert.ok(expToNext(60) < 10_000_000 && expToNext(70) > 10_000_000, 'một boss Akatsuki là hơn một cấp ở cấp 60, chưa đủ một cấp ở cấp 70');
   });
 });
 
@@ -326,7 +328,7 @@ describe('các chương', () => {
     assert.equal(starsFor({ fights: 1, turns: 300, lost: 0.95 }), 1);
   });
 
-  it('chỉ đi theo cốt truyện là tới ải nào cũng vừa cấp', () => {
+  it('tới cấp 40 thì chỉ đi theo cốt truyện là vừa cấp; sau đó thiếu dần nhưng không bị bỏ quá xa', () => {
     // Quái mạnh dần đều từ cấp 1 tới 117 như trong bảng gốc.
     const order = [...STAGES.keys()];
     const foesOf = (q) => [{ level: 1 + Math.round((order.indexOf(q.objective?.stage ?? q.id ?? 0) / (order.length - 1)) * 116) }].map((f) => ({ level: Math.max(1, f.level) }));
@@ -344,13 +346,14 @@ describe('các chương', () => {
       if (stage) {
         for (; order[next] !== stage; next += 1) pass(foesOf({ id: order[next] }));
         const foes = foesOf(quest);
-        assert.ok(Math.abs(level - levelOf(foes)) <= 3, `${quest.name}: ải cấp ${levelOf(foes)}, người chơi cấp ${level}`);
+        const goal = levelOf(foes);
+        assert.ok(goal <= 40 ? Math.abs(level - goal) <= 3 : level <= goal + 3 && level >= goal * 0.7, `${quest.name}: ải cấp ${goal}, người chơi cấp ${level}`);
         pass(foes, STAGES.get(stage).boss);
         next += 1;
       }
       gain(questReward(quest, plan).exp);
     }
-    assert.ok(level >= 119, 'xong truyện thì gần kịch cấp');
+    assert.ok(level >= 85 && level <= 100, `xong truyện thì ở cấp ${level}, phần còn lại phải tự kiếm`);
   });
 
   it('quái trong ải không mạnh hơn mức dự kiến, và yếu theo đội yếu', () => {

@@ -320,7 +320,7 @@ const SIDE = [
     name: 'Phó bản tinh anh',
     desc: 'Đối thủ mỗi cửa do vòng quay chọn ra. Hãy qua một cửa của phó bản tinh anh đầu tiên. Qua trọn phó bản thì Kabuto sẽ chịu gia nhập.',
     objective: { type: 'do', event: 'elite', panel: UI.ELITE, panelName: 'Phó bản tinh anh' },
-    reward: { exp: 6000, silver: 30_000, arcana: 100 },
+    reward: { exp: 60_000, silver: 30_000, arcana: 100 },
   },
   {
     id: 9100,

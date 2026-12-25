@@ -7,7 +7,7 @@ import { C2S, S2C } from '../src/game/commands.js';
 import { COINS } from '../src/game/data/festival.js';
 import { NPC } from '../src/game/data/npcs.js';
 import { festivalAt } from '../src/game/festival.js';
-import { readBattle } from './game-client.js';
+import { Reader, readBattle } from './game-client.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
 
 const state = () => JSON.parse(sql("SELECT data FROM character_features WHERE feature = 'boss:desert'").get().data);
@@ -27,6 +27,12 @@ async function arrive(c) {
   await ask(c, options.includes('@desert_enter') ? '@desert_enter' : '@desert_call');
   assert.equal((await c.json(S2C.SCENE_INFO)).ui, 5);
   return poll(c);
+}
+/** Số thư thưởng đang chờ, theo loại. */
+async function prizes(c) {
+  const r = new Reader(await c.expect(S2C.ALL_PRIZES));
+  const counts = Array.from({ length: 21 }, () => r.int());
+  return { desert: counts[2], akatsuki: counts[3], war: counts[13] };
 }
 /** Trạng thái mới nhất. Gói hỏi kỹ năng chỉ để biết server đã xử lý xong mọi lệnh gửi trước đó. */
 async function poll(c) {
@@ -129,7 +135,7 @@ describe('boss thế giới', () => {
     assert.ok(after.info.hp < both[1].maxhp);
   });
 
-  it('máu boss và máu đội giữ nguyên giữa các trận, thưởng theo sát thương kể cả khi thua', async () => {
+  it('máu boss và máu đội giữ nguyên giữa các trận; chưa hạ boss thì chưa có thưởng', async () => {
     const c = await player();
     const first = await arrive(c);
     assert.deepEqual([first.info.alive, first.info.hp, first.damage.damage, first.timers.rcdt], [true, first.info.maxhp, 0, 0]);
@@ -138,7 +144,8 @@ describe('boss thế giới', () => {
     const after = await poll(c);
     assert.ok(after.info.hp < first.info.hp);
     assert.equal(after.damage.damage, first.info.hp - after.info.hp);
-    assert.ok(Number(award.silver) > 0);
+    assert.ok(!Number(award.silver) && !Number(award.exp) && !award.awards.length);
+    assert.equal(server.game.players()[0].desert.prizes, 0);
     assert.ok(after.team[0].hp < after.team[0].maxHp);
     if (after.timers.rcdt) {
       c.send(C2S.BATTLE_REQUEST, { id: 1000, drama: 0 });
@@ -160,21 +167,6 @@ describe('boss thế giới', () => {
     c.send(C2S.BOSS_CHEER);
     assert.equal((await c.expect(S2C.BOSS_CHEERED)).readInt32LE(0), 1);
     assert.equal(saved('naruto').arcana, 275);
-  });
-
-  it('thua boss thì kể phần thưởng, vì bảng thua của client không hiện', async () => {
-    let c = await player();
-    await arrive(c);
-    c = await reloadWith(c, 'naruto', () => change({ team: { 1: 0.01 } }));
-    await ask(c, '@desert_enter');
-    await c.json(S2C.SCENE_INFO);
-    const { info } = await poll(c);
-    const { result, award } = await fight(c, info);
-    assert.notEqual(result, 0);
-    c.send(C2S.BATTLE_CANCEL);
-    const { title, tell } = await c.json(S2C.MESSAGE_BOX);
-    assert.equal(title, 'Thưởng theo sát thương');
-    assert.ok(tell.includes(`${award.silver} bạc`), tell);
   });
 
   it('cả đội gục thì có giờ hồi sinh, tới giờ là đánh được ngay dù client chưa kịp hỏi lại trạng thái', async () => {
@@ -234,7 +226,7 @@ describe('boss thế giới', () => {
     assert.equal((await c.json(S2C.SCENE_INFO)).ui, 1);
   });
 
-  it('hạ boss thì nhận thưởng lớn, boss không còn trên bản đồ', async () => {
+  it('hạ boss thì thưởng nằm trong thư: Hoang mạc cho sức mạnh biến hình chứ không cho kinh nghiệm', async () => {
     let c = await player();
     await arrive(c);
     c = await reloadWith(c, 'naruto', () => changeBoss({ hp: 5 }));
@@ -243,13 +235,46 @@ describe('boss thế giới', () => {
     const { info } = await poll(c);
     const { coin } = festivalAt(server.game.data.festivals, server.game.clock());
     const coins = () => sql('SELECT COALESCE(SUM(count), 0) AS n FROM items WHERE item_id = ?').get(coin).n;
-    const before = coins();
-    const silver = saved('naruto').silver;
-    assert.equal((await fight(c, info)).result, 0);
+    const [before, { silver, exp, level }] = [coins(), saved('naruto')];
+    const { result, award } = await fight(c, info);
+    assert.equal(result, 0);
+    assert.ok(!Number(award.silver));
+    assert.deepEqual(await prizes(c), { desert: 1, akatsuki: 0, war: 0 });
+    assert.equal(saved('naruto').silver, silver, 'chưa mở thư thì chưa có gì');
+    c.send(C2S.DESERT_PRIZE, {});
+    const { awards } = await c.json(S2C.AWARD_HINT);
+    assert.deepEqual([awards.apt, awards.exp], [20_000, 0], 'hạng nhất');
     assert.ok(coins() - before >= COINS.BOSS_KILL, `được ${coins() - before} tiền sự kiện`);
-    assert.ok(saved('naruto').silver - silver >= 5_000_000);
-    assert.equal((await poll(c)).info.alive, false);
-    assert.equal((await poll(c)).damage.damage, 5);
+    const after = saved('naruto');
+    assert.ok(after.silver - silver >= 5_000_000);
+    assert.deepEqual([after.exp, after.level], [exp, level]);
+    assert.deepEqual(await prizes(c), { desert: 0, akatsuki: 0, war: 0 });
+    c.send(C2S.DESERT_PRIZE, {});
+    assert.deepEqual(await prizes(c), { desert: 0, akatsuki: 0, war: 0 });
+    assert.equal(saved('naruto').silver, after.silver, 'chỉ nhận một lần');
+    const { info: now, damage } = await poll(c);
+    assert.deepEqual([now.alive, damage.damage], [false, 5]);
+  });
+
+  it('mỗi boss Akatsuki bị hạ thì ai góp sức cũng được 10 triệu kinh nghiệm', async () => {
+    const c = await player({ level: 60 });
+    const session = server.game.players()[0];
+    const { world } = session.akatsuki;
+    world.summon();
+    const { key, bosses } = world.round(session);
+    bosses.forEach((b, index) => world.hit({ key, index, character: session.character, damage: b.hp }));
+    c.send(C2S.AKATSUKI_PRIZE, {});
+    const { awards } = await c.json(S2C.AWARD_HINT);
+    assert.equal(awards.exp, bosses.length * 10_000_000);
+    session.holiday.boost = (_, reward) => Object.fromEntries(Object.entries(reward).map(([key, value]) => [key, value * 3]));
+    world.hit({ key: 'khác', index: 0, character: session.character, damage: 1 });
+    const lucky = { ...world.state, hunters: { [session.character.id]: { name: 'naruto', hits: { 0: 5 }, paid: [] } } };
+    worldModel.save('boss:akatsuki', lucky);
+    c.send(C2S.AKATSUKI_PRIZE, {});
+    const festive = (await c.json(S2C.AWARD_HINT)).awards;
+    assert.equal(festive.exp, 10_000_000, 'ngày lễ không nhân kinh nghiệm');
+    assert.ok(Number(festive.silver) >= 6_000_000, 'nhưng nhân bạc');
+    assert.ok(saved('naruto').level > 60);
   });
 });
 
@@ -290,7 +315,7 @@ describe('boss chung của cả server', () => {
     assert.ok(damage.billboard[0].damage >= damage.billboard[1].damage);
   });
 
-  it('ai góp sát thương cũng được thưởng khi boss chết, vắng mặt thì nhận lúc vào lại, và chỉ một lần', async () => {
+  it('ai góp sát thương cũng có thư thưởng khi boss chết, vắng mặt thì thư nằm chờ, và chỉ nhận một lần', async () => {
     const [a, b] = [await join('naruto'), await join('sasuke')];
     await fight(a, (await poll(a)).info);
     await a.close();
@@ -299,11 +324,20 @@ describe('boss chung của cả server', () => {
     changeBoss({ hp: 5 });
     assert.equal((await fight(b, (await poll(b)).info)).result, 0);
     assert.equal(world().bosses[0].killer, 'sasuke');
-    assert.equal(saved('naruto').silver, silver, 'chưa vào thì chưa nhận');
-    let back = await reloadWith(a, 'naruto', () => {});
-    assert.ok(saved('naruto').silver - silver >= 5_000_000);
+    const back = await reloadWith(a, 'naruto', () => {});
+    assert.equal(saved('naruto').silver, silver, 'chưa mở thư thì chưa nhận');
+    const waiting = world().bosses[0];
+    assert.equal(waiting.hp, 0);
+    back.send(C2S.DESERT_PRIZE, {});
+    const mine = (await back.json(S2C.AWARD_HINT)).awards;
+    b.send(C2S.DESERT_PRIZE, {});
+    const theirs = (await b.json(S2C.AWARD_HINT)).awards;
+    assert.deepEqual([mine.apt, theirs.apt], [20_000, 16_000], 'sức mạnh biến hình theo hạng sát thương');
     const rich = saved('naruto').silver;
-    back = await reloadWith(back, 'naruto', () => {});
+    assert.ok(rich - silver >= 5_000_000);
+    back.send(C2S.DESERT_PRIZE, {});
+    back.send(C2S.SKILL_INFO);
+    await back.expect(S2C.SKILL_INFO);
     assert.equal(saved('naruto').silver, rich);
   });
 });

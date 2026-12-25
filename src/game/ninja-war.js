@@ -4,7 +4,6 @@ import { FEATURE, isEmpty, loadLedger, rollDay } from './war-map.js';
 import * as msg from './war-messages.js';
 
 const TICK_MS = 30_000;
-const RESEND_MS = 8000;
 const FIGHT_LIFE = 9; // phần trăm máu mất nếu cả đội mất sạch máu trong một trận thắng
 const LOSS_LIFE = 10;
 const LIFE_MAX = 9999; // bốn chữ số trên màn hình
@@ -31,24 +30,23 @@ export class NinjaWar {
   start() {
     if (this.#isOpen()) this.session.send(msg.warOpened());
     this.#tick();
-    // Lúc vào game giao diện của client có thể chưa dựng xong nên bỏ lỡ gói đầu.
-    this.session.later(() => { this.sent = ''; this.#tick(); }, RESEND_MS);
     this.timer = setInterval(() => this.#tick(), TICK_MS);
     this.timer.unref();
   }
 
   stop = () => clearInterval(this.timer);
+  get hasMail() { return !isEmpty(this.state.mail); }
 
   #tick() {
     if (!this.#isOpen()) return;
     this.#refresh();
     const { state, session } = this;
     const mines = this.map.holdsOf(session.character.id);
-    const news = [Number(!isEmpty(state.mail)), mines.length < state.slots, mines.some(({ hold }) => !hold.garrison.some(Boolean))];
+    session.mailbox?.send();
+    const news = [mines.length < state.slots, mines.some(({ hold }) => !hold.garrison.some(Boolean))];
     if (this.sent !== news.join()) {
       this.sent = news.join();
-      session.send(msg.allPrizes(news[0]));
-      session.send(msg.warMonitor(news[1], news[2]));
+      session.send(msg.warMonitor(...news));
     }
     if (!state.reports.length || session.battle) return;
     session.notifyLater('Đại chiến Nhẫn giả', state.reports.join('<br>'));
@@ -310,13 +308,12 @@ export class NinjaWar {
     this.#refresh();
     const { state } = this;
     if (!gain) return void this.session.send(msg.warToday({ reward: state.today.reward, items: this.map.itemsOf(state.today.items) }, this.items));
-    if (!isEmpty(state.mail)) {
-      const { mail } = state;
+    const { mail } = state;
+    if (this.hasMail && this.session.mailbox.hasRoom(Object.keys(mail.items).length)) {
       state.mail = { reward: {}, items: {} };
       this.save();
       this.#give(mail);
     }
-    this.sent = '';
-    this.#tick();
+    this.session.mailbox.send(true);
   }
 }

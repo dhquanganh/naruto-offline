@@ -6,8 +6,8 @@ import { roster } from './roster.js';
 const MINUTE = 60_000;
 /**
  * key: lượt nào. bosses: [{ id, hp, maxHp, spot, killer }]. champion: người mạnh nhất server lúc mở lượt.
- * hunters: mã nhân vật -> { name, hits: { boss thứ mấy: sát thương }, paid: [boss đã nhận thưởng] }.
- * owed: mã nhân vật -> thưởng hạ boss của các lượt trước chưa nhận, vì lúc đó không ở trong game.
+ * hunters: mã nhân vật -> { name, hits: { boss thứ mấy: sát thương }, told: [boss đã báo tin bị hạ], paid: [boss đã nhận thưởng] }.
+ * owed: mã nhân vật -> thưởng hạ boss của các lượt trước chưa nhận: [{ id, killer, rank, share }].
  */
 const EMPTY = { key: '', bosses: [], champion: null, hunters: {}, owed: {}, summon: null };
 
@@ -73,7 +73,7 @@ export class WorldBoss {
       return { id: data.id, hp, maxHp: hp, spot, killer: '' };
     });
     const owed = { ...state.owed };
-    for (const id of Object.keys(state.hunters)) owed[id] = [...(owed[id] ?? []), ...this.#unpaid(state, id).map((i) => state.bosses[i])];
+    for (const id of Object.keys(state.hunters)) owed[id] = [...(owed[id] ?? []), ...this.#unpaid(state, id).map((i) => this.#prize(state, id, i))];
     const next = { ...state, key: open.key, bosses, champion, hunters: {}, owed: Object.fromEntries(Object.entries(owed).filter(([, list]) => list.length)) };
     this.#save(next);
     return next;
@@ -112,15 +112,38 @@ export class WorldBoss {
     return hunter ? state.bosses.flatMap((boss, i) => (boss.hp <= 0 && hunter.hits[i] > 0 && !hunter.paid.includes(i) ? [i] : [])) : [];
   }
 
-  /** Lấy phần thưởng hạ boss chưa nhận, mỗi con chỉ một lần. Trả về danh sách boss. */
+  /** Phần của một người ở một boss đã chết. rank: hạng sát thương; share: phần máu boss do người này đánh. */
+  #prize(state, characterId, i) {
+    const { id, killer, maxHp } = state.bosses[i];
+    const mine = state.hunters[characterId].hits[i];
+    const rank = 1 + Object.values(state.hunters).filter((h) => (h.hits[i] ?? 0) > mine).length;
+    return { id, killer, rank, share: mine / maxHp };
+  }
+
+  /** Những phần thưởng hạ boss đang chờ nhận. */
+  pending(characterId, state = this.state) {
+    return [...(state.owed[characterId] ?? []), ...this.#unpaid(state, characterId).map((i) => this.#prize(state, characterId, i))];
+  }
+
+  /** Lấy mọi phần thưởng đang chờ, mỗi con chỉ một lần. */
   claim(characterId) {
     const state = this.state;
-    const now = this.#unpaid(state, characterId);
-    const owed = state.owed[characterId] ?? [];
-    if (!now.length && !owed.length) return [];
-    state.hunters[characterId]?.paid.push(...now);
+    const prizes = this.pending(characterId, state);
+    if (!prizes.length) return [];
+    state.hunters[characterId]?.paid.push(...this.#unpaid(state, characterId));
     delete state.owed[characterId];
     this.#save(state);
-    return [...owed, ...now.map((i) => state.bosses[i])];
+    return prizes;
+  }
+
+  /** Những boss vừa bị hạ mà người này có góp sát thương nhưng chưa được báo tin. */
+  news(characterId) {
+    const state = this.state;
+    const hunter = state.hunters[characterId];
+    const fresh = this.#unpaid(state, characterId).filter((i) => !hunter.told?.includes(i));
+    if (!fresh.length) return [];
+    hunter.told = [...(hunter.told ?? []), ...fresh];
+    this.#save(state);
+    return fresh.map((i) => this.#prize(state, characterId, i));
   }
 }

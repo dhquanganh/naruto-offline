@@ -11,7 +11,7 @@ const INT_MAX = 2 ** 31 - 1;
  * Bảng giá của game tính cho mức thu nhập ở server gốc: riêng cấp đầu đã đòi một triệu kinh nghiệm. Client tự hiện giá theo bảng đó và tự so
  * với số đang có, nên ở đây đổi đơn vị: một kinh nghiệm hay một bí kỹ của bản này bằng chừng này trong bảng Huyết kế. ƯỚC LƯỢNG.
  */
-const EXP_UNIT = 1000;
+const EXP_UNIT = 50;
 const ARCANA_UNIT = 100;
 
 const RATE = 10_000;

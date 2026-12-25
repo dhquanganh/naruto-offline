@@ -16,19 +16,20 @@ const TAILED_SHARDS = Array.from({ length: 9 }, (_, i) => 21_609 + i * 100); // 
 
 /**
  * mapId: cột mapid trong dingshihuodong.xml. spots: những chỗ boss có thể đứng, tính bằng ô. toughness: máu mỗi boss so với boss
- * hoang mạc. loot: { fixed: [[mã, số lượng]], pick: rơi ngẫu nhiên một trong những mã này }.
+ * hoang mạc. reward: thưởng khi hạ mỗi con. transformRanks: sức mạnh biến hình theo hạng sát thương, từ hạng cuối trong danh sách trở đi thì như nhau.
+ * loot: { fixed: [[mã, số lượng]], pick: rơi ngẫu nhiên một trong những mã này }.
  * Boss nào ra trong lượt nào thì tìm theo tên ghi trong bảng; tự triệu hồi thì mỗi ngày một cặp khác nhau.
  */
 export const BOSS_EVENTS = {
   desert: {
     name: 'Hoang mạc Lục Đạo', mapId: 18, place: 'desert', toughness: 1, defaultBosses: ['Shukaku'],
     spots: [[30, 22], [70, 26], [50, 60], [76, 70], [24, 66]],
-    reward: { silver: 5_000_000, transform: 5000 }, loot: { fixed: [[250_040, 2], [250_041, 2], [119_738, 1]], pick: TAILED_SHARDS, pickCount: 5 },
+    reward: { silver: 5_000_000 }, transformRanks: [20_000, 16_000, 13_000, 11_000, 9000, 7500, 6000, 5000, 4000, 3000, 2000], loot: { fixed: [[250_040, 2], [250_041, 2], [119_738, 1]], pick: TAILED_SHARDS, pickCount: 5 },
   },
   akatsuki: {
     name: 'Căn cứ Akatsuki', mapId: 730, place: 'hideout', toughness: 0.65, defaultBosses: ['Itachi', 'Kisame'],
     spots: [[22, 9], [14, 12], [26, 14], [17, 8], [10, 10]],
-    reward: { silver: 2_000_000, transform: 2000 }, loot: { fixed: [[250_040, 1], [269_950, 10], [250_200, 20]] },
+    reward: { exp: 10_000_000, silver: 2_000_000, transform: 2000 }, loot: { fixed: [[250_040, 1], [269_950, 10], [250_200, 20]] },
   },
 };
 export const BOSS_PLACES = {
