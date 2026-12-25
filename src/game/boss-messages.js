@@ -1,8 +1,10 @@
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
 
-/** x, y: chỗ boss đang đứng, tính bằng px. */
-export const bossInfo = ({ id, x, y, hp, maxHp }) => [S2C.BOSS_INFO, { fighterId: id, x, y, hp, maxhp: maxHp, alive: hp > 0, boss: 1 }];
+/** no: boss thứ mấy trong lượt, đếm từ 1; x, y: chỗ đang đứng, tính bằng px. */
+export const bossInfo = ({ no, id, x, y, hp, maxHp }) => [S2C.BOSS_INFO, { fighterId: id, x, y, hp, maxhp: maxHp, alive: hp > 0, boss: no }];
+/** Hiện hay ẩn nút sự kiện Akatsuki. */
+export const hideoutOpen = (open) => [S2C.HIDEOUT_OPEN, new BinaryWriter().bool(open).end()];
 /** Bảng sát thương chỉ có chính người chơi. */
 export function bossDamage(name, damage, maxHp) {
   const rate = Math.round((damage / maxHp) * 100);

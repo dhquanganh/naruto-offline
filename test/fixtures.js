@@ -95,7 +95,7 @@ const TABLES = {
     ...storyMonsters().map(monster),
     ...eliteRounds,
     ...[1, 2, 3, 4].map((i) => monster(200_000 + i)),
-    ...[1, 9011].flatMap((bossid, k) => [30, 60, 90, 120].map((等级) => monster(60_000 + k * 1000 + 等级).replaceAll('怪物属性', '世界boss').replace(/<等级>\d+/, `<bossid>${bossid}</bossid><等级>${等级}`))),
+    ...[[1, 'Shukaku'], [9011, 'Deidara'], [9012, 'Sasori']].flatMap(([bossid, name], k) => [30, 60, 90, 120].map((等级) => monster(60_000 + k * 1000 + 等级).replaceAll('怪物属性', '世界boss').replace(/<名字>[^<]*/, `<名字>${name} (boss)`).replace(/<等级>\d+/, `<bossid>${bossid}</bossid><等级>${等级}`))),
   ],
   skill: [
     skillFamily(1000),
@@ -110,6 +110,7 @@ const TABLES = {
     boost(5065, { 类型: 7, 功能1: 45, 数值1: 1000, 功能2: 20010, 数值2: 0.5 }),
     boost(5066, { 类型: 8, 功能1: 3, 数值1: 0.5 }),
     boost(5067, { 类型: 9, 功能1: 29999, 数值1: 1015 }),
+    ...Array.from({ length: 13 }, (_, i) => boost(3001 + i, { 名称: `Đấu trường: Bậc ${i + 1}`, 类型: 3000, 持续类型: 100, 功能1: 3, 数值1: 100 * (i + 1) })),
     boost(5074, { 类型: 10000, 名称: 'Akamaru', 功能1: 20002, 数值1: 10002 }),
     ...[[5070, MATE, 1], [5071, MATE, 100], [5072, VETERAN, 1], [5073, VETERAN, 100]].map(([id, look, 持续类型]) => boost(id, { 类型: 1, 持续类型, 功能1: 20001, 数值1: look, 功能2: 37, 数值2: 200 })),
     talent(305, 'Chống đỡ +300 mỗi khi kỹ năng kích hoạt, tối đa 500<br>Thuộc tính có hiệu lực cho tất cả đồng đội chiến đấu'),
@@ -139,7 +140,7 @@ const TABLES = {
     ...[[BOOST_FLAT, 5065], [BOOST_RATE, 5066], [BOOST_OTHER, 5067]].map(([编号, buff编号]) => xml('buff道具', { 编号, 道具名: `Bùa ${编号}`, Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号, 可叠加上限: 999 })),
     xml('buff道具', { 编号: FORM_CARD, 道具名: 'Thẻ biến hình', Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号: 5072, 可叠加上限: 999 }),
     xml('buff道具', { 编号: PET_CARD, 道具名: 'Thẻ triệu hồi', Icon编号: 1, 名字颜色: 1, 使用等级: 1, 出售类型: -2, 道具价格: 10, buff编号: 5074, 可叠加上限: 999 }),
-    ...[295105, 295112, 119003, 119738, 250018, 295034, 295040, 250013, 250016, 250017, 260031, 260034, 269951, 250120, 1998, 259504, 250117].map((id) => script(id)),
+    ...[295105, 295112, 119002, 119003, 269950, 250095, 119738, 250018, 295034, 295040, 250013, 250016, 250017, 260031, 260034, 269951, 250120, 1998, 259504, 250117].map((id) => script(id)),
     xml('藏宝图', { 编号: 230001, 道具名: 'Sách', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1 }),
     xml('晶石', { 编号: 120001, 道具名: 'Tinh thể', Icon编号: 1, 出售类型: -2, 道具价格: 10, 可叠加上限: 1, 查克拉: 30, 碎片: 0 }),
     xml('图鉴卡', { 编号: 300000, 道具名: 'Thẻ hình', Icon编号: 1, 出售类型: -9, 道具价格: 5, 可叠加上限: 3, 怪物Appr: 1028, 属性1: 37, 数值1: 2 }),
@@ -161,7 +162,7 @@ const TABLES = {
     xml('levelB', { index: 1, needlevel: 2, appr: 5002, name: 'Konohamaru', cost: 1000, itemid: 180006, buffid: 5070, upgrade: 5071, upprize: 50, freetimes: -1 }),
     xml('levelSS', { index: 1, needlevel: 1, appr: 5033, name: 'Itachi', cost: -1, itemid: FORM_CARD, buffid: 5072, upgrade: 5073, upprize: 60, freetimes: 100 }),
   ],
-  huoyuedu: [[1, 1, 1, 10, 10], [2, 3, 200, 20, 20], [3, 2, 1, 1, 10], [4, 5, 1, 1, 100], [5, 12, 1, 5, 10], [6, 13, 2, 10, 30], [7, 7, 1, 5, 20]]
+  huoyuedu: [[1, 1, 1, 10, 10], [2, 3, 200, 20, 20], [3, 2, 1, 1, 10], [4, 5, 1, 1, 100], [5, 12, 1, 5, 10], [6, 13, 2, 10, 30], [7, 11, 1, 5, 20]]
     .map(([type, evt, param, tscore, maxscore]) => xml('huoyuedu', { index: type, type, evt, param, name: 'Việc', levelmin: 0, levelmax: 999, tscore, maxscore })),
   losttower: [1, 2, 3].map((layer) => xml('Sheet1', { layer, scene: 1001, monsterid1: 200_000 + layer, monsterid2: layer === 1 ? 200_004 : 0, prize1: GEM_ATTACK, number1: 2, rate1: 100, prize2: -4, number2: 50, rate2: 100, prize3: -1, number3: 10000, rate3: 100 })),
   netpet: [1001, 1002, 1003, 1004, 1005, 20001, 20002, 20003, 20004, 20005].flatMap((index) => [1, 2, 3].map((level) => xml('pet', {
@@ -173,6 +174,8 @@ const TABLES = {
   hyzl: [[3, 1, 5, 250017, [1, 2], [2, 3]], [12, 1, 3, -1, [1, 500]], [52, 1, 4, -2, [1, 10]], [11, 1, 5, -18, [400, 7]]].map(([ID, param, recommend, itemID, ...steps]) => xml('hyzl', {
     index: ID, ID, param, name: 'Việc', Directions: '', recommend, Icon: 1, Uiindex: 1, levelmin: 0, levelmax: 999, itemID, ...Object.fromEntries(steps.flatMap(([no, amount], i) => [[`No${i + 1}`, no], [`Num${i + 1}`, amount]])), family: 1,
   })),
+  dingshihuodong: [['Hoang mạc Lục Đạo', '09:00', '09:30', 18], ['Hoang mạc Lục Đạo', '18:00', '18:30', 18], ['Akatsuki: Deidara, Sasori', '14:00', '14:30', 730]]
+    .map(([name, stime, etime, mapid], i) => xml('Sheet1', { index: i + 1, name, icon: 1, stime, etime, uiwords: '', tips: '', Uiindex: 0, levelmin: 1, levelmax: 999, mapid })),
   npcsell: [sale('Gemstone', GEM_ATTACK, 15, -3), sale('Gemstone', 161700, 15, -3), sale('fcard', MATE_CARD, 40, -22), sale('Equiplevel60', 9999, 5, -6), sale('SSScard', MATE_NEXT, 1, -6), sale('EquipVIP50', RECIPE, 30, TSU)],
 };
 export const COMPRESS_XML = Object.entries(TABLES).map(([name, rows]) => `<config>${rows.join('')}</config>${name}\r\n`).join('@');

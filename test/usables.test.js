@@ -5,7 +5,7 @@ import { C2S, S2C } from '../src/game/commands.js';
 import { wornEffects } from '../src/game/equipment.js';
 import { openItem } from '../src/game/loot.js';
 import { isHireCard } from '../src/game/usables.js';
-import { ELITE_MATE, MATE, MATE_CARD, PET_CARD } from './fixtures.js';
+import { ELITE_MATE, FORM_CARD, MATE, MATE_CARD, PET_CARD } from './fixtures.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
 
 const player = async (items, columns = {}) =>
@@ -49,6 +49,16 @@ describe('vật phẩm có tác dụng riêng', () => {
     use(c, 269_951);
     await c.json(S2C.MESSAGE_BOX);
     assert.equal(count(269_951), 2);
+  });
+
+  it('mặt nạ biến thân: đủ 10 cái mới đổi được một thẻ', async () => {
+    const poor = await player([269_950]);
+    use(poor, 269_950);
+    assert.match((await poor.json(S2C.MESSAGE_BOX)).tell, /10/);
+    const c = await reloadWith(poor, 'naruto', () => sql('UPDATE items SET count = 12 WHERE item_id = 269950').run());
+    use(c, 269_950);
+    await done(c);
+    assert.deepEqual([count(269_950), count(FORM_CARD)], [2, 1]);
   });
 
   it('gói VIP đòi cấp VIP và mỗi ngày một lần', async () => {

@@ -1,20 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
-import { WorldBoss } from '../src/game/boss.js';
+import { BossEvent } from '../src/game/boss.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { DESERT, WINDOWS } from '../src/game/data/boss.js';
 import { NPC } from '../src/game/data/npcs.js';
 import { readBattle } from './game-client.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
 
-const state = () => JSON.parse(sql("SELECT data FROM character_features WHERE feature = 'boss'").get().data);
+const state = () => JSON.parse(sql("SELECT data FROM character_features WHERE feature = 'boss:desert'").get().data);
 const player = async ({ level = 60, gold = 0, arcana = 300 } = {}) =>
   reloadWith(await newPlayer('naruto'), 'naruto', (id) => sql('UPDATE characters SET level = ?, gold = ?, arcana = ? WHERE id = ?').run(level, gold, arcana, id));
 /** Nói chuyện với Ibiki về hoang mạc. */
 async function ask(c, choice) {
   const { uid } = c.npcs[NPC.IBIKI];
-  c.send(C2S.CLICK_NPC, { id: uid, command: '@call_boss', input: '' });
+  c.send(C2S.CLICK_NPC, { id: uid, command: '@call_desert', input: '' });
   const dialog = await c.json(S2C.NPC_DIALOG);
   if (choice) c.send(C2S.CLICK_NPC, { id: uid, command: choice, input: '' });
   return dialog;
@@ -22,7 +21,7 @@ async function ask(c, choice) {
 /** Vào hoang mạc: trong giờ thì vào thẳng, ngoài giờ thì tự triệu hồi. */
 async function arrive(c) {
   const { options } = await ask(c);
-  await ask(c, options.includes('@boss_enter') ? '@boss_enter' : '@boss_call');
+  await ask(c, options.includes('@desert_enter') ? '@desert_enter' : '@desert_call');
   assert.equal((await c.json(S2C.SCENE_INFO)).ui, 5);
   return poll(c);
 }
@@ -42,7 +41,7 @@ async function fight(c, { x, y }) {
   const { award } = await c.json(S2C.AWARD);
   return { start, award, ...readBattle(await c.expect(S2C.BATTLE_DATA)).result };
 }
-const change = (data) => sql("UPDATE character_features SET data = ? WHERE feature = 'boss'").run(JSON.stringify({ ...state(), ...data }));
+const change = (data) => sql("UPDATE character_features SET data = ? WHERE feature = 'boss:desert'").run(JSON.stringify({ ...state(), ...data }));
 
 describe('boss thế giới', () => {
   const session = (level = 60) => {
@@ -56,36 +55,58 @@ describe('boss thế giới', () => {
   };
   const at = (hour, minute) => () => new Date(2026, 5, 1, hour, minute);
 
-  it('mở lúc 12:30 và 19:30, mỗi lần 30 phút', () => {
-    assert.deepEqual(WINDOWS.map((w) => w.to - w.from), [30, 30]);
-    for (const [time, open] of [[at(12, 29), false], [at(12, 30), true], [at(12, 59), true], [at(13, 0), false], [at(19, 45), true]]) {
+  it('mở đúng giờ trong bảng của icon đồng hồ', () => {
+    for (const [time, key, open] of [[at(8, 59), 'desert', false], [at(9, 0), 'desert', true], [at(9, 29), 'desert', true], [at(9, 30), 'desert', false], [at(14, 5), 'desert', false], [at(14, 5), 'akatsuki', true]]) {
       const s = session();
-      new WorldBoss(s, { now: time }).enter();
-      assert.deepEqual(s.places, open ? [DESERT] : [], time().toTimeString());
+      new BossEvent(s, key, { now: time }).enter();
+      assert.deepEqual(s.places, open ? [key === 'desert' ? 'desert' : 'hideout'] : [], `${key} ${time().toTimeString()}`);
     }
   });
 
-  it('ngoài giờ được tự triệu hồi một lần mỗi ngày; chưa đủ cấp thì không', () => {
+  it('ngoài giờ được tự triệu hồi mỗi sự kiện một lần mỗi ngày; chưa đủ cấp thì không', () => {
     const s = session();
-    const boss = new WorldBoss(s, { now: at(9, 0) });
-    boss.talk({ uid: 1 }, '@call_boss');
-    assert.match(s.dialogs[0].options, /@boss_call/);
-    boss.summon();
-    boss.summon();
-    assert.deepEqual(s.places, [DESERT]);
+    const [desert, akatsuki] = ['desert', 'akatsuki'].map((key) => new BossEvent(s, key, { now: at(11, 0) }));
+    desert.talk({ uid: 1 }, '@call_desert');
+    assert.match(s.dialogs[0].options, /@desert_call/);
+    desert.summon();
+    desert.summon();
+    akatsuki.summon();
+    assert.deepEqual(s.places, ['desert', 'hideout']);
     const low = session(29);
-    new WorldBoss(low, { now: at(12, 40) }).talk({ uid: 1 }, '@boss_enter');
+    new BossEvent(low, 'desert', { now: at(9, 10) }).talk({ uid: 1 }, '@desert_enter');
     assert.deepEqual([low.places, low.notices.length], [[], 1]);
   });
 
-  it('mỗi khung giờ một boss khác, theo cấp người chơi', () => {
-    const picked = [at(12, 40), at(19, 40)].map((now) => {
-      const boss = new WorldBoss(session(60), { now });
-      boss.enter();
-      return server.game.data.bossById.get(boss.state.bossId);
-    });
-    assert.deepEqual(picked.map((b) => b.level), [60, 60]);
-    assert.notEqual(picked[0].id, picked[1].id);
+  it('hoang mạc là Shukaku, Akatsuki là cặp ghi trong lịch, đều theo cấp người chơi', () => {
+    const names = ([key, time]) => {
+      const event = new BossEvent(session(60), key, { now: time });
+      event.enter();
+      return event.state.bosses.map((b) => server.game.data.bossById.get(b.id)).map((b) => `${b.name} ${b.level}`);
+    };
+    assert.deepEqual([['desert', at(9, 10)], ['akatsuki', at(14, 10)]].map(names), [['Shukaku 60'], ['Deidara 60', 'Sasori 60']]);
+  });
+
+  it('căn cứ Akatsuki có hai boss, máu riêng; tới giờ thì hiện nút', async () => {
+    const c = await player();
+    assert.equal(c.history.find((m) => m.cmd === S2C.HIDEOUT_OPEN).body.length, 1);
+    await ask(c);
+    const { uid } = c.npcs[NPC.IBIKI];
+    c.send(C2S.CLICK_NPC, { id: uid, command: '@call_akatsuki', input: '' });
+    const { options } = await c.json(S2C.NPC_DIALOG);
+    c.send(C2S.CLICK_NPC, { id: uid, command: options.includes('@akatsuki_enter') ? '@akatsuki_enter' : '@akatsuki_call', input: '' });
+    assert.equal((await c.json(S2C.SCENE_INFO)).ui, 9);
+    const both = [await c.json(S2C.BOSS_INFO), await c.json(S2C.BOSS_INFO)];
+    assert.deepEqual(both.map((b) => [b.boss, b.alive, b.hp === b.maxhp]), [[1, true, true], [2, true, true]]);
+    assert.notEqual(both[0].fighterId, both[1].fighterId);
+    c.send(C2S.MOVE_END, { x: both[1].x, y: both[1].y, at: '0', pet: false });
+    c.send(C2S.BATTLE_REQUEST, { id: 1001, drama: 0 });
+    const { start } = readBattle(await c.expect(S2C.BATTLE_DATA));
+    assert.equal(start.blue[0].name, 'Sasori');
+    c.send(C2S.BATTLE_SKIP);
+    await c.json(S2C.AWARD);
+    const after = await poll(c);
+    assert.equal(after.info.boss, 2);
+    assert.ok(after.info.hp < both[1].maxhp);
   });
 
   it('máu boss và máu đội giữ nguyên giữa các trận, thưởng theo sát thương kể cả khi thua', async () => {
@@ -124,8 +145,8 @@ describe('boss thế giới', () => {
   it('hạ boss thì nhận thưởng lớn, boss không còn trên bản đồ', async () => {
     let c = await player();
     await arrive(c);
-    c = await reloadWith(c, 'naruto', () => change({ hp: 5 }));
-    await ask(c, '@boss_enter');
+    c = await reloadWith(c, 'naruto', () => change({ bosses: state().bosses.map((b) => ({ ...b, hp: 5 })) }));
+    await ask(c, '@desert_enter');
     await c.json(S2C.SCENE_INFO);
     const { info } = await poll(c);
     const silver = saved('naruto').silver;

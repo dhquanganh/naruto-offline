@@ -325,6 +325,10 @@ const parseRoadTask = (r) => ({
   steps: Array.from({ length: 10 }, (_, i) => ({ count: num(r[`No${i + 1}`]), amount: num(r[`Num${i + 1}`]) })).filter((s) => s.count),
 });
 
+const minutesOf = (time = '') => time.split(':').reduce((sum, part) => sum * 60 + num(part), 0);
+/** Lịch sự kiện trong bảng mở bằng icon đồng hồ. from, to: phút trong ngày; mapId: khu vực sự kiện dẫn tới. */
+const parseEvent = (r) => ({ name: r.name.replace(/<[^>]*>/g, ''), from: minutesOf(r.stime), to: minutesOf(r.etime), mapId: num(r.mapid) });
+
 /** Boss thế giới. Trả về Map: mã boss -> Map: cấp -> chỉ số. */
 function parseBosses(xml) {
   const bosses = new Map();
@@ -364,6 +368,7 @@ export function parseGameData(tables) {
     pets: parsePets(table('netpet'), table('petskill')),
     bonds: byId(table('jiban'), 'Sheet1', parseBond),
     road: [...records(table('hyzl'), 'hyzl')].map(parseRoadTask).filter((t) => t.steps.length),
+    timetable: [...records(table('dingshihuodong'), 'Sheet1')].map(parseEvent),
     transforms: parseTransforms(table('apprnew')),
     items: new Map([
       ...byId(item, '材料', parseItem(ITEM.MATERIAL)),

@@ -5,6 +5,7 @@ import { Portraits } from './art/portraits.js';
 import { Icons, buildCatalog } from './catalog.js';
 import { S2C } from './commands.js';
 import { backgroundOf, loadMap } from './data/maps.js';
+import { ArenaBots } from './arena-bots.js';
 import { ArtLibrary } from './data/art.js';
 import { loadGameData } from './data/tables.js';
 import { BOSS_PLACES } from './data/boss.js';
@@ -48,6 +49,7 @@ function createFoes({ monsters }, recruitable) {
 }
 
 export class GameServer {
+  #bots = null;
   #sessions = new Map();
   #connections = new Map();
   #catalog = null;
@@ -73,6 +75,12 @@ export class GameServer {
     this.tickets = new TicketStore();
     this.startedAt = Date.now();
     this.server = net.createServer((socket) => this.#accept(socket));
+  }
+
+  /** Bot của đấu trường, dựng khi có người cần tới. */
+  get arenaBots() {
+    this.#bots ??= new ArenaBots(this);
+    return this.#bots;
   }
 
   static async load({ resourceDir, ...options }) {

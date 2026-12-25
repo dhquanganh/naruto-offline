@@ -22,7 +22,7 @@ function writeRole(w, c, hero, withGuid, status = NO_STATUS) {
   w.ints(c.vigour, status.vigourMax, 0, 0, 0, status.vigourBought); // tinh lực, tối đa, luyện tập, tối đa, hồi phục, đã mua
   w.ints(status.cats, status.gestures, status.gestureRounds).bool(false); // mèo chiêu tài, kết ấn, vòng kết ấn, ẩn người chơi khác
   w.ints(status.appr ?? hero.appr, c.level).str(c.exp).str(expToNext(c.level));
-  w.ints(0, 0).bool(status.formSkills ?? true); // đấu trường, dùng chiêu của hình đang biến
+  w.ints(status.arenaPoints ?? 0, status.arenaRank ?? 0).bool(status.formSkills ?? true); // điểm và hạng đấu trường, dùng chiêu của hình đang biến
   w.ints(0, status.fosters ?? 0, 0, status.campaignHp, status.campaignHeals, c.cards, 0); // hộ tống, luyện tướng, luyện thú, tinh huyết, bhet, số thẻ, điểm thưởng
 }
 
@@ -57,12 +57,13 @@ const writeFighter = (writeItem) => (w, member) => {
 /** Vị trí trống có mã 0, client cần đủ các vị trí để cho xếp người vào. */
 const writeFormation = (w, formation) => w.list([...formation.entries()], (_, [pos, id]) => w.ints(pos, id));
 
-export function roleInfo(c, hero, members, formation, { writeItem }, status) {
+/** Cả đội kèm đồ đang mặc, rồi tới đội hình. */
+export const writeMembers = (w, members, formation, { writeItem }) => writeFormation(w.list(members, writeFighter(writeItem)), formation);
+
+export function roleInfo(c, hero, members, formation, itemMsg, status) {
   const w = new BinaryWriter();
   writeRole(w, c, hero, true, status);
-  w.list(members, writeFighter(writeItem));
-  writeFormation(w, formation);
-  return [S2C.ROLE_INFO, w.end()];
+  return [S2C.ROLE_INFO, writeMembers(w, members, formation, itemMsg).end()];
 }
 
 export const allFighters = (members, { writeItem }) => [S2C.ALL_FIGHTERS, new BinaryWriter().list(members, writeFighter(writeItem)).end()];

@@ -28,8 +28,9 @@ export class Team {
     this.book = new SkillBook(this.character, store);
     this.owned = new Set(store.listNinjas(id));
     this.formation = store.getFormation(id) ?? [MAIN, 0, 0];
-    this.inventory = new Inventory(session);
-    this.boosts = new Boosts(session);
+    // Bot của đấu trường có kho riêng trong bộ nhớ, người chơi thì dùng database.
+    this.inventory = new Inventory(session, session.stores?.items);
+    this.boosts = new Boosts(session, { store: session.stores?.boosts });
   }
 
   // ---- Thông tin từng người ----
@@ -48,7 +49,7 @@ export class Team {
       id,
       ninja,
       name: this.#name(id, ninja),
-      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}, this.session.transform?.bonusOf(id) ?? {}, this.session.foster?.bonusOf(id) ?? {}, this.session.pets?.bonusOf(id) ?? {}, this.session.bonds?.bonusOf(id) ?? {}), traits.self),
+      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}, this.session.transform?.bonusOf(id) ?? {}, this.session.foster?.bonusOf(id) ?? {}, this.session.pets?.bonusOf(id) ?? {}, this.session.bonds?.bonusOf(id) ?? {}, this.session.arena?.bonusOf() ?? {}), traits.self),
       skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),
       traits,
       worn,
@@ -81,6 +82,11 @@ export class Team {
   get strength() {
     const plain = battleScore(ninjaStats(this.#record(MAIN), this.character.level));
     return Math.max(...this.formation.filter(Boolean).map((id) => battleScore(this.#member(id).stats))) / plain;
+  }
+
+  /** Lực chiến của những người ra trận. */
+  get score() {
+    return this.formation.filter(Boolean).reduce((sum, id) => sum + battleScore(this.#member(id).stats), 0);
   }
 
   // ---- Kỹ năng ----

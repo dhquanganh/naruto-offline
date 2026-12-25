@@ -9,6 +9,7 @@ import { ordinaryGem } from './equipment.js';
  *   cost               giá mở bằng phiếu hoặc nguyên bảo;
  *   boost              mã bùa được gắn ngay;
  *   heal               máu chiến dịch được hồi, tính trên 10.000;
+ *   amount             dùng một lần hết bấy nhiêu cái;
  *   vip, daily         cấp VIP tối thiểu và số lần dùng mỗi ngày.
  * Con số nào có trong mô tả thì lấy đúng, còn lại là ước lượng.
  */
@@ -103,6 +104,7 @@ export const USABLES = {
   250_012: formCard((f) => f.level < 55 && f.cost > 0),
   260_020: formCard((f) => f.level >= 80), 260_049: formCard((f) => f.level >= 80),
   180_000: formCard((f) => f.level < 73 && f.cost > 0), 180_002: formCard((f) => f.level < 73 && f.cost > 0),
+  269_950: (ctx) => ({ ...formCard((f) => f.level >= 73 || f.cost < 0)(ctx), amount: 10 }), // Mặt nạ biến thân: 10 cái đổi một thẻ hiếm
   269_951: formPoints(10, 100, 2), 269_952: formPoints(100, 500, 6), 269_953: formPoints(500, 1000, 13), 269_954: formPoints(1000, 2000, 25, true),
   // Thú đi theo
   250_011: ({ data, random }) => contents(...summons(data, false))({ data, random }), 180_001: ({ data, random }) => contents(...summons(data, false))({ data, random }),

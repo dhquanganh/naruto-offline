@@ -2,8 +2,8 @@
 
 Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
-**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, 11 phó bản tinh anh, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, nguyên bảo và VIP, tinh lực, 7 chiến dịch, boss thế giới, tháp 100 tầng, bát môn, biến hình, linh thú, nông trại, ràng buộc, kết ấn, bồi dưỡng, rút thẻ, việc và quà hằng ngày, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
-**Chưa có:** hộ tống tìm kho báu, phó bản ẩn, thành tựu, quỹ trưởng thành và các sự kiện theo ngày lễ. **Không làm được một mình:** đấu trường, bang hội, bang chiến, đấu liên server, bạn bè. Bấm vào những chỗ này sẽ không có phản hồi.
+**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, 11 phó bản tinh anh, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, nguyên bảo và VIP, tinh lực, 7 chiến dịch, boss Hoang mạc và Akatsuki, đấu trường 500 bot, tháp 100 tầng, bát môn, biến hình, linh thú, nông trại, ràng buộc, kết ấn, bồi dưỡng, rút thẻ, việc và quà hằng ngày, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
+**Chưa có:** hộ tống tìm kho báu, phó bản ẩn, thành tựu, quỹ trưởng thành và các sự kiện theo ngày lễ. **Không làm được một mình:** bang hội, bang chiến, đấu liên server, bạn bè. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Chơi trên Windows
 
@@ -94,10 +94,11 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 - **Mèo chiêu tài:** đổi nguyên bảo lấy bạc, mỗi ngày vài lượt theo VIP.
 - **Xem nhanh kết quả trận** tốn 2 nguyên bảo, từ VIP 6 thì miễn phí.
 
-## Chiến dịch, boss và tháp
+## Chiến dịch, boss, đấu trường và tháp
 
 - **Chiến dịch** (cấp 40 trở lên): 7 chiến dịch, mỗi cái ba độ khó. Cả đội dùng chung một ống máu trong ngày; nói chuyện với Kakashi để sang bản đồ kế tiếp. Qua xong được chấm điểm và lật thẻ: hàng đầu miễn phí, hàng hai cho VIP, hàng ba tốn nguyên bảo. VIP 4 được càn quét.
-- **Boss thế giới** (cấp 30): Hoang mạc Lục Đạo mở lúc 12:30 và 19:30 theo giờ máy, mỗi lần 30 phút. Ngoài giờ thì nhờ Ibiki ở Làng Lá triệu hồi, mỗi ngày một lần. Máu boss và máu đội giữ nguyên giữa các trận, thua vẫn có thưởng theo sát thương. Hạ được boss thì nhận 5 triệu bạc, 5000 sức mạnh biến hình và tinh linh Vĩ thú.
+- **Boss** (cấp 30): bấm **biểu tượng đồng hồ** ở góc trên bên phải để xem giờ và vào. *Hoang mạc Lục Đạo* mở lúc 6, 9, 12 và 18 giờ, boss là Shukaku. *Akatsuki* mở lúc 2, 4, 7, 14, 17 và 19 giờ, mỗi lần một cặp khác nhau. Mỗi lần 30 phút, theo giờ máy. Ngoài giờ thì nhờ Ibiki ở Làng Lá triệu hồi, mỗi loại một lần mỗi ngày. Máu boss và máu đội giữ nguyên giữa các trận, thua vẫn có thưởng theo sát thương. Shukaku rơi tinh linh Vĩ thú; Akatsuki rơi thẻ biến hình của chính họ, Tsu và *Mặt nạ biến thân* (10 cái đổi một thẻ biến hình hiếm).
+- **Đấu trường** (cấp 20): bảng 500 tài khoản bot, bấm biểu tượng đấu trường hoặc mục *Điểm Đấu trường* trong bảng đồng hồ. Bot mặc đồ, có bát môn, linh thú, biến hình như người chơi. Càng lên cao cấp và sức càng lớn; mười người đầu cấp 120, đã nâng tối đa mọi thứ và còn mạnh hơn mức đó. Thắng được điểm, thua mất điểm; máu đội giữ lại giữa các trận, mỗi phút hồi 1%. Danh hiệu cộng chỉ số cho cả đội, thưởng hạng chốt lúc 0 giờ. Vắng mặt lâu thì có bot tới thách đấu, xem trong chiến báo.
 - **Tháp Lãng Quên** (cấp 50): 100 tầng, quái và đồ rơi đúng bảng của game. Thua mất 20% máu tháp. Mỗi ngày đặt lại miễn phí một lần. VIP 3 được tự động leo những tầng từng qua.
 
 ## Tăng sức cho đội
@@ -126,7 +127,7 @@ Bấm biểu tượng *Hoạt động* ở góc trên bên phải: **Con đườ
 - **Bùa tăng sức:** bấm đúp để dùng, có tác dụng với cả đội trong thời gian ghi trên bùa, thoát game vẫn tính giờ.
 - **Bãi luyện tập và các ải** rơi trang bị, rương, ngọc; từ cấp 60 có thêm mảnh trang bị, gom đủ thì tự ghép. Tsu (cấp 50), Thiên địa ngọc bài (60), Tinh túy lục đạo (65) và Tinh túy vĩ thú (85) trận nào cũng có.
 - **Gói Ninja** có sẵn trong túi: mỗi mốc cấp mở được một gói.
-- **Vật phẩm đặc biệt:** mì ramen, thẻ ngẫu nhiên, thẻ thuê nhẫn giả một ngày, hộp may mắn, gói biến hình... khai báo trong `usables.js`. Trong 2.188 mã vật phẩm của game có 1.669 mã dùng được. Phần còn lại chủ yếu là biểu tượng để hiện phần thưởng, và vật phẩm đổi quà của những sự kiện mà luật chỉ có trên server gốc.
+- **Vật phẩm đặc biệt:** mì ramen, thẻ ngẫu nhiên, thẻ thuê nhẫn giả một ngày, hộp may mắn, gói biến hình... khai báo trong `usables.js`. Trong 2.188 mã vật phẩm của game có 1.672 mã dùng được. Phần còn lại chủ yếu là biểu tượng để hiện phần thưởng, và vật phẩm đổi quà của những sự kiện mà luật chỉ có trên server gốc.
 - Túi 108 ô, kho 162 ô. Túi đầy thì đồ mới vào kho.
 
 Kỹ năng, buff, trang bị, ngọc, điều kiện chiêu mộ đọc thẳng từ bảng dữ liệu của game. Bảng đó không có công thức sát thương, giá nâng kỹ năng, giá cường hóa và tỉ lệ rơi đồ, nên các số này do bản offline tự đặt: sửa trong `formulas.js`, `pace.js` (thưởng cốt truyện), `skill-book.js`, `equipment.js`, `shop.js` và `loot.js`.
@@ -159,6 +160,7 @@ src/
     wallet.js, vip.js   nguyên bảo, phiếu, VIP, tinh lực, mèo chiêu tài
     features.js         nơi các hệ thống nhỏ cất trạng thái, và đếm lượt trong ngày
     expedition.js       chiến dịch; boss.js là boss thế giới; tower.js là tháp lãng quên
+    arena.js            đấu trường; arena-bots.js dựng 500 bot, danh sách tên và mốc thưởng ở data/arena.js
     gates.js            bát môn và luyện tinh thể; transform.js là biến hình; pets.js là linh thú; farm.js là nông trại
     bonds.js            ràng buộc; foster.js là bồi dưỡng; gestures.js là kết ấn; club.js là câu lạc bộ rút thẻ
     activity.js         điểm tiên phong, điểm danh; hokage-road.js là việc hằng ngày; login-gifts.js là quà đăng nhập và online

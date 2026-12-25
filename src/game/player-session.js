@@ -12,7 +12,8 @@ import { ITEM } from './data/tables.js';
 import { PROLOGUE, TOWN } from './data/world.js';
 import { Activity, DID } from './activity.js';
 import { Bonds } from './bonds.js';
-import { WorldBoss } from './boss.js';
+import { Arena } from './arena.js';
+import { BossEvent } from './boss.js';
 import { Club } from './club.js';
 import { EliteTrials } from './elite.js';
 import { Expeditions } from './expedition.js';
@@ -42,9 +43,10 @@ import { Workshop } from './workshop.js';
 // Bảng Nhiệm vụ là nơi nhận thưởng nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước.
 const OPENED_UIS = [
   UI.FORMATION, UI.PACKET, UI.ROLE, UI.SKILL, UI.TASK, UI.RECRUIT, UI.STRENGTHEN, UI.STORE, UI.SHOP, UI.GEM,
-  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.CLUB, UI.CLUB_B, UI.CLUB_A, UI.CLUB_S, UI.BONDS, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
+  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.CLOCK, UI.ARENA, UI.ARENA_RANKING, UI.ARENA_STREAK, UI.ARENA_REPORT, UI.CLUB, UI.CLUB_B, UI.CLUB_A, UI.CLUB_S, UI.BONDS, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
 ];
 const RESPAWN_MS = 15_000;
+const NOTICE_WAIT_MS = 7000;
 const HIRE_MS = 24 * 3_600_000; // thẻ chiêu mộ tạm thời thuê được một ngày
 const SKIP_PRICE = 2; // xem nhanh kết quả trận đấu
 const RATE = 10_000; // các tỉ lệ trong bảng VIP tính trên 10.000
@@ -82,12 +84,13 @@ export class PlayerSession {
     [C2S.EXPEDITION_HEAL]: () => this.expeditions?.buyHeal(),
     [C2S.EXPEDITION_RESET]: () => this.battle || this.expeditions?.reset(),
     [C2S.EXPEDITION_SWEEP]: (data) => this.battle || this.expeditions?.sweep(data),
-    [C2S.BOSS_ENTER]: () => this.battle || this.boss?.enter(),
-    [C2S.BOSS_POLL]: () => this.boss?.poll(),
-    [C2S.BOSS_POTION]: () => this.boss?.potion(),
-    [C2S.BOSS_REVIVE]: () => this.boss?.revive(),
-    [C2S.BOSS_JUMP]: () => this.boss?.jump(),
-    [C2S.BOSS_CHEER]: () => this.boss?.cheer(),
+    [C2S.BOSS_ENTER]: () => this.battle || this.desert?.enter(),
+    [C2S.HIDEOUT_ENTER]: () => this.battle || this.akatsuki?.enter(),
+    [C2S.BOSS_POLL]: () => this.#bossEvent?.poll(),
+    [C2S.BOSS_POTION]: () => this.#bossEvent?.potion(),
+    [C2S.BOSS_REVIVE]: () => this.#bossEvent?.revive(),
+    [C2S.BOSS_JUMP]: () => this.#bossEvent?.jump(),
+    [C2S.BOSS_CHEER]: () => this.#bossEvent?.cheer(),
     [C2S.BOSS_TREASURE]: () => {}, // bảo vật tranh giữa nhiều người chơi, bản một người không có
     [C2S.BOSS_PK_MODE]: () => {},
     [C2S.ELITE_SWEEP_STOP]: () => {},
@@ -156,6 +159,16 @@ export class PlayerSession {
     [C2S.ROAD]: () => this.road?.send(),
     [C2S.ROAD_BOX]: (data) => this.road?.openBox(data),
     [C2S.ROAD_CLAIM]: (data) => this.road?.claim(data),
+    [C2S.OTHER_ROLE]: (data) => this.arena?.showProfile(data),
+    [C2S.ARENA]: () => this.arena?.send(),
+    [C2S.ARENA_RANKING]: () => this.arena?.openRanking(),
+    [C2S.ARENA_CHALLENGE]: (data) => this.battle || this.arena?.challenge(data),
+    [C2S.ARENA_CHALLENGE_RANKED]: (data) => this.battle || this.arena?.challengeRanked(data),
+    [C2S.ARENA_REFRESH]: () => this.battle || this.arena?.refreshOpponents(),
+    [C2S.ARENA_HEAL]: (data) => this.battle || this.arena?.heal(data),
+    [C2S.ARENA_FAME]: () => this.arena?.buyFame(),
+    [C2S.ARENA_PRIZE]: () => this.arena?.claimPrize(),
+    [C2S.ARENA_STREAK]: (data) => this.arena?.claimStreak(data),
     [C2S.TRANSFORMS]: () => this.transform?.send(),
     [C2S.TRANSFORM_BUY]: () => this.transform?.buyPoints(),
     [C2S.TRANSFORM_TRAIN]: () => this.transform?.train(),
@@ -221,7 +234,9 @@ export class PlayerSession {
     this.story = null;
     this.elites = null;
     this.expeditions = null;
-    this.boss = null;
+    this.desert = null;
+    this.akatsuki = null;
+    this.arena = null;
     this.tower = null;
     this.farm = null;
     this.features = null;
@@ -245,6 +260,7 @@ export class PlayerSession {
     this.monsters = new Map();
     this.npcs = new Map();
     this.battle = null;
+    this.notices = [];
     this.timers = new Set();
     this.disposed = false;
   }
@@ -267,8 +283,16 @@ export class PlayerSession {
     this.gestures?.stopFast();
     clearInterval(this.pets?.timer);
     this.loginGifts?.stop();
+    this.desert?.stop();
+    this.akatsuki?.stop();
+    this.arena?.stop();
     this.#clearTimers();
     this.#savePosition();
+  }
+
+  /** Làm một việc sau ít lâu, trừ khi người chơi đã thoát. */
+  later(work, wait) {
+    setTimeout(() => { if (!this.disposed) work(); }, wait).unref();
   }
 
   #clearTimers() {
@@ -361,7 +385,9 @@ export class PlayerSession {
     this.story = new Story(this);
     this.elites = new EliteTrials(this);
     this.expeditions = new Expeditions(this);
-    this.boss = new WorldBoss(this);
+    this.desert = new BossEvent(this, 'desert');
+    this.akatsuki = new BossEvent(this, 'akatsuki');
+    this.arena = new Arena(this);
     this.tower = new Tower(this);
     this.farm = new Farm(this);
     const { inventory, pay } = this.team;
@@ -374,6 +400,9 @@ export class PlayerSession {
     else this.story.visit(PROLOGUE.place, [PROLOGUE.drama], () => this.enterPlace(TOWN));
     this.activity.record(DID.LOGIN);
     this.loginGifts.start();
+    this.desert.watch();
+    this.akatsuki.watch();
+    this.arena.catchUp();
     this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
     if (this.team.owned.size) this.story.happened('recruit'); // có đồng đội từ trước thì nhiệm vụ chiêu mộ coi như xong
   }
@@ -413,7 +442,7 @@ export class PlayerSession {
     for (const m of this.monsters.values()) this.send(msg.monsterAppear(m));
     this.story?.placeEntered(place);
     if (place.expedition) this.expeditions.placeEntered(place);
-    else if (place.boss) this.boss.placeEntered(place);
+    else if (place.event) this.#bossEvent.placeEntered(place);
   }
 
   /** list: [{ data, card, team, at }], data đã có chỉ số ra trận. */
@@ -434,6 +463,11 @@ export class PlayerSession {
     this.#clearMonsters();
     this.#showMonsters(squads.map((s) => ({ ...s, card: null })));
     for (const m of this.monsters.values()) this.send(msg.monsterAppear(m));
+  }
+
+  /** Sự kiện boss của bản đồ đang đứng, undefined nếu không phải bản đồ sự kiện. */
+  get #bossEvent() {
+    return this[this.place?.event];
   }
 
   /** Đưa nhân vật tới một ô khác trên bản đồ đang đứng. */
@@ -682,7 +716,8 @@ export class PlayerSession {
       this.notify('Chưa dùng được', refused);
       return;
     }
-    inventory.consume(entry);
+    if (opened.amount) inventory.take(item.id, opened.amount);
+    else inventory.consume(entry);
     if (opened.daily) this.features.use(`item${item.id}`);
     if (opened.boost) {
       this.team.boosts.use(opened.boost, { force: true });
@@ -694,7 +729,8 @@ export class PlayerSession {
   }
 
   /** Điều kiện riêng của vài món (xem usables.js). Trả về lý do nếu chưa dùng được; tiền mở hộp bị trừ ở bước cuối. */
-  #cannotOpen({ id }, { vip = 0, daily, heal, cost = 0 }) {
+  #cannotOpen({ id }, { vip = 0, daily, heal, cost = 0, amount = 1 }) {
+    if (this.team.inventory.count(id) < amount) return `Cần ${amount} cái mới dùng được.`;
     if (this.wallet.vip.level < vip) return `Cần VIP ${vip}.`;
     if (daily && this.features.used(`item${id}`) >= daily) return 'Hôm nay đã dùng hết lượt.';
     if (heal && !this.expeditions.heal(heal)) return 'Chỉ dùng được khi máu chiến dịch chưa đầy.';
@@ -734,7 +770,7 @@ export class PlayerSession {
   /** Đánh một quái trên bản đồ. */
   #fight(monster) {
     const { data, card } = monster;
-    if (monster.worldBoss) return this.boss.fight();
+    if (monster.bossIndex !== undefined) return this.#bossEvent.fight(monster);
     if (monster.squad !== undefined) return this.expeditions.fight(monster);
     this.fight({
       foes: [{ data, card, uid: monster.uid }],
@@ -751,12 +787,14 @@ export class PlayerSession {
   /**
    * Mở một trận. foes: đối thủ theo thứ tự ra trận [{ data, card, uid }], data đã có chỉ số ra trận.
    * spoils: trả về { reward, items } khi thắng; won, lost: gọi sau khi client đã nhận kết quả.
-   * always: thua hay hòa cũng có spoils; red: chỉnh chỉ số từng người bên mình; maxTurns: số hiệp tối đa, hết thì hòa.
+   * always: thua hay hòa cũng có spoils; red: chỉnh chỉ số từng người bên mình, trả về false thì người đó không ra trận; maxTurns: số hiệp tối đa, hết thì hòa;
+   * award: hàm viết gói phần thưởng; foes có ready thì data đã đủ thanh kỹ năng và thiên phú.
    */
-  fight({ foes, background, spoils, won, lost = () => {}, always = false, red = (spec) => spec, maxTurns }) {
+  fight({ foes, background, spoils, won, lost = () => {}, always = false, red = (spec) => spec, maxTurns, award = msg.award }) {
     if (this.battle) return;
     if (this.team.boosts.expire()) this.#boostsChanged();
-    const blue = foes.map(({ data, card, uid }, i) => {
+    const blue = foes.map(({ data, card, uid, ready }, i) => {
+      if (ready) return data;
       // Đối thủ luyện tập dùng kỹ năng của nhẫn giả, mạnh dần theo cấp. Quái khác thì bảng dữ liệu đã ghi đúng mã từng chiêu.
       const skillLevel = card ? Math.min(10, 1 + Math.floor(data.level / 8)) : 1;
       return {
@@ -766,8 +804,8 @@ export class PlayerSession {
         traits: traitsOf(data.talents, this.game.data.talents),
       };
     });
-    this.battle = new Battle({ red: this.team.battleSpecs().map(red), blue, arts: this.team.battleArts(), data: this.game.data, maxTurns });
-    Object.assign(this.battle, { spoils, won, lost, always });
+    this.battle = new Battle({ red: this.team.battleSpecs().map(red).filter(Boolean), blue, arts: this.team.battleArts(), data: this.game.data, maxTurns });
+    Object.assign(this.battle, { spoils, won, lost, always, award });
     const { id, name, level } = this.character;
     this.send([
       S2C.BATTLE_DATA,
@@ -813,14 +851,28 @@ export class PlayerSession {
 
   #leaveBattle() {
     this.battle = null;
+    this.#showNotices();
+  }
+
+  #showNotices() {
+    for (const [title, text] of this.notices.splice(0)) this.notify(title, text);
+  }
+
+  /**
+   * Hiện thông báo sau khi người chơi đóng bảng kết quả trận, để không che mất phần thưởng. Trận ở đấu trường thì client
+   * không báo lúc đóng, nên quá một lúc cũng hiện.
+   */
+  notifyLater(title, text) {
+    this.notices.push([title, text]);
+    this.later(() => this.battle || this.#showNotices(), NOTICE_WAIT_MS);
   }
 
   /** Gửi phần thưởng trước kết quả. Thua cũng phải gửi (rỗng), nếu không client kẹt ở màn hình K.O. */
   #battleReward() {
-    const { result, spoils, always } = this.battle;
+    const { result, spoils, always, award } = this.battle;
     const { reward, items } = result === RED_WIN || always ? spoils(this.battle) : { reward: {}, items: [] };
     this.gain(reward, items);
-    this.send(msg.award(reward, items, this.game.itemMsg));
+    this.send(award(reward, items, this.game.itemMsg));
   }
 
   #endBattle() {
