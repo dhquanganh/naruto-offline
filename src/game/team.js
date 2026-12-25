@@ -49,7 +49,7 @@ export class Team {
     const { self, team } = traitsOf(talents?.activeOf(id, ninja) ?? ninja.talents, this.game.data.talents);
     const worn = this.inventory.wornBy(id);
     const gear = wornEffects(worn, this.game.data);
-    const traits = { self: combine(self, gear.traits, boost.traits, ...(kekkei?.traitsOf(id, pvp) ?? [])), team };
+    const traits = { self: combine(self, gear.traits, boost.traits, ...(kekkei?.traitsOf(id, pvp) ?? []), ...(this.session.bonds?.traitsOf(id) ?? [])), team };
     return {
       id,
       ninja,

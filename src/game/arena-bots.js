@@ -126,7 +126,7 @@ export class ArenaBots {
     session.transform = new Transform(session);
     session.foster = new Foster(session);
     session.pets = new Pets(session);
-    session.bonds = new Bonds(session);
+    session.bonds = new Bonds(session, { free: true });
     const hero = data.ninjas.get(heroId);
     return { rank, guid: character.id, name: character.name, sex: character.sex, level, points, hero, appr: session.transform.form?.appr ?? hero.appr, score: session.team.members.reduce((sum, m) => sum + battleScore(strengthen(m.stats, might)), 0), session, might };
   }

@@ -125,7 +125,7 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 - **Biến hình:** luyện bằng sức mạnh biến hình (phó bản tinh anh, boss) để tăng chỉ số nhân vật chính và mở 69 hình. Biến hình đổi cả hình và chiêu lúc ra trận; bỏ chọn trong bảng nếu muốn giữ chiêu của mình. *Tiến hóa* thì dùng hình đó mãi mãi. Hình đã tiến hóa thì mạnh hơn và dùng vĩnh viễn. Nút cửa hàng ở góc bảng Biến hình đổi *Mặt nạ biến thân* lấy 42 loại thẻ (10 tới 250 mặt nạ); mặt nạ rơi từ boss Akatsuki, và bán ở trang Sự kiện.
 - **Linh thú** (cấp 50): 28 loài, 1 tới 5 sao. Gom đủ tinh linh thì tự ghép thành khế ước, bấm đúp để triệu hồi. Cho ăn *Linh thú quả* để lên cấp, tối đa cấp 10; mỗi nhẫn giả mang một con. Tẩy luyện số sao tốn một khế ước cùng loài.
 - **Nông trại:** trồng, tưới, bắt sâu, nhổ cỏ, thu hoạch để lấy bạc và Linh thú quả. Cây lớn cạnh ruộng tích kinh nghiệm, tối đa 24 giờ.
-- **Ràng buộc:** có đủ các nhẫn giả của một nhóm thì kích hoạt được, rồi gắn cho một người để cộng chỉ số. Mỗi người ba ô, ô hai và ba mở bằng *Chứng nhận ràng buộc* hoặc 200 nguyên bảo.
+- **Ràng buộc** (*Bond Friends*, tiếng Nga là *Узы*): 32 nhóm. Sở hữu đủ người trong nhóm thì bấm *Kích hoạt*, rồi gắn cho một người để cộng chỉ số. Mỗi ràng buộc chỉ gắn cho một người; cái đang gắn có nút *Đang dùng*, bấm vào thì mở đúng người đó. Mỗi người ba ô, ô hai và ba mở bằng *Chứng nhận ràng buộc* hoặc 200 nguyên bảo. Xem và gỡ ở thẻ thứ ba của bảng *Thuộc tính* (nút dưới cùng bên phải trong bảng Nhân vật). Thiếu mất một người trong nhóm thì buff tắt, có lại thì bật tiếp.
 - **Bồi dưỡng** (nút *Foster* ở bảng Nhân vật): tốn Ngọc xanh từ chiến dịch, hoặc nguyên bảo.
 - **Kết ấn:** mỗi lượt ra ba ấn, trúng ấn đang cần thì nhận bí kỹ.
 - **Câu lạc bộ Nhẫn giả:** chia bốn thẻ, bỏ bớt thẻ không muốn, úp xuống rồi chọn một. Có lượt miễn phí theo giờ.
@@ -308,7 +308,8 @@ npm run user -- full-ninja <tên>
 - Bản client này thiếu một dòng khai báo ở hai chỗ trong cửa hàng (hộp xác nhận mua, trang chuộc lại). Cách tránh nằm ở hàm `shop` trong `item-messages.js`.
 - Hơn 70 loại quái không có `01.swf`: client lấy dáng đứng trong trận (`d04.swf`), mà file đó chỉ có hướng nhìn ngang. Cho đứng hướng khác thì client vẽ quả trứng, nên hướng phải lấy từ `ArtLibrary.facing`.
 - Giá huyết kế nằm trong bảng của client và tính cho mức thu nhập ở server gốc. Server giữ nguyên bảng nhưng đổi đơn vị: trong bảng Huyết kế, số kinh nghiệm đang có hiện gấp 1000 lần và bí kỹ gấp 100 lần so với thanh tiền (`EXP_UNIT`, `ARCANA_UNIT` trong `kekkei.js`).
-- Bot đấu trường và quái luôn bật mọi thiên phú, không xét điều kiện.
+- Bot đấu trường và quái luôn bật mọi thiên phú, bot cũng gắn ràng buộc mà không cần đủ người.
+- Trang Ràng buộc trong bảng Thuộc tính chỉ vẽ lại khi nhận gói đổi một người (`sendMember`), gói cả đội thì nó bỏ qua.
 - Mười bốn nhân vật (Konan, Killer Bee, Tobirama...) thiếu `fight.swf` và `d04.swf` trong cache của launcher. `art/battle-art.js` dựng hai file này từ dáng đứng và dáng chạy trên bản đồ của chính người đó. Có file gốc thì server tự dùng file gốc.
 - Điều kiện chiêu mộ nằm trong bảng mà client tự kiểm tra, nên không giảm được từ server. Muốn nhanh hay chậm hơn thì chỉnh phần thưởng: `monsterReward` trong `formulas.js`, `SUPPLIES` trong `loot.js`.
 - Client chỉ có những hình mà launcher từng tải. `data/art.js` lo hoạt ảnh trận, `middlewares/missing-art.js` lo icon kỹ năng, icon vật phẩm và chân dung.

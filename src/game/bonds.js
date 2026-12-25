@@ -1,6 +1,7 @@
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
 import { statsOfProp } from './equipment.js';
+import { MAIN_FIGHTER_ID } from './messages.js';
 
 const FEATURE = 'bonds';
 const SLOTS = 3; // ô đầu mở sẵn
@@ -12,11 +13,15 @@ const USED = 1;
 const NOT_MET = 0;
 const READY = 1;
 const ACTIVE = 2;
+const WORN = 3; // đang gắn cho một người: nút "Đang dùng", bấm vào thì client mở đúng người đó
+const RATE = 10_000;
+const TRAITS = { 1101: 'controlHit', 1103: 'resistControl', 1105: 'silenceHit', 1107: 'resistSilence' };
 
 /** Ràng buộc: có đủ những nhẫn giả của một nhóm thì kích hoạt được, rồi gắn cho một nhẫn giả để cộng chỉ số. Bảng jiban.xml. */
 export class Bonds {
-  constructor(session) {
-    Object.assign(this, { session, features: session.features, data: session.game.data.bonds });
+  /** free: không xét có đủ người hay không, dành cho bot đấu trường. */
+  constructor(session, { free = false } = {}) {
+    Object.assign(this, { session, free, features: session.features, data: session.game.data.bonds });
     this.state = this.features.get(FEATURE, { active: [], slots: {} });
   }
 
@@ -26,20 +31,32 @@ export class Bonds {
   #slots = (id) => this.state.slots[this.#key(id)] ?? [FREE, LOCKED, LOCKED];
 
   #owns(id) {
+    if (id === MAIN_FIGHTER_ID) return true;
     const { familyOf } = this.session.game.recruitable;
     return [...this.session.team.owned].some((o) => familyOf(o) === familyOf(id));
   }
 
+  /** Phải đang sở hữu đủ cả nhóm. Mất một người (hết hạn thuê, cho rời đội) thì tắt, có lại thì bật tiếp. */
+  #isComplete = (bond) => this.free || bond.ninjas.every((id) => this.#owns(id));
+  #isWorn = (bond) => Object.entries(this.state.slots).some(([key, slots]) => slots.includes(bond.id) && this.#owns(Number(key)));
+
   #flagOf(bond) {
-    if (this.state.active.includes(bond.id)) return ACTIVE;
-    return bond.ninjas.every((id) => this.#owns(id)) ? READY : NOT_MET;
+    if (!this.#isComplete(bond)) return NOT_MET;
+    if (!this.state.active.includes(bond.id)) return READY;
+    return this.#isWorn(bond) ? WORN : ACTIVE;
   }
+
+  /** Những ràng buộc đang có tác dụng với một người. */
+  #worn = (id) => this.#slots(id).map((slot) => this.data.get(slot)).filter((bond) => bond && this.#isComplete(bond));
 
   bonusOf(id) {
     const bonus = {};
-    for (const slot of this.#slots(id)) for (const { type, value } of this.data.get(slot)?.props ?? []) for (const stat of statsOfProp(type)) bonus[stat] = (bonus[stat] ?? 0) + value;
+    for (const { type, value } of this.#worn(id).flatMap((bond) => bond.props)) for (const stat of statsOfProp(type)) bonus[stat] = (bonus[stat] ?? 0) + value;
     return bonus;
   }
+
+  /** Khống chế và câm lặng không phải chỉ số mà là tỉ lệ dùng lúc ra trận. Trả về một mảng túi thuộc tính. */
+  traitsOf = (id) => this.#worn(id).flatMap((bond) => bond.props).filter(({ type }) => TRAITS[type]).map(({ type, value }) => ({ [TRAITS[type]]: value / RATE }));
 
   /** Ba ô để ghi trong thông tin nhẫn giả: [{ use, id }]. */
   describe = (id) => this.#slots(id).map((slot) => ({ use: slot > 0 ? USED : slot, id: Math.max(0, slot) }));
@@ -64,21 +81,22 @@ export class Bonds {
   /** place đếm từ 1. Mỗi ràng buộc chỉ gắn được cho một người. */
   use({ feId, fightId, place }) {
     const at = place - 1;
-    if (!this.state.active.includes(feId) || !this.session.team.has(fightId)) return;
+    const bond = this.data.get(feId);
+    if (!bond || this.#flagOf(bond) < ACTIVE || !this.session.team.has(fightId)) return;
     const slots = [...this.#slots(fightId)];
     if (!(at in slots) || slots[at] === LOCKED) return;
     for (const other of Object.values(this.state.slots)) if (other.includes(feId)) other[other.indexOf(feId)] = FREE;
     const own = this.state.slots[this.#key(fightId)] ?? slots;
     own[at] = feId;
     this.state.slots[this.#key(fightId)] = own;
-    this.#changed();
+    this.#changed(fightId);
   }
 
   remove({ fightId, feId }) {
     const slots = this.state.slots[this.#key(fightId)];
     if (!slots?.includes(feId) || feId <= 0) return;
     slots[slots.indexOf(feId)] = FREE;
-    this.#changed();
+    this.#changed(fightId);
   }
 
   /** Mở thêm ô cho một người, lần lượt từng ô. */
@@ -92,12 +110,14 @@ export class Bonds {
     else if (!team.pay({ gold: SLOT_PRICE })) return void this.session.notify('Chưa mở được ô', `Cần một Chứng nhận ràng buộc, hoặc ${SLOT_PRICE} nguyên bảo.`);
     slots[next] = FREE;
     this.state.slots[this.#key(fightId)] = slots;
-    this.#changed();
+    this.#changed(fightId);
   }
 
-  #changed() {
+  /** Trang Ràng buộc của bảng Chỉ số chỉ vẽ lại khi nhận gói đổi một người, và lấy tên ràng buộc từ danh sách gửi trước đó. */
+  #changed(id) {
     this.#save();
     this.session.team.refresh();
     this.send();
+    this.session.team.sendMember(id);
   }
 }
