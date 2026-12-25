@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { constants, deflateRaw, deflateRawSync, inflate } from 'node:zlib';
+import { EVENT_RATE } from './data/escort.js';
 import { LADDER_END, RANKS, TOP_RANK, colored, isNewStep } from './data/ladder.js';
 import { TABLES_FILE, fieldsOf, recordsOf, splitTables } from './data/tables.js';
 
@@ -81,6 +82,10 @@ function recruitRow(row, name, source, type) {
   });
 }
 
+/** Bảng nhân thưởng dịp lễ ghi tầm bảo 200%. */
+const TREASURE_ROW = 6;
+const withTreasureRate = (xml) => xml.replace(new RegExp(`<Sheet1>\\s*<index>${TREASURE_ROW}</index>[\\s\\S]*?</Sheet1>`), (row) => row.replaceAll('200%', `${EVENT_RATE * 100}%`));
+
 const closing = (xml) => xml.lastIndexOf('</');
 
 export class Dictionary {
@@ -116,6 +121,7 @@ export class Dictionary {
     tables.delete('config');
     tables.delete('zhaomu');
     if (tables.has('notice')) tables.set('notice', this.#withReloadText(tables.get('notice')));
+    if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     const text = [...tables].map(([name, xml]) => `${xml}${name}@`).join('') + others.slice(0, closing(others)) + known.join('');
     const buffer = Buffer.from(text);
     return {

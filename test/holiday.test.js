@@ -65,13 +65,29 @@ describe('dịp lễ', () => {
     assert.deepEqual(buttons, [1, 1, 1, 0]);
   });
 
-  it('nhân thưởng theo bảng của game, ngày thường thì không', () => {
+  it('nhân thưởng theo bảng của game, riêng tầm bảo nhân 8; ngày thường thì không', () => {
     const { clock, holiday } = clocked(noon(2026, 12, 25));
-    assert.deepEqual(['gesture', 'cat', 'escort', 'desert', 'farm'].map(holiday.rate.bind(holiday)), [2.5, 1.25, 2, 3, 1]);
+    assert.deepEqual(['gesture', 'cat', 'escort', 'desert', 'farm'].map(holiday.rate.bind(holiday)), [2.5, 1.25, 8, 3, 1]);
     assert.deepEqual(holiday.boost('akatsuki', { silver: 100, fame: 7 }), { silver: 300, fame: 21 });
     assert.equal(holiday.bossGift()[0].item.id, 295_209);
     clock.now = noon(2026, 12, 28);
-    assert.deepEqual([holiday.rate('desert'), holiday.bossGift()], [1, []]);
+    assert.deepEqual([holiday.rate('desert'), holiday.rate('escort'), holiday.bossGift()], [1, 1, []]);
+  });
+
+  it('cuối tuần cũng là sự kiện tầm bảo, mỗi ngày nhắc một lần', () => {
+    const { clock, holiday, log, session } = clocked(noon(2026, 12, 19)); // thứ Bảy
+    holiday.start();
+    holiday.start();
+    assert.deepEqual([holiday.rate('escort'), holiday.rate('desert'), log.notices], [8, 1, ['Cuối tuần tầm bảo']]);
+    clock.now = noon(2026, 12, 20);
+    holiday.start();
+    clock.now = noon(2026, 12, 21);
+    holiday.start();
+    assert.deepEqual([holiday.rate('escort'), log.notices.length], [1, 2]);
+    clock.now = noon(2027, 1, 9);
+    session.character.level = 40;
+    holiday.start();
+    assert.equal(log.notices.length, 2, 'chưa mở tầm bảo thì không nhắc');
   });
 });
 

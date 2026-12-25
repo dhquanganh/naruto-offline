@@ -1,9 +1,11 @@
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
+import { EVENT_RATE, EVENT_WEEKDAYS, OPEN_LEVEL as TREASURE_LEVEL } from './data/escort.js';
 import { HOLIDAYS } from './data/holidays.js';
 import { solarOf } from './lunar.js';
 
 const FEATURE = 'holiday';
+const TREASURE_NEWS = 'treasureNews';
 const RATES_PANEL = 1; // mã nút nhân thưởng trong gói bật tắt các nút hoạt động
 const at = (year, month, day) => new Date(year, month - 1, day);
 
@@ -39,8 +41,12 @@ export class Holiday {
 
   get current() { return holidayAt(this.now()); }
 
+  /** Sự kiện tầm bảo: dịp lễ và cuối tuần. */
+  get treasureEvent() { return Boolean(this.current) || EVENT_WEEKDAYS.includes(new Date(this.now()).getDay()); }
+
   /** Hệ số thưởng của một hoạt động, 1 vào ngày thường. */
   rate(activity) {
+    if (activity === 'escort') return this.treasureEvent ? EVENT_RATE : 1;
     return this.current ? this.data.holidayRates.get(activity) ?? 1 : 1;
   }
 
@@ -61,6 +67,7 @@ export class Holiday {
   start() {
     this.#sendButton();
     this.#giveToday();
+    this.#tellTreasure();
     const { current } = this;
     const tomorrow = new Date(this.now());
     tomorrow.setHours(24, 0, 1, 0);
@@ -76,6 +83,15 @@ export class Holiday {
     this.session.send([S2C.ACTIVITY_BUTTON, new BinaryWriter().bool(Boolean(current)).ints(seconds(current?.startsAt ?? 0), seconds(current?.endsAt ?? 0), RATES_PANEL).end()]);
   }
 
+  /** Cuối tuần: nhắc một lần mỗi ngày rằng đang có sự kiện tầm bảo. Dịp lễ thì đã nói trong lời chúc. */
+  #tellTreasure() {
+    const today = new Date(this.now()).toLocaleDateString('sv');
+    const { character } = this.session;
+    if (this.current || !this.treasureEvent || character.level < TREASURE_LEVEL || this.features.get(TREASURE_NEWS, null) === today) return;
+    this.features.set(TREASURE_NEWS, today);
+    this.session.notify('Cuối tuần tầm bảo', `Hôm nay Đại hải trình được nhân ${EVENT_RATE} bạc và uy danh, cả khi thuyền về bến lẫn khi đi cướp. Lệnh Vàng được nhiều nhất.`);
+  }
+
   /** Mỗi ngày lễ một phần quà, vào túi luôn. */
   #giveToday() {
     const { current, session } = this;
@@ -86,6 +102,6 @@ export class Holiday {
     this.features.set(FEATURE, { gift: today });
     session.gain({}, gifts);
     const names = gifts.map(({ item, count }) => `${item.name.replace(/<[^>]*>/g, '').trim()} x${count}`).join(', ');
-    session.notify(current.name, `Ngày ${current.day} của ${current.name}. ${names ? `Quà hôm nay: ${names}. ` : ''}Trong dịp lễ, kết ấn, chiêu tài, đấu trường, Đại hải trình và đánh boss được nhân thưởng.`);
+    session.notify(current.name, `Ngày ${current.day} của ${current.name}. ${names ? `Quà hôm nay: ${names}. ` : ''}Trong dịp lễ, kết ấn, chiêu tài, đấu trường và đánh boss được nhân thưởng, riêng Đại hải trình được nhân ${EVENT_RATE}.`);
   }
 }

@@ -50,10 +50,15 @@ export function giveAllNinjas(character, { list, familyOf }) {
 export const savePosition = (character, position) => Character.savePosition(character.id, position);
 
 const CURRENCIES = ['gold', 'gift', 'silver', 'arcana', 'fame', 'cards'];
+/** Trừ bạc, client giữ mọi loại tiền bằng số 32 bit. */
+export const PURSE_MAX = 2_000_000_000;
 
 /** Cộng thưởng và lên cấp (có thể nhiều cấp một lúc). */
 export function addReward(character, { exp = 0, ...reward }) {
-  for (const key of CURRENCIES) character[key] += reward[key] ?? 0;
+  for (const key of CURRENCIES) {
+    const sum = character[key] + (reward[key] ?? 0);
+    character[key] = key === 'silver' ? sum : Math.min(Math.max(PURSE_MAX, character[key]), sum);
+  }
   character.exp += exp;
   while (character.level < MAX_LEVEL && character.exp >= expToNext(character.level)) {
     character.exp -= expToNext(character.level);

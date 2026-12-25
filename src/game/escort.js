@@ -1,3 +1,4 @@
+import { PURSE_MAX } from '../services/character.service.js';
 import { DID } from './activity.js';
 import { Battle, RED_WIN } from './battle/battle.js';
 import { BASE_REWARD, FAST_PRICE_MAX, LANDS, MAX_ROBBED, OPEN_LEVEL, PATHS, RAID_CHANCE, ROBBERIES, ROB_SHARE, SHIPS, TREASURE_RATES } from './data/escort.js';
@@ -5,6 +6,7 @@ import { COINS } from './data/festival.js';
 import { BOT_COUNT, ELITE_BOTS } from './data/arena.js';
 import { profileOf } from './arena-bots.js';
 import * as escortMsg from './escort-messages.js';
+import { monsterReward } from './formulas.js';
 import { awardHint } from './messages.js';
 import { PERK } from './vip.js';
 
@@ -30,8 +32,10 @@ export function rollTreasure(odds, random) {
 }
 export function cargoOf({ ship, treasure }, level) {
   const rate = SHIPS[ship - 1].rate * TREASURE_RATES[treasure];
-  return { silver: Math.round(BASE_REWARD.silver * level * rate), fame: Math.round(BASE_REWARD.fame * level * rate) };
+  const fight = monsterReward({ level });
+  return { silver: Math.round(fight.silver * BASE_REWARD.silver * rate), fame: Math.round(fight.fame * BASE_REWARD.fame * rate) };
 }
+const count = (n) => n.toLocaleString('vi-VN');
 const shareOf = (cargo, share) => Object.fromEntries(Object.entries(cargo).map(([key, value]) => [key, Math.round(value * share)]));
 
 /** Đại hải trình: cho thuyền đi tìm kho báu, canh thuyền khỏi bị cướp, và đi cướp thuyền của các bot. */
@@ -44,7 +48,7 @@ export class Escort {
   #save = () => this.features.set(FEATURE, this.state);
   #seconds = () => Math.floor(this.now() / 1000);
   get #level() { return this.session.character.level; }
-  get #holidayRate() { return this.session.holiday?.rate('escort') ?? 1; }
+  get #eventRate() { return this.session.holiday?.rate('escort') ?? 1; }
   get #escortsLeft() { return Math.max(0, this.session.wallet.perk(PERK.ESCORTS) - this.features.used('escort')); }
   get #robberiesLeft() { return Math.max(0, ROBBERIES - this.features.used('rob')); }
   #endOf = ({ path, start }) => start + lengthOf(pathOf(path));
@@ -195,11 +199,17 @@ export class Escort {
     const { session, state } = this;
     const { voyage } = state;
     state.voyage = null;
-    const cargo = shareOf(cargoOf(voyage, this.#level), (1 - ROB_SHARE * voyage.robbed) * this.#holidayRate);
+    const cargo = shareOf(cargoOf(voyage, this.#level), (1 - ROB_SHARE * voyage.robbed) * this.#eventRate);
     const coins = session.festival?.coins(COINS.ESCORT) ?? [];
+    const full = session.character.fame + cargo.fame > PURSE_MAX;
     session.reward(cargo, coins);
     session.send(awardHint(cargo, coins, session.game.itemMsg));
-    session.notifyLater('Tìm kho báu xong', `Thuyền đã về bến với ${cargo.silver} bạc và ${cargo.fame} uy danh.${voyage.robbed ? ` Trên đường bị cướp ${voyage.robbed} lần.` : ''}`);
+    session.notifyLater('Tìm kho báu xong', [
+      `Thuyền đã về bến với ${count(cargo.silver)} bạc và ${count(cargo.fame)} uy danh.`,
+      this.#eventRate > 1 && `Đang có sự kiện tầm bảo: phần thưởng đã nhân ${this.#eventRate}.`,
+      voyage.robbed && `Trên đường bị cướp ${voyage.robbed} lần.`,
+      full && `Uy danh đã chạm mức tối đa ${count(PURSE_MAX)}, phần dư bị bỏ. Hãy dùng bớt.`,
+    ].filter(Boolean).join('<br>'));
     session.activity?.record(DID.ESCORT);
     session.achievements?.count('escort');
     session.achievements?.streak('cleanEscort', !voyage.robbed);
@@ -229,7 +239,7 @@ export class Escort {
     if (target.robbed) return void session.notify('Cướp thất bại', 'Bạn đã cướp thuyền này rồi.');
     if (!this.#robberiesLeft) return;
     this.features.use('rob');
-    const cargo = shareOf(cargoOf(target, Math.min(this.#level, target.level)), ROB_SHARE * this.#holidayRate);
+    const cargo = shareOf(cargoOf(target, Math.min(this.#level, target.level)), ROB_SHARE * this.#eventRate);
     const after = (won) => () => {
       if (won) target.robbed += 1;
       session.send(escortMsg.escortRobbed({ attacker: { guid: session.character.id, name: session.character.name }, defender: target, won }));

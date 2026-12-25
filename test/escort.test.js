@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
-import { LANDS, PATHS, SHIPS } from '../src/game/data/escort.js';
+import { EVENT_RATE, LANDS, PATHS, SHIPS } from '../src/game/data/escort.js';
 import { Escort, cargoOf, fastPrice, rollTreasure } from '../src/game/escort.js';
 import { Reader, readBattle } from './game-client.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
@@ -122,6 +122,26 @@ describe('Đại hải trình', () => {
     await settle(c);
     assert.equal(state().voyage, null);
     assert.ok(saved('naruto').silver >= cargoOf({ ship: 1, treasure: 3 }, 60).silver);
+  });
+
+  it('lệnh vàng được nhiều nhất; cấp 120 có sự kiện thì trung bình 2 tỷ bạc và 200 triệu uy danh', () => {
+    const colors = SHIPS.map((_, i) => cargoOf({ ship: i + 1, treasure: 3 }, 90));
+    assert.ok(colors.every((c, i) => !i || (c.silver > colors[i - 1].silver * 1.9 && c.fame > colors[i - 1].fame * 1.9)));
+    let seed = 7;
+    const random = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
+    const oddsOf = (path) => path.legs.map(([land]) => LANDS.find((l) => l.id === land).odds).filter(Boolean);
+    const trips = PATHS.slice(1).flatMap((path) => Array.from({ length: 4000 }, () => cargoOf({ ship: 5, treasure: Math.max(...oddsOf(path).map((o) => rollTreasure(o, random))) }, 120)));
+    const average = (key) => (trips.reduce((sum, c) => sum + c[key], 0) / trips.length) * EVENT_RATE;
+    assert.ok(Math.abs(average('silver') / 2e9 - 1) < 0.03, average('silver'));
+    assert.ok(Math.abs(average('fame') / 2e8 - 1) < 0.03, average('fame'));
+  });
+
+  it('uy danh dừng ở 2 tỷ vì client giữ bằng số 32 bit, bạc thì không giới hạn', async () => {
+    const start = Math.floor(Date.now() / 1000) - 3600;
+    const c = await player({ level: 120, silver: 5_000_000_000, fame: 1_990_000_000, voyage: { ship: 5, path: 2, treasure: 5, start, robbed: 0, events: [] } });
+    await settle(c);
+    const { silver, fame } = saved('naruto');
+    assert.deepEqual([fame, silver > 5_400_000_000], [2_000_000_000, true]);
   });
 
   it('đi cướp: mất một lượt, thắng được một phần hàng, mỗi thuyền một lần', async () => {

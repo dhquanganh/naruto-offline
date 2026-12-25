@@ -1,5 +1,5 @@
 /*
- * Đại hải trình (hộ tống, tìm kho báu). Từ client: năm màu lệnh thuyền, năm tuyến với số lượt săn và thời gian, tỉ lệ kho báu ở từng đảo,
+ * Đại hải trình (tầm bảo, hộ tống, tìm kho báu). Từ client: năm màu lệnh thuyền, năm tuyến với số lượt săn và thời gian, tỉ lệ kho báu ở từng đảo,
  * mỗi thuyền bị cướp tối đa hai lần, mỗi lần mất 20%. Tên đảo, mức thưởng và khả năng gặp cướp là phần tự đặt.
  */
 export const OPEN_LEVEL = 41;
@@ -8,18 +8,24 @@ export const MAX_ROBBED = 2;
 export const ROB_SHARE = 0.2;
 export const FAST_PRICE_MAX = 10;
 
-/** Lệnh thuyền theo thứ tự màu. rate: hệ số thưởng. */
+/** Lệnh thuyền theo thứ tự màu. rate: hệ số thưởng, lệnh vàng được nhiều nhất. */
 export const SHIPS = [
   { item: 119_747, name: 'Lệnh Trắng', rate: 1 },
-  { item: 119_748, name: 'Lệnh Xanh lá', rate: 1.2 },
-  { item: 119_749, name: 'Lệnh Xanh dương', rate: 1.5 },
-  { item: 119_750, name: 'Lệnh Tím', rate: 2 },
-  { item: 119_751, name: 'Lệnh Vàng', rate: 3 },
+  { item: 119_748, name: 'Lệnh Xanh lá', rate: 2 },
+  { item: 119_749, name: 'Lệnh Xanh dương', rate: 4 },
+  { item: 119_750, name: 'Lệnh Tím', rate: 8 },
+  { item: 119_751, name: 'Lệnh Vàng', rate: 16 },
 ];
 /** Hệ số của kho báu: chưa có gì, trắng, xanh lá, xanh dương, tím, vàng. */
 export const TREASURE_RATES = [0.8, 1, 1.3, 1.7, 2.3, 3.5];
-/** Nhân với cấp người chơi. */
-export const BASE_REWARD = { silver: 1500, fame: 12 };
+/**
+ * Phần thưởng gốc của lệnh trắng, tính bằng số trận thường cùng cấp. Ở cấp 120, một lệnh vàng trung bình được 250 triệu bạc và 25 triệu
+ * uy danh; khi có sự kiện nhân 8 là 2 tỷ bạc và 200 triệu uy danh.
+ */
+export const BASE_REWARD = { silver: 8, fame: 2.3 };
+/** Sự kiện tầm bảo: mọi dịp lễ và hai ngày cuối tuần (0 là Chủ nhật, 6 là thứ Bảy). */
+export const EVENT_RATE = 8;
+export const EVENT_WEEKDAYS = [6, 0];
 
 /** odds: phần trăm nhặt được kho báu từng màu khi ghé đảo. */
 export const LANDS = [
