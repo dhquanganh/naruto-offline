@@ -1,6 +1,7 @@
 import { confirmDanger, fold, h } from '../dom.js';
 
 const MAIN = 1; // mã của nhân vật chính trong đội
+const MAX_KEKKEI = 200; // server tự dừng ở cấp cao nhất
 const SCHOOLS = ['Thể thuật', 'Nhẫn thuật', 'Ảo thuật'];
 const RANKS = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
 
@@ -93,6 +94,11 @@ export function ninjasTab({ detail, catalog, change, fail }) {
   const choose = (key, first, options) => h('select', { 'aria-label': first, onchange: (e) => { filter[key] = e.target.value; drawOthers(); } }, h('option', { value: '' }, first), options.map(([value, name]) => h('option', { value }, name)));
   const addAll = h('button', { type: 'button', onclick: () => change('POST', '/ninjas', {}, ({ added }) => (added ? `Đã thêm ${added} nhẫn giả` : 'Đã có đủ mọi nhẫn giả chiêu mộ được')).catch(fail) }, 'Thêm tất cả');
 
+  const maxRanks = h('button', {
+    type: 'button', onclick: () => change('POST', '/ninjas/max', {}, ({ changed }) => (changed ? `Đã nâng ${changed} người lên bậc cao nhất` : 'Mọi người đã ở bậc cao nhất')).catch(fail),
+  }, 'Bậc tối đa cho tất cả');
+  const maxKekkei = h('button', { type: 'button', onclick: () => change('PUT', '/kekkei', { level: MAX_KEKKEI }, 'Huyết kế của cả đội đã ở cấp cao nhất').catch(fail) }, 'Huyết kế tối đa cho tất cả');
+
   const drawAll = () => {
     drawLineup();
     drawMine();
@@ -102,7 +108,10 @@ export function ninjasTab({ detail, catalog, change, fail }) {
   return {
     el: h('div', { className: 'stack' },
       h('section', { className: 'section' }, h('h2', {}, 'Đội hình ra trận'), h('p', { className: 'hint' }, 'Người ở vị trí 1 đánh trước, gục thì người kế tiếp vào. Nhân vật chính luôn phải có mặt.'), lineup),
-      h('section', { className: 'section' }, mineTitle, mine),
+      h('section', { className: 'section' },
+        h('div', { className: 'section-head' }, mineTitle, h('div', { className: 'row' }, maxRanks, maxKekkei)),
+        h('p', { className: 'hint' }, 'Phần lớn thiên phú chỉ bật khi có đủ đồng hành ở bậc yêu cầu và huyết kế đủ cấp. Muốn mở hết để thử thì thêm đủ nhẫn giả ở dưới, rồi bấm hai nút này.'),
+        mine),
       h('section', { className: 'section' },
         h('div', { className: 'section-head' }, othersTitle, addAll),
         h('p', { className: 'hint' }, 'Bấm vào một người để thêm ngay, không cần thẻ hay cấp. Thêm xong thì chọn bậc ở phần Đang có.'),

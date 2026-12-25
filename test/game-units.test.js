@@ -116,6 +116,16 @@ describe('trận đấu', () => {
   const total = (turn) => hits(turn).reduce((sum, h) => sum + h.damage, 0);
   const TOUGH = { hp: 1e6 };
 
+  it('huyết kế rút ngắn hồi chiêu thì báo cho client, và chỉ được vài lần mỗi trận', () => {
+    const told = (cooldownCut) => {
+      const battle = fight({ reds: [red({ hp: 1e9, traits: { self: { startChakra: 500, regenChakra: 100, ...(cooldownCut && { cooldownCut }) }, team: {} } })], blues: [blue({ hp: 1e9 })] });
+      battle.auto = true;
+      return Array.from({ length: 40 }, () => battle.nextTurn()).flatMap((turn) => turn.end).filter((e) => e.kind === 'clearCooldown').length;
+    };
+    assert.equal(told(null), 0);
+    assert.equal(told({ chances: [0, 0, 1], left: 3 }), 3);
+  });
+
   it('bên nhanh hơn đánh trước, rồi luân phiên', () => {
     const b = fight({ blues: [blue(TOUGH)] });
     assert.deepEqual([1, 2, 3].map(() => b.nextTurn().isRed), [true, false, true]);

@@ -183,7 +183,7 @@ export class Escort {
     const { session } = this;
     const { arenaBots, data } = session.game;
     const bot = arenaBots.get(raider);
-    const battle = new Battle({ red: session.team.battleSpecs(), blue: arenaBots.fighters(raider), arts: session.team.battleArts(), data });
+    const battle = new Battle({ red: session.team.battleSpecs({ pvp: true }), blue: arenaBots.fighters(raider), arts: session.team.battleArts(), data });
     battle.auto = true;
     battle.finish();
     const lost = battle.result !== RED_WIN;
@@ -241,7 +241,7 @@ export class Escort {
       this.send();
     };
     session.fight({
-      foes: game.arenaBots.fighters(target.rank).map((data) => ({ data, ready: true })), background: BACKGROUND,
+      foes: game.arenaBots.fighters(target.rank).map((data) => ({ data, ready: true })), background: BACKGROUND, pvp: true,
       spoils: () => ({ reward: cargo, items: session.festival?.coins(COINS.ROB) ?? [] }), won: after(true), lost: after(false),
     });
   }

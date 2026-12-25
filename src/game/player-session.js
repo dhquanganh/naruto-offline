@@ -37,11 +37,13 @@ import { Tower } from './tower.js';
 import { Transform } from './transform.js';
 import { monsterReward, sparringStats, stageStats } from './formulas.js';
 import { loadoutOf } from './loadout.js';
+import { Kekkei } from './kekkei.js';
 import * as msg from './messages.js';
 import { INSTANT_CARD, openItem, sparringLoot } from './loot.js';
 import { HiddenRaids } from './raid.js';
 import { Shop } from './shop.js';
 import { Story } from './story.js';
+import { Talents } from './talents.js';
 import { Team } from './team.js';
 import { PERK } from './vip.js';
 import { Wallet } from './wallet.js';
@@ -51,7 +53,7 @@ import { Workshop } from './workshop.js';
 // Bảng Nhiệm vụ là nơi nhận thưởng nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước.
 const OPENED_UIS = [
   UI.FORMATION, UI.PACKET, UI.ROLE, UI.SKILL, UI.TASK, UI.RECRUIT, UI.STRENGTHEN, UI.STORE, UI.SHOP, UI.GEM,
-  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.CLOCK, UI.ESCORT, UI.ESCORT_PATH, UI.RAID, UI.RAID_INFO, UI.RAID_CHEST, UI.GROWTH_FUND, UI.HOLIDAY_FUND, UI.ARENA, UI.ARENA_RANKING, UI.ARENA_STREAK, UI.ARENA_REPORT, UI.CLUB, UI.CLUB_B, UI.CLUB_A, UI.CLUB_S, UI.BONDS, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
+  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.KEKKEI, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.CLOCK, UI.ESCORT, UI.ESCORT_PATH, UI.RAID, UI.RAID_INFO, UI.RAID_CHEST, UI.GROWTH_FUND, UI.HOLIDAY_FUND, UI.ARENA, UI.ARENA_RANKING, UI.ARENA_STREAK, UI.ARENA_REPORT, UI.CLUB, UI.CLUB_B, UI.CLUB_A, UI.CLUB_S, UI.BONDS, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
 ];
 const RESPAWN_MS = 15_000;
 const NOTICE_WAIT_MS = 7000;
@@ -153,6 +155,10 @@ export class PlayerSession {
     [C2S.FARM_HURRY]: (data) => this.farm?.hurry(data),
     [C2S.FARM_TREE]: () => this.farm?.pickTree(),
     [C2S.FARM_TREE_HURRY]: (data) => this.farm?.hurryTree(data),
+    [C2S.KEKKEI_OPEN]: () => this.kekkei?.open(),
+    [C2S.KEKKEI_LEVEL_UP]: (data) => this.kekkei?.levelUp(data),
+    [C2S.KEKKEI_SKILL_UP]: (data) => this.kekkei?.skillUp(data),
+    [C2S.KEKKEI_RESET]: (data) => this.kekkei?.reset(data),
     [C2S.BOND_ACTIVATE]: (data) => this.bonds?.activate(data),
     [C2S.BOND_USE]: (data) => this.bonds?.use(data),
     [C2S.BOND_REMOVE]: (data) => this.bonds?.remove(data),
@@ -278,6 +284,8 @@ export class PlayerSession {
     this.pets = null;
     this.club = null;
     this.bonds = null;
+    this.kekkei = null;
+    this.talents = null;
     this.gestures = null;
     this.activity = null;
     this.road = null;
@@ -415,6 +423,8 @@ export class PlayerSession {
     this.bonds = new Bonds(this);
     this.gestures = new Gestures(this);
     this.team = new Team(this);
+    this.kekkei = new Kekkei(this);
+    this.talents = new Talents(this);
     this.wallet.start();
     this.team.endHires();
     this.story = new Story(this);
@@ -462,6 +472,7 @@ export class PlayerSession {
     this.transform?.sendBonus();
     this.pets?.send();
     this.bonds?.send();
+    this.kekkei?.send();
     this.shownLook = JSON.stringify(this.#appearance);
   }
 
@@ -860,9 +871,9 @@ export class PlayerSession {
    * Mở một trận. foes: đối thủ theo thứ tự ra trận [{ data, card, uid }], data đã có chỉ số ra trận.
    * spoils: trả về { reward, items } khi thắng; won, lost: gọi sau khi client đã nhận kết quả.
    * always: thua hay hòa cũng có spoils; red: chỉnh chỉ số từng người bên mình, trả về false thì người đó không ra trận; maxTurns: số hiệp tối đa, hết thì hòa;
-   * free: xem nhanh kết quả không tốn tiền; award: hàm viết gói phần thưởng; foes có ready thì data đã đủ thanh kỹ năng và thiên phú.
+   * pvp: đấu với bot như đấu với người chơi; free: xem nhanh kết quả không tốn tiền; award: hàm viết gói phần thưởng; foes có ready thì data đã đủ thanh kỹ năng và thiên phú.
    */
-  fight({ foes, background, spoils, won, lost = () => {}, always = false, free = false, red = (spec) => spec, maxTurns, award = msg.award }) {
+  fight({ foes, background, spoils, won, lost = () => {}, always = false, free = false, pvp = false, red = (spec) => spec, maxTurns, award = msg.award }) {
     if (this.battle) return;
     if (this.team.boosts.expire()) this.#boostsChanged();
     const blue = foes.map(({ data, card, uid, ready }, i) => {
@@ -876,7 +887,7 @@ export class PlayerSession {
         traits: traitsOf(data.talents, this.game.data.talents),
       };
     });
-    this.battle = new Battle({ red: this.team.battleSpecs().map(red).filter(Boolean), blue, arts: this.team.battleArts(), data: this.game.data, maxTurns });
+    this.battle = new Battle({ red: this.team.battleSpecs({ pvp }).map(red).filter(Boolean), blue, arts: this.team.battleArts(), data: this.game.data, maxTurns });
     Object.assign(this.battle, { spoils, won, lost, always, free, award });
     for (const size of [2, 3]) if (this.battle.teams.red.length >= size) this.achievements?.best(`squad:${size}`, 1);
     const { id, name, level } = this.character;

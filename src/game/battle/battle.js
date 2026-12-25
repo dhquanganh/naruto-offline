@@ -199,11 +199,34 @@ export class Battle {
 
   #canGainChakra = (self, enemy) => !self.silenced && !this.#during(enemy, 'enemyNoChakra');
 
+  /** Huyết kế: dùng kỹ năng xong thì có thể bớt vài hiệp hồi chiêu, mỗi trận chỉ được vài lần. */
+  #cutCooldown(self, slot) {
+    const cut = self.traits.cooldownCut;
+    if (!cut?.left || !slot.readyIn) return;
+    let roll = this.random();
+    const rounds = cut.chances.findIndex((p) => (roll -= p) < 0) + 1;
+    if (!rounds) return;
+    cut.left -= 1;
+    slot.readyIn = Math.max(0, slot.readyIn - rounds);
+    slot.shortened = true;
+  }
+
+  /** Client tự đếm hồi chiêu, nên kỹ năng xong sớm hơn thì phải báo. */
+  #tellShortened(turn) {
+    for (const fighter of [this.red, this.blue]) {
+      for (const slot of fighter.skills) {
+        if (!slot.shortened || slot.readyIn) continue;
+        slot.shortened = false;
+        turn.end.push({ red: fighter.isRed, kind: 'clearCooldown', skill: slot.skill.id });
+      }
+    }
+  }
+
   /** Lượng máu hồi được sau khi tính các hiệu ứng cản hồi máu. */
   #healing(self, enemy, amount) {
     if (this.#during(enemy, 'enemyNoHeal')) return 0;
     const less = self.sum(FUNC.LESS_HEALING) + (enemy.traits.enemyNoHealRate ?? 0);
-    return amount * Math.max(0, 1 - less);
+    return amount * Math.max(0, 1 + (self.traits.healRate ?? 0) - less);
   }
 
   // ---- Ra đòn ----
@@ -243,6 +266,7 @@ export class Battle {
     if (skill) {
       self.changeEnergy(-skill.cost);
       choice.slot.readyIn = skill.cooldown;
+      this.#cutCooldown(self, choice.slot);
       if (skill.cost) turn.end.push({ red: self.isRed, kind: 'energy', value: -skill.cost });
       this.#gainStacks(self);
     }
@@ -436,7 +460,9 @@ export class Battle {
       return;
     }
     let odds = e.chance || 10_000;
-    const resist = target.sum(RESISTED_BY.get(info.func)) + (info.func === FUNC.STUN ? target.traits.resistControl ?? 0 : 0);
+    const [hit, ward] = info.func === FUNC.STUN ? ['controlHit', 'resistControl'] : info.func === FUNC.SILENCE ? ['silenceHit', 'resistSilence'] : [];
+    if (e.onEnemy) odds += (other.traits[hit] ?? 0) * 10_000;
+    const resist = target.sum(RESISTED_BY.get(info.func)) + (target.traits[ward] ?? 0);
     if (e.onEnemy && resist) odds = resist <= 1 ? odds * (1 - resist) : odds - resist;
     if (!chance(odds, this.random)) return;
     const buff = target.addBuff(info, { ...e, chance: e.proc || e.chance, effectId: e.effectId || info.effectId });
@@ -491,6 +517,7 @@ export class Battle {
       this.blue.tickCooldowns();
       for (const slot of this.arts) slot.readyIn = Math.max(0, slot.readyIn - 1);
     }
+    this.#tellShortened(turn);
     this.#report(turn);
 
     const redOut = redDead && this.current.red + 1 === this.teams.red.length;

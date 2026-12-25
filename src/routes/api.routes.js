@@ -42,6 +42,8 @@ export function apiRoutes(limiters) {
   router.route('/admin/users/:id/items/:entry').patch(admin.updateItem).delete(admin.removeItem);
 
   router.post('/admin/users/:id/ninjas', admin.addNinjas);
+  router.post('/admin/users/:id/ninjas/max', admin.maxRanks);
+  router.put('/admin/users/:id/kekkei', admin.updateKekkei);
   router.route('/admin/users/:id/ninjas/:entry').patch(admin.changeNinja).delete(admin.removeNinja);
   router.put('/admin/users/:id/formation', admin.updateFormation);
 

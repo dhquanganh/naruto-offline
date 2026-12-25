@@ -14,6 +14,7 @@ import { QuestLog } from './quest-log.js';
 import { Features } from './features.js';
 import { Bonds } from './bonds.js';
 import { Foster } from './foster.js';
+import { Kekkei } from './kekkei.js';
 import { Gates } from './gates.js';
 import { Pets } from './pets.js';
 import { Transform } from './transform.js';
@@ -52,6 +53,7 @@ export class GameMaster {
     session.features = new Features(session.character.id);
     session.wallet = new Wallet(session);
     session.gates = new Gates(session);
+    session.kekkei = new Kekkei(session);
     session.team = new Team(session);
     session.transform = new Transform(session);
     session.foster = new Foster(session);
@@ -187,6 +189,22 @@ export class GameMaster {
 
   changeNinja(userId, from, to) {
     if (!this.#open(userId).team.changeRank(from, to)) refuse(400, 'BAD_NINJA', 'Không đổi được sang bậc này');
+  }
+
+  /** Đưa cả đội lên bậc cao nhất. Trả về số người được đổi. */
+  maxRanks(userId) {
+    const { team } = this.#open(userId);
+    const { upgrades } = this.game.data;
+    const best = (id) => (upgrades.has(id) ? best(upgrades.get(id)) : id);
+    return [...team.owned].filter((id) => best(id) !== id && team.changeRank(id, best(id))).length;
+  }
+
+  /** Đặt cấp huyết kế cho cả đội, kể cả nhân vật chính, và dùng hết điểm. */
+  setKekkei(userId, level) {
+    const session = this.#open(userId);
+    session.kekkei.setAll(level);
+    session.kekkei.send();
+    session.sendProgress();
   }
 
   removeNinja(userId, id) {

@@ -3,7 +3,7 @@ import * as characterService from '../services/character.service.js';
 import * as userService from '../services/user.service.js';
 import { HttpError } from '../utils/http-error.js';
 import {
-  addItemSchema, addNinjasSchema, changeNinjaSchema, elitesSchema, entryParamSchema, formationSchema, heroProgressSchema, idParamSchema,
+  addItemSchema, addNinjasSchema, changeNinjaSchema, elitesSchema, entryParamSchema, formationSchema, heroProgressSchema, idParamSchema, kekkeiSchema,
   newHeroSchema, pageQuerySchema, parse, questSchema, registerSchema, resetPasswordSchema, skillsSchema, updateItemSchema, updateUserSchema,
 } from '../utils/validators.js';
 
@@ -131,5 +131,7 @@ export const removeItem = edit((req, id) => masterOf(req).removeItem(id, entryOf
 
 export const addNinjas = edit((req, id) => ({ added: masterOf(req).addNinjas(id, parse(addNinjasSchema, req.body).ids) }));
 export const changeNinja = edit((req, id) => masterOf(req).changeNinja(id, entryOf(req), parse(changeNinjaSchema, req.body).to));
+export const maxRanks = edit((req, id) => ({ changed: masterOf(req).maxRanks(id) }));
+export const updateKekkei = edit((req, id) => masterOf(req).setKekkei(id, parse(kekkeiSchema, req.body).level));
 export const removeNinja = edit((req, id) => masterOf(req).removeNinja(id, entryOf(req)));
 export const updateFormation = edit((req, id) => masterOf(req).setFormation(id, parse(formationSchema, req.body).slots));

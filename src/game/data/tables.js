@@ -132,7 +132,24 @@ const parseBuff = (r) => ({
   stacks: num(r.属性叠加) === 1,
 });
 
-const parseTalent = (r) => ({ id: num(r.index), name: r.name, tips: r.tips ?? '' });
+/** needs: những nhẫn giả phải có, đúng bậc đó trở lên; kekkei: cấp huyết kế tối thiểu của người mang thiên phú. */
+const parseTalent = (r) => ({ id: num(r.index), name: r.name, tips: r.tips ?? '', needs: (r.fighter ?? '').split('|').map(num).filter(Boolean), kekkei: num(r.xueji) });
+
+/**
+ * Huyết kế giới hạn. levels[n]: giá và cấp nhân vật để lên cấp n; life: kỹ năng cộng máu, need là cấp huyết kế;
+ * skills: loại -> các cấp của kỹ năng phụ, need là cấp của kỹ năng cộng máu, times là số lần tối đa trong một trận.
+ */
+function parseKekkei(xml) {
+  const skills = Map.groupBy([...records(xml, '副技能')], (r) => num(r.技能类型));
+  const byLevel = (a, b) => a.level - b.level;
+  return {
+    levels: [...records(xml, '升级表')].map((r) => ({ level: num(r.level), heroLevel: num(r.角色等级), exp: num(r.经验), arcana: num(r.奥义) })).sort(byLevel),
+    life: [...records(xml, '主技能')].map((r) => ({ level: num(r.等级), need: num(r.血继限界等级), hp: num(r.附加生命值) })).sort(byLevel),
+    skills: new Map([...skills].map(([type, rows]) => [type, rows.map((r) => ({
+      level: num(r.技能等级), need: num(r.主技能等级), values: r.数值参数.split('|').map(Number), times: num(/tối đa (\d+) lần/i.exec(r.技能描述)?.[1]),
+    })).sort(byLevel)])),
+  };
+}
 
 /** Chỉ số của một cửa trong phó bản tinh anh. */
 const parseEliteRound = (r) => ({
@@ -409,6 +426,7 @@ export function parseGameData(tables) {
     tower: [...records(table('losttower'), 'Sheet1')].map(parseFloor),
     pets: parsePets(table('netpet'), table('petskill')),
     bonds: byId(table('jiban'), 'Sheet1', parseBond),
+    kekkei: parseKekkei(table('xuejijiexian')),
     road: [...records(table('hyzl'), 'hyzl')].map(parseRoadTask).filter((t) => t.steps.length),
     timetable: [...records(table('dingshihuodong'), 'Sheet1')].map(parseEvent),
     raids: parseRaids(table('mystical')),

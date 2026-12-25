@@ -58,6 +58,7 @@ export const addItemSchema = z.object({
 export const updateItemSchema = z.object({ count: z.number().int().min(1).max(999_999), level: itemLevel, quality }).partial();
 export const addNinjasSchema = z.object({ ids: z.array(code).min(1).max(500).optional() });
 export const changeNinjaSchema = z.object({ to: code });
+export const kekkeiSchema = z.object({ level: z.number().int().min(0).max(200) });
 export const formationSchema = z.object({ slots: z.array(z.number().int().min(0)).length(3) });
 const levels = (length) => z.array(z.number().int().min(0).max(20)).length(length).optional();
 export const skillsSchema = z.object({ skills: levels(4), arts: levels(6) });

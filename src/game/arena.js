@@ -236,6 +236,7 @@ export class Arena {
       background: String(BACKGROUND),
       red: (spec) => this.#hpOf(spec.battleId) > 0 && { ...spec, startHp: Math.max(1, Math.round((spec.hp * this.#hpOf(spec.battleId)) / FULL)) },
       always: true,
+      pvp: true,
       spoils: (battle) => this.#spoils(battle.result === RED_WIN, wanted, target),
       award: (reward, items, itemMsg) => msg.arenaAward(reward, items, session.battle.result === RED_WIN ? delta.won : -delta.lost, itemMsg),
       won: (battle) => this.#after(battle, bot, target, delta.won, wanted),
@@ -310,7 +311,7 @@ export class Arena {
       const { rank } = this;
       const attacker = clamp(rank * (1.02 + this.random() * 0.12) + 1, 1, BOT_COUNT);
       const bot = this.bots.get(attacker);
-      const battle = new Battle({ red: session.team.battleSpecs(), blue: this.bots.fighters(attacker), arts: session.team.battleArts(), data: session.game.data });
+      const battle = new Battle({ red: session.team.battleSpecs({ pvp: true }), blue: this.bots.fighters(attacker), arts: session.team.battleArts(), data: session.game.data });
       battle.finish();
       const won = battle.result === RED_WIN;
       const change = won ? 5 : -pointsLost(state.points, bot.points);

@@ -10,9 +10,10 @@ export class Recruitable {
       while (previous.has(root)) root = previous.get(root);
       return root;
     };
-    const stepOf = (id) => (previous.has(id) ? 1 + stepOf(previous.get(id)) : 0);
+    /** Đã thăng cấp mấy lần. */
+    this.stepOf = (id) => (previous.has(id) ? 1 + this.stepOf(previous.get(id)) : 0);
     /** Có người owned thì có đạt điều kiện "phải có required" không: cùng một người, bậc bằng hoặc cao hơn. */
-    this.covers = (owned, required) => this.familyOf(owned) === this.familyOf(required) && stepOf(owned) >= stepOf(required);
+    this.covers = (owned, required) => this.familyOf(owned) === this.familyOf(required) && this.stepOf(owned) >= this.stepOf(required);
     this.canUse = (id) => ninjas.has(id) && art.canFight(ninjas.get(id).appr);
     // Bảng của game đánh dấu cả các bậc +1, +2...; chiêu mộ thì chỉ lấy bậc đầu. elite: phải qua một phó bản tinh anh trước.
     this.list = [...recruits.values()].filter((r) => (r.listed || r.elite || r.id === OROCHIMARU) && !previous.has(r.id) && this.canUse(r.id)).map((r) => r.id);

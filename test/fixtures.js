@@ -40,7 +40,7 @@ const skillFamily = (first, extra) =>
     })).join('');
 const effect = (i, 附加效果, fields) => Object.fromEntries(Object.entries({ 附加效果, 命中概率: 10000, ...fields }).map(([k, v]) => [`${k}${i}`, v]));
 const buff = (编号, 功能, extra) => xml('Buff', { 编号, 功能, 名称: `Buff ${编号}`, icon: 7, Icon显示位置: 1, 特效编号: 0, 属性叠加: 0, ...extra });
-const talent = (index, tips) => xml('talent', { index, name: `Thiên phú ${index}`, tips: tips.replaceAll('<', '&lt;').replaceAll('>', '&gt;') });
+const talent = (index, tips, needs = {}) => xml('talent', { index, name: `Thiên phú ${index}`, xueji: 0, fighter: 0, ...needs, tips: tips.replaceAll('<', '&lt;').replaceAll('>', '&gt;') });
 const recruit = (index, extra) =>
   xml('zhaomu', { index, type: 0, C: 0, B: 0, A: 0, S: 0, require1: 0, require2: 0, dup1: 0, waste1: 0, waste2: 0, waste3: 0, level: 0, love1: 0, love2: 0, ...extra });
 const boost = (编号, extra) => xml('非战斗buff', { 编号, 名称: `Bùa ${编号}`, Icon: 1, Icon显示位置: 0, 等级: 1, 持续类型: 1, 持续时间: 3600, 清除方式: 0, 加成对象: 0, ...extra });
@@ -94,7 +94,7 @@ const TABLES = {
     ninja(MATE_NEXT, { 名字: 'Đồng đội +1', 等级: 4, 外形: 500, 生命: 20000, 技能3: -900, 技能4: 0, 天赋: '4001' }),
     ninja(5030, { 外形: 999 }), // không có hình
     ninja(VETERAN, { 名字: 'Lão tướng', 等级: 7, 外形: 500, 技能3: -900, 技能4: 0, 天赋: '4001' }),
-    ninja(ELITE_MATE, { 名字: 'Kabuto', 等级: 4, 外形: 500, 技能3: 0, 技能4: 0, 天赋: '' }),
+    ninja(ELITE_MATE, { 名字: 'Kabuto', 等级: 4, 外形: 500, 技能3: 0, 技能4: 0, 天赋: '4002' }),
     ...storyMonsters().map(monster),
     ...eliteRounds,
     ...[1, 2, 3, 4].map((i) => monster(200_000 + i)),
@@ -120,6 +120,7 @@ const TABLES = {
     talent(305, 'Chống đỡ +300 mỗi khi kỹ năng kích hoạt, tối đa 500<br>Thuộc tính có hiệu lực cho tất cả đồng đội chiến đấu'),
     talent(2010, 'Phong ấn kỹ năng bị động của kẻ địch.'),
     talent(100102, '3 món: Máu +1,600'), talent(100103, '4 món: Chakra +20'), talent(100104, '5 món: Sát thương kỹ năng +160'), talent(100105, '6 món: Tấn công thiên phú +160'),
+    talent(4002, 'Máu +50%', { fighter: `${MATE_NEXT}`, xueji: 2 }),
     talent(4001, '<br>Máu +10%<br>Chakra +25<br>Cho toàn đội: Chính xác +2000'),
   ],
   zhaomu: [
@@ -175,6 +176,13 @@ const TABLES = {
     att1: 3, num1: 1000 * level, att2: 1101, num2: 5, selltype: -2, sellnum: 700, needlevel: 50, Tips: '', petskill1: 1001,
   }))),
   petskill: [xml('Sheet1', { skillID: 1001, pet: 'x', icon: 1, skillname: 'Phản kích', tips: '', att: 3, num: 18 })],
+  // Huyết kế: mỗi cấp 1000 bí kỹ và một triệu kinh nghiệm trong bảng, từ cấp nhân vật 70.
+  xuejijiexian: [
+    ...Array.from({ length: 13 }, (_, level) => xml('升级表', { level, 角色等级: level > 10 ? 120 : 70, 经验: 1_000_000 * level, 奥义: 1000 * level })),
+    ...[1, 3, 5].map((need, i) => xml('主技能', { 等级: i + 1, 名字: 'Kiên cường', 技能描述: 'Máu', 附加生命值: 1000 * (i + 1), 血继限界等级: need })),
+    ...['0.1', '0.1', '0.1', '7', '100|0|0', '500', '500', '0.04'].flatMap((value, i) => [1, 2].map((level) =>
+      xml('副技能', { 技能类型: i + 1, 技能名字: 'Phụ', 技能等级: level, 主技能等级: level, 数值参数: value, 技能描述: 'tối đa 3 lần mỗi trận' }))),
+  ],
   jiban: [[1, [MATE]], [2, [MATE, ELITE_MATE]]].map(([ID, ids]) => xml('Sheet1', { ID, 羁绊名称: `Nhóm ${ID}`, ...Object.fromEntries(ids.map((id, i) => [`id${i + 1}`, id])), att1: 3, num1: 5000, att2: 1101, num2: 9 })),
   hyzl: [[3, 1, 5, 250017, [1, 2], [2, 3]], [12, 1, 3, -1, [1, 500]], [57, 1, 4, -2, [1, 10]], [11, 1, 5, -18, [400, 7]]].map(([ID, param, recommend, itemID, ...steps]) => xml('hyzl', {
     index: ID, ID, param, name: 'Việc', Directions: '', recommend, Icon: 1, Uiindex: 1, levelmin: 0, levelmax: 999, itemID, ...Object.fromEntries(steps.flatMap(([no, amount], i) => [[`No${i + 1}`, no], [`Num${i + 1}`, amount]])), family: 1,
