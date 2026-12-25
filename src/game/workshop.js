@@ -1,6 +1,7 @@
 import { DID } from './activity.js';
 import { ITEM } from './data/tables.js';
 import { rollQuality, strengthenCost } from './equipment.js';
+import { PERK } from './vip.js';
 
 const REFINE_LEVEL = 40; // client khóa trang Tẩy luyện trước cấp này
 const GEMS_PER_MERGE = 3;
@@ -136,5 +137,23 @@ export class Workshop {
     this.inventory.take(item.id, count * GEMS_PER_MERGE);
     this.inventory.add(next, count);
     this.session.send(this.msg.gemMerged());
+  }
+
+  /** Ghép một lần mọi ngọc trong túi thấp hơn cấp này, lên tới cấp này. Chỉ dành cho VIP có đặc quyền ghép nhanh. */
+  mergeAll({ level }) {
+    if (!Number.isInteger(level) || !this.session.wallet.perk(PERK.FAST_GEM)) return;
+    const gems = [...this.inventory.data.items.values()].filter((i) => i.type === ITEM.GEM);
+    let merged = false;
+    for (let at = 1; at < level; at += 1) {
+      for (const item of gems.filter((i) => i.level === at)) {
+        const next = gems.find((i) => i.family === item.family && i.level === at + 1);
+        const count = next ? Math.floor(this.inventory.count(item.id) / GEMS_PER_MERGE) : 0;
+        if (!count || !this.pay({ silver: count * item.mergeCost })) continue;
+        this.inventory.take(item.id, count * GEMS_PER_MERGE);
+        this.inventory.add(next, count);
+        merged = true;
+      }
+    }
+    if (merged) this.session.send(this.msg.gemMerged());
   }
 }

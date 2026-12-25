@@ -1,7 +1,7 @@
 import { PURSE_MAX } from '../services/character.service.js';
 import { DID } from './activity.js';
 import { Battle, RED_WIN } from './battle/battle.js';
-import { BASE_REWARD, FAST_PRICE_MAX, LANDS, MAX_ROBBED, OPEN_LEVEL, PATHS, RAID_CHANCE, ROBBERIES, ROB_SHARE, SHIPS, TREASURE_RATES } from './data/escort.js';
+import { BASE_REWARD, FAST_PRICE_MAX, GUARD_TIMES, LANDS, MAX_ROBBED, OPEN_LEVEL, PATHS, RAID_CHANCE, ROBBERIES, ROB_SHARE, SHIPS, TREASURE_RATES } from './data/escort.js';
 import { COINS } from './data/festival.js';
 import { BOT_COUNT, ELITE_BOTS } from './data/arena.js';
 import { profileOf } from './arena-bots.js';
@@ -16,6 +16,7 @@ const REFRESH_MS = 60_000; // lúc đang mở bảng thì thuyền mới ra khơ
 const LEVELS_AROUND = 6;
 const FRESH = { voyage: null, losses: 0, clean: 0 };
 
+const guardKey = (name) => `guard:${name}`;
 const pathOf = (id) => PATHS.find((p) => p.id === id);
 const landOf = (id) => LANDS.find((l) => l.id === id);
 /** Thời điểm tới từng chặng, tính bằng giây kể từ lúc rời bến. */
@@ -90,7 +91,9 @@ export class Escort {
     session.send(escortMsg.escortInfo({
       escorts: this.#escortsLeft, robberies: this.#robberiesLeft, fastPrice: voyage ? fastPrice(this.#endOf(voyage) - this.#seconds()) : 0, paths: PATHS, lands: LANDS, ships: SHIPS,
     }));
-    session.send(escortMsg.escortShips(voyage && { ...voyage, guid: c.id, name: c.name, level: c.level }, this.fleet));
+    const { guilds, arenaBots } = session.game;
+    const own = voyage && { ...voyage, guid: c.id, name: c.name, level: c.level, guild: guilds.of(c.id)?.name, guardGuid: voyage.guard ? arenaBots.get(arenaBots.rankOfName(voyage.guard)).guid : '' };
+    session.send(escortMsg.escortShips(own, this.fleet.map((s) => ({ ...s, guild: guilds.of(s.guid)?.name }))));
   }
 
   // ---- Thuyền của bot ----
@@ -132,10 +135,31 @@ export class Escort {
     if (!session.team.inventory.count(token.item)) return void session.notify('Thiếu lệnh thuyền', `Chưa có ${token.name}. Mua ở Cửa hàng, trang Đạo cụ, hoặc nhặt trong Phó bản.`);
     session.team.inventory.take(token.item, 1);
     this.features.use('escort');
-    state.voyage = { ship, path: path.id, treasure: 0, start: this.#seconds(), robbed: 0, events: this.#plan(path) };
+    state.voyage = { ship, path: path.id, treasure: 0, start: this.#seconds(), robbed: 0, events: this.#plan(path), guard: this.guard ?? '' };
+    if (this.guard) this.features.use(guardKey(this.guard));
+    this.guard = null;
     this.#save();
     this.#schedule();
     this.send();
+  }
+
+  /** Mời một người bạn đi hộ tống chuyến sắp tới. Bot nhận lời ngay. */
+  invite({ guardname: name }) {
+    const { session } = this;
+    if (this.state.voyage || !session.friends.has(name)) return;
+    if (!session.game.arenaBots.rankOfName(name)) return void session.notify('Hộ tống', 'Người này đang bận, hãy mời người khác.');
+    if (this.guardsLeft(name) <= 0) return void session.notify('Hộ tống', `${name} hôm nay đã đi đủ ${GUARD_TIMES} chuyến.`);
+    this.guard = name;
+    session.send(escortMsg.guardAnswer(true));
+  }
+  dismiss() { this.guard = null; }
+  guardsLeft = (name) => (this.session.game.arenaBots.rankOfName(name) ? GUARD_TIMES - this.features.used(guardKey(name)) : 0);
+
+  /** Người hộ tống ra tay trước: hơn kẻ cướp càng nhiều thì càng dễ đuổi được. */
+  #guarded(voyage, raider) {
+    const { arenaBots } = this.session.game;
+    const rank = voyage.guard ? arenaBots.rankOfName(voyage.guard) : 0;
+    return rank > 0 && this.random() < 1 / (1 + (arenaBots.get(raider).score / arenaBots.get(rank).score) ** 2);
   }
 
   /** Định trước mọi việc sẽ xảy ra, để thoát game giữa chừng thì chuyến đi vẫn chạy tiếp. at: giây kể từ lúc rời bến. */
@@ -179,7 +203,7 @@ export class Escort {
 
   #happen(voyage, { treasure, raider }) {
     if (treasure) voyage.treasure = Math.max(voyage.treasure, treasure);
-    else if (voyage.robbed < MAX_ROBBED) this.#defend(voyage, raider);
+    else if (voyage.robbed < MAX_ROBBED && !this.#guarded(voyage, raider)) this.#defend(voyage, raider);
   }
 
   /** Bot chặn cướp: hai đội tự đánh, thua thì mất một phần hàng. */

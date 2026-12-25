@@ -49,4 +49,6 @@ export const PATHS = [
 ];
 
 /** Khả năng gặp cướp ở mỗi nửa chặng đường. */
+/** Bạn bè hộ tống: mỗi người mỗi ngày giúp được ba lần, thắng kẻ cướp thì hàng còn nguyên, và người giúp được uy danh. */
+export const GUARD_TIMES = 3;
 export const RAID_CHANCE = 0.35;

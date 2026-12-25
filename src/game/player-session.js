@@ -24,6 +24,7 @@ import { Club } from './club.js';
 import { EliteTrials } from './elite.js';
 import { Escort } from './escort.js';
 import { Expeditions } from './expedition.js';
+import { BinaryWriter } from './codec.js';
 import { Features } from './features.js';
 import { Farm } from './farm.js';
 import { Festival } from './festival.js';
@@ -70,6 +71,9 @@ import { Wallet } from './wallet.js';
 import { Workshop } from './workshop.js';
 
 const RESPAWN_MS = 15_000;
+const CONFIRMED = 'confirmed';
+const CONFIRM_MOST = 10_000;
+const RENAME_BOOK = 295_113;
 const WAR_HELP = 'ziyuanzhan'; // nút giới thiệu trên bản đồ Đại chiến Nhẫn giả
 const NOTICE_WAIT_MS = 7000;
 const HIRE_MS = 24 * 3_600_000; // thẻ chiêu mộ tạm thời thuê được một ngày
@@ -296,6 +300,11 @@ export class PlayerSession {
     [C2S.TOURNAMENT_WORTH]: () => this.tournament?.sendWorths(),
     [C2S.TOURNAMENT_ZONES]: () => this.tournament?.sendZones(),
     [C2S.TOURNAMENT_PRIZE]: () => this.battle || this.tournament?.claim(),
+    [C2S.CONFIRM_CHECK]: this.#stopAsking,
+    [C2S.RENAME]: this.#rename,
+    [C2S.MERGE_ALL_GEMS]: (data) => this.workshop?.mergeAll(data),
+    [C2S.GUARD_INVITE]: (data) => this.escort?.invite(data),
+    [C2S.GUARD_CANCEL]: () => this.escort?.dismiss(),
     [C2S.GUIDE_SEEN]: (data) => this.guide?.mark(data),
     [C2S.RAID_FIGHT]: ({ id }) => this.battle || this.raids?.fight(id),
     [C2S.RAID_CHEST]: (data) => this.raids?.claimChest(data),
@@ -517,7 +526,7 @@ export class PlayerSession {
   #enterGame() {
     if (this.position) return;
     this.send(msg.baseTime(this.game.startedAt));
-    this.send([S2C.CONFIRM_CHECK, { checks: [] }]);
+    this.send([S2C.CONFIRM_CHECK, { checks: this.character ? new Features(this.character.id).get(CONFIRMED, []) : [] }]);
     if (this.character) {
       this.townPosition = this.character.position;
       this.#startPlaying();
@@ -1012,6 +1021,7 @@ export class PlayerSession {
       return;
     }
     if (opened.panel) return void this.send([S2C.OPEN_UI, { ui: opened.panel, param: 0 }]);
+    if (opened.renames) return void this.send([S2C.RENAME, new BinaryWriter().int(0).end()]);
     const refused = this.#cannotOpen(item, opened);
     if (refused) {
       this.notify('Chưa dùng được', refused);
@@ -1029,6 +1039,31 @@ export class PlayerSession {
   }
 
   /** Điều kiện riêng của vài món (xem usables.js). Trả về lý do nếu chưa dùng được; tiền mở hộp bị trừ ở bước cuối. */
+  /** Người chơi đánh dấu "không hỏi lại" ở một hộp xác nhận. */
+  #stopAsking({ confirmId, check }) {
+    if (!this.features || !Number.isInteger(confirmId) || confirmId < 0 || confirmId > CONFIRM_MOST) return;
+    const others = this.features.get(CONFIRMED, []).filter((id) => id !== confirmId);
+    this.features.set(CONFIRMED, check === 1 ? [...others, confirmId] : others);
+  }
+
+  /** Đổi tên bằng Sách Đổi tên. */
+  #rename({ playername }) {
+    const { inventory } = this.team ?? {};
+    if (!inventory?.count(RENAME_BOOK)) return;
+    try {
+      const { name } = parse(createCharacterSchema, { name: playername, school: this.hero.school });
+      characterService.rename(this.character, name);
+    } catch (err) {
+      if (!(err instanceof HttpError)) throw err;
+      this.notify('Đổi tên', 'Tên không hợp lệ hoặc đã có người dùng.');
+      return;
+    }
+    inventory.take(RENAME_BOOK, 1);
+    this.send([S2C.RENAMED, new BinaryWriter().str(this.character.name).end()]);
+    this.team.sendWallet();
+    this.notify('Đổi tên', `Từ giờ bạn tên là ${this.character.name}.`);
+  }
+
   #cannotOpen({ id }, { vip = 0, daily, heal, cost = 0, refused, needsBoost }) {
     if (refused) return refused;
     if (needsBoost && !this.team.boosts.active.some((b) => b.id === needsBoost)) return `Phải đang đeo ${this.game.data.boosts.get(needsBoost)?.name ?? 'huy hiệu bậc dưới'} thì mới nâng cấp được.`;

@@ -34,7 +34,7 @@ export class Friends {
     const rank = arenaBots.rankOfName(name);
     if (rank) {
       const bot = arenaBots.get(rank);
-      return { playername: name, level: bot.level, sex: bot.sex, online: true, appr: bot.appr, leftescortguardnum: 0, otherfriend: true };
+      return { playername: name, level: bot.level, sex: bot.sex, online: true, appr: bot.appr, leftescortguardnum: this.session.escort?.guardsLeft(name) ?? 0, otherfriend: true };
     }
     const character = this.#player(name);
     if (!character) return null;

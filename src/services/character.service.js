@@ -32,6 +32,12 @@ export function createCharacter(ownerId, { name, school, sex }) {
 export const changeIdentity = ({ id }, { name, school, sex }) =>
   withUniqueName(() => Character.saveIdentity({ id, name, sex, heroId: heroIdFor(school, sex) }));
 
+/** Chỉ đổi tên, giữ hệ phái và giới tính. */
+export function rename(character, name) {
+  withUniqueName(() => Character.saveIdentity({ ...character, name }));
+  character.name = name;
+}
+
 export function deleteCharacter(ownerId, id) {
   if (!Character.remove(ownerId, id)) throw new HttpError(404, 'CHARACTER_NOT_FOUND', 'Không tìm thấy nhân vật');
 }
