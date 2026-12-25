@@ -2,10 +2,12 @@ import { QUESTS } from './data/quests.js';
 
 /** Tiến độ nhiệm vụ của một nhân vật. store: { list(id), save(id, questId, state) }. */
 export class QuestLog {
-  constructor(characterId, store, quests = QUESTS) {
+  /** isOpened: một bảng của client đã mở chưa; nhiệm vụ đòi dùng bảng nào thì đợi bảng đó mở. */
+  constructor(characterId, store, quests = QUESTS, isOpened = () => true) {
     this.characterId = characterId;
     this.store = store;
     this.quests = quests;
+    this.isOpened = isOpened;
     this.states = store.listByCharacter(characterId);
   }
 
@@ -18,7 +20,7 @@ export class QuestLog {
 
   isDone = (id) => this.#state(id).done;
   /** Đã nhận được nhiệm vụ này, kể cả khi đã làm xong. */
-  isOpen = (quest) => !quest.after || this.isDone(quest.after);
+  isOpen = (quest) => (!quest.after || this.isDone(quest.after)) && (quest.objective.type !== 'do' || this.isOpened(quest.objective.panel));
 
   /** Các nhiệm vụ đang làm: đã mở và chưa nhận thưởng. */
   active() {

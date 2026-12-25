@@ -31,6 +31,7 @@ import { Foster } from './foster.js';
 import { Funds } from './funds.js';
 import { Gates } from './gates.js';
 import { Gestures } from './gestures.js';
+import { Guide } from './guide.js';
 import { Holiday } from './holiday.js';
 import { HokageRoad } from './hokage-road.js';
 import { LoginGifts } from './login-gifts.js';
@@ -52,12 +53,6 @@ import { PERK } from './vip.js';
 import { Wallet } from './wallet.js';
 import { Workshop } from './workshop.js';
 
-// Chỉ mở những bảng server đã phục vụ. Danh sách rỗng làm client báo lỗi.
-// Bảng Nhiệm vụ là nơi nhận thưởng nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước.
-const OPENED_UIS = [
-  UI.FORMATION, UI.PACKET, UI.ROLE, UI.SKILL, UI.TASK, UI.RECRUIT, UI.STRENGTHEN, UI.STORE, UI.SHOP, UI.GEM,
-  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.KEKKEI, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.CLOCK, UI.ESCORT, UI.ESCORT_PATH, UI.RAID, UI.RAID_INFO, UI.RAID_CHEST, UI.GROWTH_FUND, UI.HOLIDAY_FUND, UI.ARENA, UI.ARENA_RANKING, UI.ARENA_STREAK, UI.ARENA_REPORT, UI.CLUB, UI.CLUB_B, UI.CLUB_A, UI.CLUB_S, UI.BONDS, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
-];
 const RESPAWN_MS = 15_000;
 const WAR_HELP = 'ziyuanzhan'; // nút giới thiệu trên bản đồ Đại chiến Nhẫn giả
 const NOTICE_WAIT_MS = 7000;
@@ -201,6 +196,7 @@ export class PlayerSession {
     [C2S.ARENA_FAME]: () => this.arena?.buyFame(),
     [C2S.ARENA_PRIZE]: () => this.arena?.claimPrize(),
     [C2S.ARENA_STREAK]: (data) => this.arena?.claimStreak(data),
+    [C2S.GUIDE_SEEN]: (data) => this.guide?.mark(data),
     [C2S.RAID_FIGHT]: ({ id }) => this.battle || this.raids?.fight(id),
     [C2S.RAID_CHEST]: (data) => this.raids?.claimChest(data),
     [C2S.RAID_SWEEP]: (data) => this.battle || this.raids?.sweep(data),
@@ -296,6 +292,7 @@ export class PlayerSession {
     this.tower = null;
     this.farm = null;
     this.features = null;
+    this.guide = null;
     this.wallet = null;
     this.holiday = null;
     this.funds = null;
@@ -429,11 +426,14 @@ export class PlayerSession {
     }
     this.pendingSex = null;
     this.send([S2C.CREATE_ROLE_OK, {}]);
-    this.#startPlaying();
+    this.#startPlaying(true);
   }
 
-  #startPlaying() {
+  /** isNew: nhân vật vừa tạo xong. */
+  #startPlaying(isNew = false) {
     this.features = new Features(this.character.id);
+    this.guide = new Guide(this);
+    if (isNew) this.guide.begin();
     this.activity = new Activity(this);
     this.road = new HokageRoad(this);
     this.loginGifts = new LoginGifts(this);
@@ -473,8 +473,8 @@ export class PlayerSession {
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
     this.story.campaign.sendWorld();
     this.#sendRole(this.team);
-    const isNew = !this.townPosition && !this.story.log.states.size && this.character.level === 1;
-    if (!isNew) this.enterPlace(TOWN);
+    const atPrologue = !this.townPosition && !this.story.log.states.size && this.character.level === 1;
+    if (!atPrologue) this.enterPlace(TOWN);
     else this.story.visit(PROLOGUE.place, [PROLOGUE.drama], () => this.enterPlace(TOWN));
     this.news = [];
     this.activity.record(DID.LOGIN);
@@ -492,10 +492,11 @@ export class PlayerSession {
     this.#tellNews();
     this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
     if (this.team.owned.size) this.story.happened('recruit'); // có đồng đội từ trước thì nhiệm vụ chiêu mộ coi như xong
+    this.guide.check();
   }
 
   #sendRole(team) {
-    this.send(msg.openedUis(OPENED_UIS));
+    (this.guide ?? new Guide(this)).send();
     this.send(msg.roleInfo(this.character, this.hero, team.members, team.formation, this.game.itemMsg, this.wallet?.status()));
     this.wallet?.send();
     team.inventory.send();
@@ -639,7 +640,9 @@ export class PlayerSession {
   }
 
   #enterStage({ id }) {
-    if (!this.battle) this.story?.enterStage(id);
+    if (this.battle) return;
+    this.guide?.fillFormation();
+    this.story?.enterStage(id);
   }
 
   #sweep(data) {
@@ -741,6 +744,7 @@ export class PlayerSession {
     this.raids?.levelChanged();
     this.funds?.levelChanged();
     this.achievements?.refresh();
+    this.guide?.check();
   }
 
   // ---- Vật phẩm (chi tiết ở inventory.js, workshop.js và shop.js) ----
@@ -749,6 +753,9 @@ export class PlayerSession {
   #gearChanged(wearer) {
     this.team.sendMember(wearer || msg.MAIN_FIGHTER_ID);
   }
+
+  /** Mặc hộ một món, như khi người chơi tự mặc. */
+  wear = (data) => this.#equip(data);
 
   #equip(data) {
     if (!this.team?.inventory.equip(data)) return;

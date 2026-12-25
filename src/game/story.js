@@ -23,7 +23,7 @@ export class Story {
   constructor(session, { quests = questModel, stages = stageModel } = {}) {
     this.session = session;
     this.game = session.game;
-    this.log = new QuestLog(session.character.id, quests);
+    this.log = new QuestLog(session.character.id, quests, undefined, (ui) => session.guide?.isOpen(ui) ?? true);
     this.campaign = new Campaign(session, this.log, stages);
     this.drama = null; // phân cảnh client đang diễn: { id, onEnd }
     this.arrival = null; // việc cần làm khi tới nơi: { place, dramas, onEnd }
@@ -110,6 +110,13 @@ export class Story {
     this.campaign.refresh(); // mở ải trước, để dòng theo dõi của nhiệm vụ mới dẫn đường được
     for (const q of claimed.added) session.send(msg.addTask(this.#task(q), this.game));
     session.refreshNpcs();
+  }
+
+  /** Mở thêm hệ thống: nhận luôn những nhiệm vụ đang chờ hệ thống đó. */
+  systemOpened(open) {
+    const before = new Set(this.log.active());
+    open();
+    for (const q of this.log.active()) if (!before.has(q)) this.session.send(msg.addTask(this.#task(q), this.game));
   }
 
   /** Người chơi vừa làm một việc trong bảng của client, ví dụ 'skill', 'recruit' hoặc 'equip'. */

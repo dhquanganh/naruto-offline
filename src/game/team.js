@@ -267,8 +267,9 @@ export class Team {
     this.store.addNinja(this.character.id, fightid);
     this.#joined(fightid);
     const free = this.formation.indexOf(0);
-    if (free >= 0) this.setFormation({ fightid, pos: free });
+    if (free >= 0 && !this.session.guide?.teachesFormation(fightid)) this.setFormation({ fightid, pos: free });
     this.session.story?.happened('recruit');
+    this.session.guide?.check();
   }
 
   upgrade({ fightid }) {

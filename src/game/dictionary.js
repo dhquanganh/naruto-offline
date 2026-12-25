@@ -120,6 +120,8 @@ export class Dictionary {
     const others = config.replace(new RegExp(`<${NINJA}>[\\s\\S]*?</${NINJA}>\\s*`, 'g'), '');
     tables.delete('config');
     tables.delete('zhaomu');
+    // Bài dạy xếp Ebisu vào đội gắn với một nhiệm vụ của server gốc, bỏ đi thì client mới chịu diễn.
+    if (tables.has('xinshou')) tables.set('xinshou', tables.get('xinshou').replace('task="4022"', ''));
     if (tables.has('notice')) tables.set('notice', this.#withReloadText(tables.get('notice')));
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     const text = [...tables].map(([name, xml]) => `${xml}${name}@`).join('') + others.slice(0, closing(others)) + known.join('');

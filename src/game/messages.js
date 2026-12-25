@@ -85,11 +85,10 @@ export const levelExp = (c) => [
   { id: MAIN_FIGHTER_ID, level: c.level, exp: String(c.exp), maxExp: String(expToNext(c.level)), ft: false },
 ];
 
-// Các màn hướng dẫn của client dẫn tới chức năng chưa có, và khóa bảng cho tới khi làm theo. Báo là đã xem hết.
-const GUIDES_SEEN = [1, 2, 3, 4];
-export const openedUis = (ids) => [
+/** Những bảng đã mở, kèm các bước hướng dẫn đã xem của từng bảng: [[mã bảng, [số thứ tự]]]. */
+export const openedUis = (uis) => [
   S2C.OPENED_UIS,
-  new BinaryWriter().list(ids, (w, id) => w.int(id).list(GUIDES_SEEN, (_, guide) => w.int(guide))).end(),
+  new BinaryWriter().list(uis, (w, [id, seen]) => w.int(id).list(seen, (_, guide) => w.int(guide))).end(),
 ];
 
 export function baseTime(startedAt) {

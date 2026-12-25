@@ -11,7 +11,7 @@ const BOUGHT_SLOTS = 72;
 /** Mã nơi chứa của client. */
 export const PLACE_CODE = { bag: 0, worn: 2, store: 4 };
 
-const guidOf = (entry) => (entry.id ? `item-${entry.id}` : '');
+export const guidOf = (entry) => (entry.id ? `item-${entry.id}` : '');
 export const idOfGuid = (guid) => (/^item-\d+$/.test(guid) ? Number(guid.slice(5)) : 0);
 
 const equipProps = ({ item, level = 0 }) =>

@@ -1,6 +1,7 @@
 import { DID } from './activity.js';
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
+import { UI } from './data/quests.js';
 import * as sceneMsg from './messages.js';
 import { PERK } from './vip.js';
 
@@ -64,7 +65,8 @@ export class Gestures {
     const star = state.stars.length;
     const wanted = state.stars.at(-1)[state.lit];
     const hand = Array.from({ length: HAND }, this.#sign);
-    if (this.random() < GUIDED) hand[Math.floor(this.random() * HAND)] = wanted;
+    const taught = star === 1 && session.guide?.isTeaching(UI.GESTURE, 1); // bài dạy kết ấn khen trúng cả hai lượt đầu
+    if (taught || this.random() < GUIDED) hand[Math.floor(this.random() * HAND)] = wanted;
     state.hand = hand.join('');
     const hit = hand.includes(wanted);
     session.achievements?.streak('gestureHits', hit);

@@ -61,8 +61,8 @@ export async function signIn(username) {
   return c;
 }
 
-/** Tạo nhân vật mới và vào làng. */
-export async function newPlayer(username, name = username, { sex = 0, type = 0 } = {}) {
+/** Tạo nhân vật mới và vào làng. tutorial: giữ hướng dẫn tân thủ; bình thường thì bỏ, để mọi hệ thống mở sẵn. */
+export async function newPlayer(username, name = username, { sex = 0, type = 0, tutorial = false } = {}) {
   const c = await signIn(username);
   await c.expect(S2C.SELECT_SEX);
   c.send(C2S.SELECT_SEX, { sex });
@@ -72,6 +72,10 @@ export async function newPlayer(username, name = username, { sex = 0, type = 0 }
   c.send(C2S.CREATE_ROLE, { playername: name, type });
   await c.expect(S2C.CREATE_ROLE_OK);
   c.role = await c.expect(S2C.ROLE_INFO);
+  if (!tutorial) {
+    server.game.players().find((s) => s.character.name === name).guide.state = null;
+    sql("DELETE FROM character_features WHERE feature = 'guide'").run();
+  }
   assert.equal((await c.json(S2C.SCENE_INFO)).no, 1019);
   await c.expect(S2C.SELF_OBJECT);
   assert.equal((await c.json(S2C.PLAY_DRAMA)).dId, PROLOGUE.drama);
