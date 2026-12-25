@@ -91,8 +91,8 @@ export class BossEvent {
 
   // ---- Lời mời của NPC ----
 
-  /** Gọi khi chọn dòng về sự kiện này trong hội thoại, và khi trả lời tiếp. */
-  talk(npc, command) {
+  /** Gọi khi chọn dòng về sự kiện này trong hội thoại, và khi trả lời tiếp. Trả về câu nói tiếp, không trả gì là hết chuyện. */
+  talk(command) {
     const { session, answers } = this;
     if (session.character.level < OPEN_LEVEL) return session.notify('Chưa đủ cấp', `${this.rules.name} mở từ cấp ${OPEN_LEVEL}.`);
     if (command === answers.enter) return this.enter();
@@ -107,7 +107,7 @@ export class BossEvent {
     const hours = this.windows.map((w) => clock(w.from)).join(', ');
     const tell = open ? `Boss đang ở ${this.rules.name}. Còn ${Math.ceil(this.#left(open.until) / 60)} phút.`
       : `${this.rules.name} mở mỗi ngày lúc ${hours}. ${called ? 'Hôm nay ngươi đã triệu hồi rồi.' : 'Ngươi có thể tự triệu hồi thêm một lần mỗi ngày.'}`;
-    return session.send(sceneMsg.npcDialog(npc, tell, options));
+    return { tell, options };
   }
 
   get #callKey() { return `bossCall:${this.key}`; }
@@ -128,6 +128,7 @@ export class BossEvent {
     const open = this.#window();
     if (!open) return session.notify('Chưa tới giờ', `${this.rules.name} mở lúc ${this.windows.map((w) => clock(w.from)).join(', ')}. Gặp Ibiki ở Làng Lá để tự triệu hồi.`);
     this.#begin(open);
+    this.#achieve('desert');
     return session.enterPlace(this.rules.place);
   }
 
@@ -195,12 +196,23 @@ export class BossEvent {
     return { reward: { exp: Math.round(exp * share), silver: Math.round(silver * share), fame: Math.round(fame * share) }, items: [] };
   }
 
+  /** Các thành tựu về boss chỉ tính ở Hoang mạc. */
+  #achieve(key) {
+    if (this.key !== 'desert' || (key === 'desert' && this.state.joined)) return;
+    if (key === 'desert') {
+      this.state.joined = true;
+      this.#save();
+    }
+    this.session.achievements?.count(key);
+  }
+
   #after(boss, battle) {
     const { session, state } = this;
     const percent = () => (boss.hp / boss.maxHp) * 100;
     const was = percent();
     const [foe] = battle.teams.blue;
     state.damage += boss.hp - foe.hp;
+    if (this.key === 'desert') session.achievements?.best('shukakuDamage', Math.floor((state.damage / boss.maxHp) * 100));
     boss.hp = foe.hp;
     for (const id of Object.keys(state.team)) if (!session.team.has(Number(id))) delete state.team[id];
     for (const f of battle.teams.red) state.team[f.id] = f.hp / f.maxHp;
@@ -227,6 +239,7 @@ export class BossEvent {
       .map(([id, count]) => ({ item: items.get(id), count })).filter((i) => i.item);
     session.reward(rules.reward, found);
     session.send(sceneMsg.awardHint(rules.reward, found, this.game.itemMsg));
+    this.#achieve('shukakuKill');
     session.story.happened('boss');
   }
 
@@ -254,6 +267,7 @@ export class BossEvent {
     if (this.#left(this.state.potionAt) || this.#left(this.state.reviveAt) || !this.#paid(PRICE.POTION)) return;
     Object.assign(this.state, { team: {}, potionAt: this.#time() + POTION_MS });
     this.#save();
+    this.#achieve('bossPotion');
     this.send();
   }
 
@@ -261,6 +275,7 @@ export class BossEvent {
     if (!this.#left(this.state.reviveAt) || !this.#paid(PRICE.REVIVE)) return;
     Object.assign(this.state, { team: {}, reviveAt: 0 });
     this.#save();
+    this.#achieve('revive');
     this.send();
   }
 

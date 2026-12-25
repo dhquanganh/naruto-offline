@@ -14,6 +14,7 @@ import { JADE } from './foster.js';
 import { SEAL_CARD } from './gestures.js';
 import { MAX_LEVEL } from './formulas.js';
 import { INSTANT_CARD, openItem } from './loot.js';
+import { SHIPS } from './data/escort.js';
 import { FRUIT, isContract } from './pets.js';
 import { POTION as TOWER_POTION } from './tower.js';
 import { HIRE_CARD, USABLES, isHireCard } from './usables.js';
@@ -43,7 +44,7 @@ function groupOf(item, name, works) {
 
 /** Mã những vật phẩm dùng để trả giá: chiêu mộ, thăng cấp, rèn, đổi hàng. */
 function spentItems({ recruits, items, sales }, recruitable) {
-  const ids = new Set([JADE, SEAL_CARD, FRUIT, ARENA_POTION, TOWER_POTION, SLOT_KEY]);
+  const ids = new Set([...SHIPS.map((s) => s.item), JADE, SEAL_CARD, FRUIT, ARENA_POTION, TOWER_POTION, SLOT_KEY]);
   for (const r of recruits.values()) if (recruitable.canUse(r.id)) for (const i of r.items) ids.add(i.id);
   for (const { materials } of items.values()) for (const m of materials ?? []) ids.add(m.id);
   for (const { currency } of Object.values(sales).flat()) if (currency < 0) ids.add(-currency);

@@ -2,8 +2,8 @@ import { S2C } from './commands.js';
 import { today } from './features.js';
 import { awardHint, awardObject } from './messages.js';
 
-/** Cột evt của bảng huoyuedu.xml; từ 101 là việc chỉ Con đường Hokage đếm. Những việc cần người chơi khác (bang chiến, cướp bóc...) không có ở đây. */
-export const DID = { LOGIN: 1, STRENGTHEN: 2, VIGOUR: 3, CAT: 4, GESTURE: 5, FOSTER: 6, ARENA: 7, GATE: 9, ELITE: 12, EXPEDITION: 13, BOSS: 14, FARM: 15, RECRUIT: 16, TOWER: 19, TOWER_TOP: 20, WASH: 101, TRANSFORM: 102, PET: 103 };
+/** Cột evt của bảng huoyuedu.xml; từ 101 là việc chỉ Con đường Hokage đếm. Những việc cần người chơi khác (bang chiến...) không có ở đây. */
+export const DID = { LOGIN: 1, STRENGTHEN: 2, VIGOUR: 3, CAT: 4, GESTURE: 5, FOSTER: 6, ARENA: 7, GATE: 9, ESCORT: 10, ROB: 11, ELITE: 12, EXPEDITION: 13, BOSS: 14, FARM: 15, RECRUIT: 16, TOWER: 19, TOWER_TOP: 20, WASH: 101, TRANSFORM: 102, PET: 103 };
 
 const ITEM = { SCROLL_B: 250_501, SCROLL_A: 250_502, GEMS: 250_101, FEATHER: 250_013, JADE: 110_001, GOLD_CHEST: 250_040, SILVER_CHEST: 250_041, CARD_B: 250_120, CARD_A: 250_121, CARD_S: 250_122, SEAL: 250_017 };
 /** Mốc điểm tiên phong trong ngày và quà. ƯỚC LƯỢNG: bảng quà gốc chỉ có trên server của nhà phát hành. */

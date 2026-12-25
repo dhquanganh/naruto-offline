@@ -115,6 +115,7 @@ export class Transform {
       }
     }
     this.#wear(evolved ? form.upgradeBoost : form.boost);
+    this.session.achievements?.collect('forms', app);
   }
 
   #wear(boost) {
@@ -145,6 +146,7 @@ export class Transform {
     this.#save();
     this.session.send(msg.transformEvolved(appr));
     this.#wear(form.upgradeBoost);
+    this.session.achievements?.refresh();
   }
 
   useFormSkills({ useskill }) {

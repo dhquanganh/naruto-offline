@@ -23,9 +23,22 @@ const regionOf = (res) => (res > 2000 && res <= 2030 ? 1001 : res > 2030 && res 
 const SIMILAR_BACKGROUND = { 42: 48 };
 const PLAIN_BACKGROUND = 7;
 
+const backgroundExists = (resourceDir, id) => access(path.join(resourceDir, 'ui/dialog/fightui/background', `${id}.jpg`)).then(() => true, () => false);
+
+/** Bảng phó bản ẩn nhắc tới vài hình nền không có trong file game: những màn đó dùng lại cảnh của màn trước. */
+export async function fixRaidBackgrounds(resourceDir, raids) {
+  for (const sections of raids.flatMap((c) => c.difficulties)) {
+    let last = PLAIN_BACKGROUND;
+    for (const section of sections) {
+      if (await backgroundExists(resourceDir, section.background)) last = section.background;
+      else section.background = last;
+    }
+  }
+}
+
 /** Số hình nền trận đấu. Client treo ở màn hình đen nếu hình không có. */
 export async function backgroundOf(resourceDir, res) {
-  const exists = (id) => access(path.join(resourceDir, 'ui/dialog/fightui/background', `${id}.jpg`)).then(() => true, () => false);
+  const exists = (id) => backgroundExists(resourceDir, id);
   for (const id of [res, SIMILAR_BACKGROUND[res] ?? regionOf(res)]) if (id && (await exists(id))) return id;
   return PLAIN_BACKGROUND;
 }

@@ -73,6 +73,11 @@ export class Gates {
     return bonus;
   }
 
+  /** Bậc cao nhất trong mọi cổng của cả đội, tính như client hiện (từ 1); 0 là chưa mở cổng nào. */
+  get topRank() {
+    return Math.max(0, ...Object.values(this.state.gates).flatMap((own) => Object.values(own).map(([rank]) => rank + 1)));
+  }
+
   /** Tám cổng của một người, đúng thứ tự client cần. left: còn mở thêm được mấy cổng. */
   describe(id) {
     const own = this.#gatesOf(id);
@@ -93,6 +98,7 @@ export class Gates {
     this.session.send(msg.gatesChanged(id, this.describe(id)));
     this.sendResources();
     this.session.team.sendMember(id);
+    this.session.achievements?.refresh();
   }
 
   #gate(fightid, pos) {
@@ -144,10 +150,21 @@ export class Gates {
     if (index === 0 && this.#free) this.features.use('refine');
     else if (!this.session.team.pay({ silver: refiner.price })) return false;
     this.state.serial += 1;
-    crystals.push({ id: this.state.serial, item: draw(refiner.odds, this.random) });
+    const item = draw(refiner.odds, this.random);
+    crystals.push({ id: this.state.serial, item });
+    this.#record(item);
     if (index) refiners[index] = false;
     if (this.random() < refiner.next) refiners[index + 1] = true;
     return true;
+  }
+
+  #record(item) {
+    const { achievements } = this.session;
+    achievements?.collect('crystalKinds', item);
+    if (item === BROKEN) achievements?.count('crystalBroken');
+    if (item !== S) return;
+    this.features.use('crystalS');
+    achievements?.best('crystalS', this.features.used('crystalS'));
   }
 
   refine({ npcid }) {

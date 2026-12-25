@@ -111,7 +111,10 @@ export class Wallet {
     if (!this.session.team.pay({ gold: catPrice(used) })) return this.session.notify('Không đủ nguyên bảo', `Cần ${catPrice(used)} nguyên bảo hoặc phiếu.`);
     this.features.use('cat');
     this.session.activity?.record(DID.CAT);
-    addReward(this.character, { silver: catSilver(this.character.level, used) });
+    this.session.achievements?.count('cat');
+    const reward = { silver: catSilver(this.character.level, used) };
+    addReward(this.character, reward);
+    this.session.achievements?.earned(reward);
     this.session.team.sendWallet();
   }
 

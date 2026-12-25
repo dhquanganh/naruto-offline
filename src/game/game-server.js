@@ -4,7 +4,7 @@ import { FrameReader, encodeFrame } from './codec.js';
 import { Portraits } from './art/portraits.js';
 import { Icons, buildCatalog } from './catalog.js';
 import { S2C } from './commands.js';
-import { backgroundOf, loadMap } from './data/maps.js';
+import { backgroundOf, fixRaidBackgrounds, loadMap } from './data/maps.js';
 import { ArenaBots } from './arena-bots.js';
 import { ArtLibrary } from './data/art.js';
 import { loadGameData } from './data/tables.js';
@@ -100,6 +100,7 @@ export class GameServer {
       ...[...Object.entries(PLACES), ...Object.entries(EXPEDITION_PLACES), ...Object.entries(BOSS_PLACES), ...stages].map(async ([key, place]) => [key, { ...place, key, map: await mapOf(place.res) }]),
     ]);
     await Promise.all(data.tower.map(async (floor) => { floor.background = String(await backgroundOf(resourceDir, floor.scene)); }));
+    await fixRaidBackgrounds(resourceDir, data.raids);
     return new GameServer({ data, resourceDir, places: new Map(places), ...options });
   }
 

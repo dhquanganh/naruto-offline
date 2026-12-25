@@ -2,8 +2,8 @@
 
 Server chơi một mình, chạy trên máy cá nhân, cho launcher Naruto Infinity: Node.js, Express 5, SQLite, kiến trúc MVC.
 
-**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, 11 phó bản tinh anh, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, nguyên bảo và VIP, tinh lực, 7 chiến dịch, boss Hoang mạc và Akatsuki, đấu trường 500 bot, tháp 100 tầng, bát môn, biến hình, linh thú, nông trại, ràng buộc, kết ấn, bồi dưỡng, rút thẻ, việc và quà hằng ngày, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
-**Chưa có:** hộ tống tìm kho báu, phó bản ẩn, thành tựu, quỹ trưởng thành và các sự kiện theo ngày lễ. **Không làm được một mình:** bang hội, bang chiến, đấu liên server, bạn bè. Bấm vào những chỗ này sẽ không có phản hồi.
+**Chơi được:** đăng ký, chọn giới tính và hệ phái, vào Làng Lá, đi hết cốt truyện 18 chương với 223 ải và phân cảnh gốc, 11 phó bản tinh anh, chiêu mộ và thăng cấp đồng đội, xếp đội hình 3 người, nâng kỹ năng và cấm thuật, mặc và cường hóa trang bị, khảm ngọc, mua bán ở cửa hàng, nguyên bảo và VIP, tinh lực, 7 chiến dịch, boss Hoang mạc và Akatsuki, phó bản ẩn 8 chương, Đại hải trình (hộ tống tìm kho báu), 96 thành tựu, đấu trường 500 bot, tháp 100 tầng, bát môn, biến hình, linh thú, nông trại, ràng buộc, kết ấn, bồi dưỡng, rút thẻ, việc và quà hằng ngày, đánh bằng đòn thường, kỹ năng hoặc auto, lên cấp, thoát ra vào lại vẫn còn.
+**Chưa có:** quỹ trưởng thành và các sự kiện theo ngày lễ. **Không làm được một mình:** bang hội, bang chiến, đấu liên server, bạn bè. Bấm vào những chỗ này sẽ không có phản hồi.
 
 ## Chơi trên Windows
 
@@ -99,6 +99,8 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 - **Chiến dịch** (cấp 40 trở lên): 7 chiến dịch, mỗi cái ba độ khó. Cả đội dùng chung một ống máu trong ngày; nói chuyện với Kakashi để sang bản đồ kế tiếp. Qua xong được chấm điểm và lật thẻ: hàng đầu miễn phí, hàng hai cho VIP, hàng ba tốn nguyên bảo. VIP 4 được càn quét.
 - **Boss** (cấp 30): bấm **biểu tượng đồng hồ** ở góc trên bên phải để xem giờ và vào. *Hoang mạc Lục Đạo* mở lúc 6, 9, 12 và 18 giờ, boss là Shukaku. *Akatsuki* mở lúc 2, 4, 7, 14, 17 và 19 giờ, mỗi lần một cặp khác nhau. Mỗi lần 30 phút, theo giờ máy. Ngoài giờ thì nhờ Ibiki ở Làng Lá triệu hồi, mỗi loại một lần mỗi ngày. Máu boss và máu đội giữ nguyên giữa các trận, thua vẫn có thưởng theo sát thương. Shukaku rơi tinh linh Vĩ thú; Akatsuki rơi thẻ biến hình của chính họ, Tsu và *Mặt nạ biến thân* (10 cái đổi một thẻ biến hình hiếm).
 - **Đấu trường** (cấp 20): bảng 500 tài khoản bot, bấm biểu tượng đấu trường hoặc mục *Điểm Đấu trường* trong bảng đồng hồ. Bot mặc đồ, có bát môn, linh thú, biến hình như người chơi. Càng lên cao cấp và sức càng lớn; mười người đầu cấp 120, đã nâng tối đa mọi thứ và còn mạnh hơn mức đó. Thắng được điểm, thua mất điểm; máu đội giữ lại giữa các trận, mỗi phút hồi 1%. Danh hiệu cộng chỉ số cho cả đội, thưởng hạng chốt lúc 0 giờ. Vắng mặt lâu thì có bot tới thách đấu, xem trong chiến báo.
+- **Phó bản ẩn** (cấp 31): biểu tượng *Daily system* > *Phó bản*. 8 chương truyện bên lề, tối đa 4 độ khó, tổng cộng 414 màn, quái dùng đúng chỉ số trong bảng của game. Màn mở lần lượt; từ chương 3 còn đòi cấp 50, 60... tới 100. Mỗi trận 5 thể lực, chấm tối đa 5 sao; đủ 5 sao thì càn quét được, đủ sao cả độ khó thì mở rương. Độ khó cao rơi lệnh thuyền xịn hơn, thêm thẻ ấn chú, Tsu và Tinh túy vĩ thú. Lần đầu qua màn được hết các món. Từ chương 6 trở đi cần đồ tốt mới qua nổi.
+- **Đại hải trình** (cấp 41): *Daily system* > *Đại hải trình*. Chọn tuyến và lệnh thuyền (mua ở Cửa hàng, trang Đạo cụ, hoặc nhặt trong Phó bản ẩn), thuyền đi 5 tới 13 phút rồi về với bạc và uy danh. Lệnh và kho báu nhặt dọc đường càng quý thì thưởng càng lớn. Bot có thể chặn cướp, hai đội tự đánh, thua mất 20% hàng, tối đa hai lần; thoát game thì thuyền vẫn chạy. Bấm vào thuyền của bot để cướp lại, 8 lượt mỗi ngày.
 - **Tháp Lãng Quên** (cấp 50): 100 tầng, quái và đồ rơi đúng bảng của game. Thua mất 20% máu tháp. Mỗi ngày đặt lại miễn phí một lần. VIP 3 được tự động leo những tầng từng qua.
 
 ## Tăng sức cho đội
@@ -116,6 +118,12 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 
 Bấm biểu tượng *Hoạt động* ở góc trên bên phải: **Con đường Hokage** (làm việc, nhận sao, mở hộp), **điểm tiên phong** và **điểm danh** tháng. Cạnh đó là **quà online** và **quà bảy ngày đầu**. Mọi thứ tính theo ngày trên đồng hồ máy.
 
+## Thành tựu
+
+Mở từ cấp 10. Client đã bỏ bảng thành tựu, nên chúng hiện ở nhánh thứ ba của bảng *Nhiệm vụ* và ở cuối khung theo dõi, ghi là *[Sự kiện]*: các mục đã xong chờ nhận, cộng thêm mỗi nhóm một mục sắp xong nhất. Muốn xem đủ 96 mục và nhận hết một lượt thì gặp Iruka ở Làng Lá.
+
+Danh sách, mốc và phần thưởng lấy từ bảng `chengjiu.xml` của game. Đã bỏ 17 mục cần người chơi khác hoặc hệ thống không còn trong client. Kinh nghiệm mỗi mục tối đa bằng nửa cấp, vì mức gốc bằng nhiều cấp ở bản này. Số lần được đếm từ lúc cập nhật; cấp, đồng đội, ngọc, cổng... thì tính theo những gì đang có.
+
 ## Trang bị, cửa hàng và vật phẩm
 
 - **Mặc đồ:** mở *Role* và *Bag* rồi bấm đúp vào món đồ. Chọn đồng đội ở cột phải bảng Nhân vật để mặc cho người đó. Mặc đủ số món cùng bộ thì có thêm máu, chakra và tấn công.
@@ -127,7 +135,7 @@ Bấm biểu tượng *Hoạt động* ở góc trên bên phải: **Con đườ
 - **Bùa tăng sức:** bấm đúp để dùng, có tác dụng với cả đội trong thời gian ghi trên bùa, thoát game vẫn tính giờ.
 - **Bãi luyện tập và các ải** rơi trang bị, rương, ngọc; từ cấp 60 có thêm mảnh trang bị, gom đủ thì tự ghép. Tsu (cấp 50), Thiên địa ngọc bài (60), Tinh túy lục đạo (65) và Tinh túy vĩ thú (85) trận nào cũng có.
 - **Gói Ninja** có sẵn trong túi: mỗi mốc cấp mở được một gói.
-- **Vật phẩm đặc biệt:** mì ramen, thẻ ngẫu nhiên, thẻ thuê nhẫn giả một ngày, hộp may mắn, gói biến hình... khai báo trong `usables.js`. Trong 2.188 mã vật phẩm của game có 1.672 mã dùng được. Phần còn lại chủ yếu là biểu tượng để hiện phần thưởng, và vật phẩm đổi quà của những sự kiện mà luật chỉ có trên server gốc.
+- **Vật phẩm đặc biệt:** mì ramen, thẻ ngẫu nhiên, thẻ thuê nhẫn giả một ngày, hộp may mắn, gói biến hình... khai báo trong `usables.js`. Trong 2.188 mã vật phẩm của game có 1.673 mã dùng được. Phần còn lại chủ yếu là biểu tượng để hiện phần thưởng, và vật phẩm đổi quà của những sự kiện mà luật chỉ có trên server gốc.
 - Túi 108 ô, kho 162 ô. Túi đầy thì đồ mới vào kho.
 
 Kỹ năng, buff, trang bị, ngọc, điều kiện chiêu mộ đọc thẳng từ bảng dữ liệu của game. Bảng đó không có công thức sát thương, giá nâng kỹ năng, giá cường hóa và tỉ lệ rơi đồ, nên các số này do bản offline tự đặt: sửa trong `formulas.js`, `pace.js` (thưởng cốt truyện), `skill-book.js`, `equipment.js`, `shop.js` và `loot.js`.
@@ -161,6 +169,9 @@ src/
     features.js         nơi các hệ thống nhỏ cất trạng thái, và đếm lượt trong ngày
     expedition.js       chiến dịch; boss.js là boss thế giới; tower.js là tháp lãng quên
     arena.js            đấu trường; arena-bots.js dựng 500 bot, danh sách tên và mốc thưởng ở data/arena.js
+    raid.js             phó bản ẩn; phần thưởng ở data/raids.js
+    escort.js           Đại hải trình; tuyến, đảo và mức thưởng ở data/escort.js
+    achievements.js     thành tựu; danh sách ở data/achievements.js
     gates.js            bát môn và luyện tinh thể; transform.js là biến hình; pets.js là linh thú; farm.js là nông trại
     bonds.js            ràng buộc; foster.js là bồi dưỡng; gestures.js là kết ấn; club.js là câu lạc bộ rút thẻ
     activity.js         điểm tiên phong, điểm danh; hokage-road.js là việc hằng ngày; login-gifts.js là quà đăng nhập và online
@@ -241,6 +252,8 @@ npm run user -- full-ninja <tên>
 - Nhiệm vụ có thưởng uy danh làm client không đọc được cả danh sách nhiệm vụ (lỗi trong `Task.GetTaskOtherPrize`), nên uy danh chỉ nằm trong rương ải.
 - Phân cảnh có `AttackMonster` tự gọi trận đấu với quái mang mã đội đó (`DRAMA_TEAMS` trong `story.js`). Server mà từ chối trận này thì client kẹt trong phân cảnh.
 - Trận đấu treo ở màn hình đen nếu thiếu hình nền. Bản đồ không có hình nền riêng thì `data/maps.js` chọn cảnh giống nhất.
+- Đừng gửi `CLOSE_NPC_DIALOG` rồi mới gửi câu nói tiếp: đóng hộp thoại là client quên NPC đang nói và bỏ qua câu sau. Khung hội thoại chỉ hiện ba dòng lời nói và ba dòng lựa chọn.
+- Bảng Đại hải trình giữ chung giờ đến cho mọi thuyền trên cùng tuyến, nên mỗi tuyến chỉ có một thuyền, và phải gửi lại tuyến trước mỗi lần gửi thuyền.
 - Mã nhiệm vụ và mã ải được lưu trong database, đừng đổi mã đã phát hành.
 - Khi đổi bản đồ phải báo từng NPC và quái biến mất, client không tự dọn.
 - Trận nào cũng phải gửi gói phần thưởng trước kết quả, kể cả khi thua, nếu không client kẹt ở màn hình K.O.

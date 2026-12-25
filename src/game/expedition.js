@@ -10,6 +10,7 @@ import { S2C } from './commands.js';
 import { PERK } from './vip.js';
 
 const FEATURE = 'expedition';
+const GREAT_SCORE = 80; // thang 100, đủ cho hạng cao gần nhất
 const FULL = 10_000; // máu chiến dịch tính trên 10.000
 const BASE_HP = 5000;
 const HP_BY_RANK = { 3: 200, 4: 500, 5: 1000, 6: 2500, 7: 2500, 8: 2500 }; // đồng đội hạng C, B, A, S trở lên
@@ -233,6 +234,7 @@ export class Expeditions {
     session.send(msg.expeditionPassed({ grade: 3 + Math.min(4, Math.floor(score / 20)), score, exp, bonusExp, reward, items, first }, this.game.itemMsg));
     for (const opened of this.#openKeys().filter((k) => !wasOpen.includes(k))) session.send(msg.expeditionUnlocked(...opened.split('-').map(Number)));
     this.cards = { rows: cardPrizes({ level: e.level, expedition: e.id, difficulty: level }, this.game.data, this.random), flipped: [] };
+    if (score >= GREAT_SCORE) session.achievements?.count('greatExpedition');
     session.story.happened('expedition');
     session.activity?.record(DID.EXPEDITION, { target: e.id });
   }

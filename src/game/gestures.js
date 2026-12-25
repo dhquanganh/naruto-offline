@@ -66,7 +66,10 @@ export class Gestures {
     const hand = Array.from({ length: HAND }, this.#sign);
     if (this.random() < GUIDED) hand[Math.floor(this.random() * HAND)] = wanted;
     state.hand = hand.join('');
-    if (hand.includes(wanted)) {
+    const hit = hand.includes(wanted);
+    session.achievements?.streak('gestureHits', hit);
+    if (!hit) session.achievements?.count('gestureMiss');
+    if (hit) {
       state.lit += 1;
       const done = state.lit > star;
       this.#reward(hitArcana(star) + (done ? starArcana(star) : 0));
@@ -85,6 +88,7 @@ export class Gestures {
   }
 
   #starDone(star) {
+    this.session.achievements?.count(`gesture:${star}`);
     if (star < STARS) {
       this.state.stars.push(this.#newStar(star + 1));
       this.state.lit = 0;

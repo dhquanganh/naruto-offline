@@ -154,7 +154,7 @@ export class Team {
   // ---- Chiêu mộ và thăng cấp ----
 
   /** Số đồng đội từ hạng C, B, A, S trở lên. */
-  #countByRank() {
+  countByRank() {
     const ranks = [...this.owned].map((id) => this.#record(id).rank);
     return [3, 4, 5, RANK_S].map((rank) => ranks.filter((r) => r >= rank).length);
   }
@@ -193,13 +193,13 @@ export class Team {
     const available = listed.map((id) => entry(id, false));
     const upgraded = mates.filter((n) => n.next).map((n) => entry(n.next, false));
     this.session.send(teamMsg.ninjaCatalog([...mates, ...upgraded, ...available]));
-    this.session.send(teamMsg.recruitList(this.#countByRank(), [entry(MAIN, true), ...mates, ...available], this.session.club?.waits()));
+    this.session.send(teamMsg.recruitList(this.countByRank(), [entry(MAIN, true), ...mates, ...available], this.session.club?.waits()));
   }
 
   /** Trừ mọi thứ mà bảng dữ liệu yêu cầu. Trả về false nếu chưa đủ điều kiện. */
   #payFor(id) {
     const need = this.game.data.recruits.get(id);
-    const ranks = this.#countByRank();
+    const ranks = this.countByRank();
     if (!need || this.character.level < need.level || !this.#hasUnlocked(id)) return false;
     if (Object.entries(need.owned).some(([rank, count]) => ranks[rank - 3] < count)) return false;
     if (!need.requires.every((r) => [...this.owned].some((id) => this.game.recruitable.covers(id, r)))) return false;

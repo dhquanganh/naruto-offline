@@ -122,6 +122,7 @@ export class Campaign {
   clear(place, stars) {
     const { stage } = place;
     const best = this.starsOf(stage.id);
+    this.session.achievements?.count(`stage:${stage.id}`);
     const reward = clearReward(levelOf(place.foes), { boss: stage.boss, first: !best });
     const items = this.#loot(place, !best);
     if (stars > best) {
@@ -198,6 +199,7 @@ export class Campaign {
       const items = sell ? loot.filter(({ item }) => !(item.type === ITEM.EQUIP && item.tier === CHEAP_TIER)) : loot;
       pass.silver += loot.filter((l) => !items.includes(l)).reduce((sum, { item, count: n }) => sum + resalePrice(item) * n, 0);
       session.wallet.spendVigour();
+      session.achievements?.count(`stage:${id}`);
       session.gain(fight);
       const fits = session.gain(pass, items);
       session.send(msg.award(fight, [], this.game.itemMsg));

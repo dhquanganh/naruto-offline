@@ -39,7 +39,7 @@ describe('con đường Hokage', () => {
     r.record(DID.VIGOUR, { amount: 395 });
     r.claim({ taskid: 11 });
     r.record(DID.VIGOUR, { amount: 5 });
-    for (const taskid of [11, 12, 52]) r.claim({ taskid });
+    for (const taskid of [11, 12, 57]) r.claim({ taskid });
     assert.deepEqual(rewards.map(({ items, ...money }) => money), [{ transform: 7 }, { exp: 500 }]);
   });
 
@@ -55,7 +55,7 @@ describe('con đường Hokage', () => {
     const c = await newPlayer('naruto');
     c.send(C2S.ROAD);
     const r = new Reader(await c.expect(S2C.ROAD));
-    assert.equal(r.int(), 3); // việc 52 cần người chơi khác
+    assert.equal(r.int(), 3); // việc 57 cần người chơi khác
     assert.deepEqual([r.int(), r.int(), r.int(), r.int()], [3, 0, 1, 2]);
     c.send(C2S.GESTURE_ROLL);
     const task = new Reader(await c.expect(S2C.ROAD_TASK));

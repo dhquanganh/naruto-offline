@@ -10,12 +10,14 @@ import { cellCenter } from './data/maps.js';
 import { UI } from './data/quests.js';
 import { ITEM } from './data/tables.js';
 import { PROLOGUE, TOWN } from './data/world.js';
+import { Achievements } from './achievements.js';
 import { Activity, DID } from './activity.js';
 import { Bonds } from './bonds.js';
 import { Arena } from './arena.js';
 import { BossEvent } from './boss.js';
 import { Club } from './club.js';
 import { EliteTrials } from './elite.js';
+import { Escort } from './escort.js';
 import { Expeditions } from './expedition.js';
 import { Features } from './features.js';
 import { Farm } from './farm.js';
@@ -32,6 +34,7 @@ import { monsterReward, sparringStats, stageStats } from './formulas.js';
 import { loadoutOf } from './loadout.js';
 import * as msg from './messages.js';
 import { INSTANT_CARD, openItem, sparringLoot } from './loot.js';
+import { HiddenRaids } from './raid.js';
 import { Shop } from './shop.js';
 import { Story } from './story.js';
 import { Team } from './team.js';
@@ -43,7 +46,7 @@ import { Workshop } from './workshop.js';
 // Bảng Nhiệm vụ là nơi nhận thưởng nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước.
 const OPENED_UIS = [
   UI.FORMATION, UI.PACKET, UI.ROLE, UI.SKILL, UI.TASK, UI.RECRUIT, UI.STRENGTHEN, UI.STORE, UI.SHOP, UI.GEM,
-  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.CLOCK, UI.ARENA, UI.ARENA_RANKING, UI.ARENA_STREAK, UI.ARENA_REPORT, UI.CLUB, UI.CLUB_B, UI.CLUB_A, UI.CLUB_S, UI.BONDS, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
+  UI.ELITE, UI.EXPEDITION, UI.GATES, UI.FURNACE, UI.TRANSFORM, UI.GESTURE, UI.FOSTER, UI.ACTIVITY, UI.CLOCK, UI.ESCORT, UI.ESCORT_PATH, UI.RAID, UI.RAID_INFO, UI.RAID_CHEST, UI.ARENA, UI.ARENA_RANKING, UI.ARENA_STREAK, UI.ARENA_REPORT, UI.CLUB, UI.CLUB_B, UI.CLUB_A, UI.CLUB_S, UI.BONDS, UI.FARM, UI.PET, UI.PET_BAG, UI.TOWER, UI.LOGIN_WEEK, UI.ONLINE_GIFT, UI.FORTUNE_CAT, UI.VIP, UI.VIP_PRIZE, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST,
 ];
 const RESPAWN_MS = 15_000;
 const NOTICE_WAIT_MS = 7000;
@@ -169,6 +172,18 @@ export class PlayerSession {
     [C2S.ARENA_FAME]: () => this.arena?.buyFame(),
     [C2S.ARENA_PRIZE]: () => this.arena?.claimPrize(),
     [C2S.ARENA_STREAK]: (data) => this.arena?.claimStreak(data),
+    [C2S.RAID_FIGHT]: ({ id }) => this.battle || this.raids?.fight(id),
+    [C2S.RAID_CHEST]: (data) => this.raids?.claimChest(data),
+    [C2S.RAID_SWEEP]: (data) => this.battle || this.raids?.sweep(data),
+    [C2S.RAID_SWEEP_STOP]: () => {},
+    [C2S.RAID_SWEEP_FASTER]: () => {},
+    [C2S.ESCORT_POLL]: () => {}, // bản cũ của gói mở bảng, client vẫn gửi theo giờ
+    [C2S.ESCORT_OPEN]: () => this.escort?.open(),
+    [C2S.ESCORT_CLOSE]: () => this.escort?.close(),
+    [C2S.ESCORT_START]: (data) => this.battle || this.escort?.start(data),
+    [C2S.ESCORT_FINISH]: () => this.escort?.finishNow(),
+    [C2S.ESCORT_END_WAIT]: () => this.escort?.finishNow(),
+    [C2S.ESCORT_ROB]: (data) => this.battle || this.escort?.rob(data),
     [C2S.TRANSFORMS]: () => this.transform?.send(),
     [C2S.TRANSFORM_BUY]: () => this.transform?.buyPoints(),
     [C2S.TRANSFORM_TRAIN]: () => this.transform?.train(),
@@ -237,6 +252,9 @@ export class PlayerSession {
     this.desert = null;
     this.akatsuki = null;
     this.arena = null;
+    this.raids = null;
+    this.escort = null;
+    this.achievements = null;
     this.tower = null;
     this.farm = null;
     this.features = null;
@@ -389,7 +407,10 @@ export class PlayerSession {
     this.akatsuki = new BossEvent(this, 'akatsuki');
     this.arena = new Arena(this);
     this.tower = new Tower(this);
+    this.raids = new HiddenRaids(this);
+    this.escort = new Escort(this);
     this.farm = new Farm(this);
+    this.achievements = new Achievements(this);
     const { inventory, pay } = this.team;
     this.shop = new Shop({ session: this, inventory, pay });
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
@@ -403,6 +424,8 @@ export class PlayerSession {
     this.desert.watch();
     this.akatsuki.watch();
     this.arena.catchUp();
+    this.raids.send();
+    this.escort.resume();
     this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
     if (this.team.owned.size) this.story.happened('recruit'); // có đồng đội từ trước thì nhiệm vụ chiêu mộ coi như xong
   }
@@ -573,7 +596,9 @@ export class PlayerSession {
   }
 
   #claimQuest({ id }) {
-    if (!this.battle) this.story?.claim(id);
+    if (this.battle) return;
+    if (this.achievements?.owns(id)) this.achievements.claim(id);
+    else this.story?.claim(id);
   }
 
   #callFunction({ guide }) {
@@ -593,6 +618,7 @@ export class PlayerSession {
   /** Cộng thưởng mà chưa báo thanh trạng thái. Trả về false nếu có món bị mất vì hết chỗ. */
   gain(reward, items = []) {
     characterService.addReward(this.character, reward);
+    this.achievements?.earned(reward);
     if (reward.gateChakra || reward.gateShards) this.gates.gain({ chakra: reward.gateChakra, shards: reward.gateShards });
     if (reward.vigour) this.wallet.addVigour(reward.vigour);
     if (reward.vipExp) this.wallet.addVipExp(reward.vipExp);
@@ -609,6 +635,8 @@ export class PlayerSession {
   sendProgress() {
     this.send(msg.levelExp(this.character));
     this.team.refresh();
+    this.raids?.levelChanged();
+    this.achievements?.refresh();
   }
 
   // ---- Vật phẩm (chi tiết ở inventory.js, workshop.js và shop.js) ----
@@ -806,6 +834,7 @@ export class PlayerSession {
     });
     this.battle = new Battle({ red: this.team.battleSpecs().map(red).filter(Boolean), blue, arts: this.team.battleArts(), data: this.game.data, maxTurns });
     Object.assign(this.battle, { spoils, won, lost, always, award });
+    for (const size of [2, 3]) if (this.battle.teams.red.length >= size) this.achievements?.best(`squad:${size}`, 1);
     const { id, name, level } = this.character;
     this.send([
       S2C.BATTLE_DATA,

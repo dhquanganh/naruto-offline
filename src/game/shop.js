@@ -24,6 +24,12 @@ const GOODS = [
   { id: 250_040, price: 240, currency: 'gold' },
   { id: 250_101, price: 120, currency: 'gold' },
   { id: 250_106, price: 360, currency: 'gold' },
+  // Lệnh thuyền của Đại hải trình.
+  { id: 119_747, price: 5000, currency: 'silver' },
+  { id: 119_748, price: 40_000, currency: 'silver' },
+  { id: 119_749, price: 10, currency: 'gold' },
+  { id: 119_750, price: 30, currency: 'gold' },
+  { id: 119_751, price: 80, currency: 'gold' },
 ];
 /** Thẻ mà bảng hàng của game không bán ở đâu: giá bằng số thẻ, theo hạng của nhẫn giả. */
 const CARD_PRICE = { 3: 20, 4: 100, 5: 300, 6: 600, 7: 2000, 8: 4000 };

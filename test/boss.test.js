@@ -66,15 +66,29 @@ describe('boss thế giới', () => {
   it('ngoài giờ được tự triệu hồi mỗi sự kiện một lần mỗi ngày; chưa đủ cấp thì không', () => {
     const s = session();
     const [desert, akatsuki] = ['desert', 'akatsuki'].map((key) => new BossEvent(s, key, { now: at(11, 0) }));
-    desert.talk({ uid: 1 }, '@call_desert');
-    assert.match(s.dialogs[0].options, /@desert_call/);
+    assert.ok(desert.talk('@call_desert').options.some((o) => o.command === '@desert_call'));
     desert.summon();
     desert.summon();
     akatsuki.summon();
     assert.deepEqual(s.places, ['desert', 'hideout']);
     const low = session(29);
-    new BossEvent(low, 'desert', { now: at(9, 10) }).talk({ uid: 1 }, '@desert_enter');
+    new BossEvent(low, 'desert', { now: at(9, 10) }).talk('@desert_enter');
     assert.deepEqual([low.places, low.notices.length], [[], 1]);
+  });
+
+  it('Ibiki nói tiếp mà không đóng hộp thoại, vì đóng rồi thì client bỏ qua câu sau', async () => {
+    const c = await player();
+    const { uid } = c.npcs[NPC.IBIKI];
+    const say = (command) => c.send(C2S.CLICK_NPC, { id: uid, command, input: '' });
+    const since = c.history.length;
+    say('@main');
+    say('@call_desert');
+    await c.json(S2C.NPC_DIALOG);
+    await c.json(S2C.NPC_DIALOG);
+    const closes = () => c.history.slice(since).filter((m) => m.cmd === S2C.CLOSE_NPC_DIALOG).length;
+    assert.equal(closes(), 0);
+    say('@close');
+    await c.expect(S2C.CLOSE_NPC_DIALOG);
   });
 
   it('hoang mạc là Shukaku, Akatsuki là cặp ghi trong lịch, đều theo cấp người chơi', () => {

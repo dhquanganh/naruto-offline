@@ -1,5 +1,6 @@
 import net from 'node:net';
 import { inflateSync } from 'node:zlib';
+import { S2C } from '../src/game/commands.js';
 
 /** Client giả: đọc gói tin theo đúng cách client Flash đọc. */
 export class GameClient {
@@ -24,7 +25,7 @@ export class GameClient {
       const length = this.#buffer.readInt16LE(2);
       const body = this.#buffer.subarray(5, length);
       const packet = { cmd: this.#buffer.readInt16LE(0), body: this.#buffer[4] ? inflateSync(body) : body };
-      this.inbox.push(packet);
+      if (!isAchievement(packet)) this.inbox.push(packet);
       this.history.push(packet);
       this.#buffer = this.#buffer.subarray(length);
     }
@@ -57,6 +58,13 @@ export class GameClient {
 
   json = async (cmd) => JSON.parse((await this.expect(cmd)).toString());
   close = () => { this.socket.destroy(); return this.closed; };
+}
+
+/** Thành tựu đổi tiến độ lúc nào cũng có thể, nên không xếp hàng chung với nhiệm vụ; muốn xem thì tìm trong history. */
+const ACHIEVEMENT_TASKS = 900_000;
+function isAchievement({ cmd, body }) {
+  if (cmd === S2C.DELETE_TASK) return JSON.parse(body.toString()).id > ACHIEVEMENT_TASKS;
+  return [S2C.ADD_TASK, S2C.UPDATE_TASK].includes(cmd) && body.readInt32LE(0) > ACHIEVEMENT_TASKS;
 }
 
 /** Đọc nhị phân, và báo lỗi nếu thiếu hoặc thừa byte. */
@@ -97,7 +105,8 @@ const whole = (read) => (buffer) => {
   r.end();
   return value;
 };
-export const readTaskList = whole((r) => r.list(() => readTask(r)));
+/** Danh sách nhiệm vụ, không kể thành tựu. */
+export const readTaskList = whole((r) => r.list(() => readTask(r)).filter((t) => t.id < ACHIEVEMENT_TASKS));
 export const readNewTask = whole(readTask);
 export const readTaskUpdate = whole((r) => ({ id: r.int(), states: readStates(r), afterFight: r.bool() }));
 

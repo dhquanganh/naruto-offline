@@ -56,6 +56,11 @@ export class SkillBook {
   /** Cấp nhân vật cần có để lên cấp kỹ năng kế tiếp. */
   requiredLevel = ({ kind, slot, level }) => Math.max(KINDS[kind].openLevels[slot], level * 5);
 
+  /** Có kỹ năng nào đã lên cấp cao nhất chưa. */
+  get hasTopSkill() {
+    return this.entries.skill.some(this.#isFull);
+  }
+
   /** Cấp của bốn ô kỹ năng, dùng chung cho cả đội. */
   get levels() {
     return this.entries.skill.map((e) => e.level);

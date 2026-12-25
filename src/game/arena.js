@@ -228,8 +228,8 @@ export class Arena {
       always: true,
       spoils: (battle) => this.#spoils(battle.result === RED_WIN, wanted, target),
       award: (reward, items, itemMsg) => msg.arenaAward(reward, items, session.battle.result === RED_WIN ? delta.won : -delta.lost, itemMsg),
-      won: (battle) => this.#after(battle, bot, target, delta.won),
-      lost: (battle) => this.#after(battle, bot, target, -delta.lost),
+      won: (battle) => this.#after(battle, bot, target, delta.won, wanted),
+      lost: (battle) => this.#after(battle, bot, target, -delta.lost, wanted),
     });
   }
 
@@ -251,7 +251,7 @@ export class Arena {
     return given;
   }
 
-  #after(battle, bot, target, change) {
+  #after(battle, bot, target, change, wanted) {
     const { session, state } = this;
     const won = change > 0;
     const before = { title: this.#titleId, joined: this.#hasJoined };
@@ -262,6 +262,11 @@ export class Arena {
     state.streak = won ? state.streak + 1 : 0;
     state.bestStreak = Math.max(state.bestStreak, state.streak);
     if (won) target.beaten = true;
+    const { achievements } = session;
+    if (won) achievements?.count('arenaWins');
+    if (won && wanted) achievements?.count('arenaWanted');
+    achievements?.streak('arenaStreak', won);
+    achievements?.streak('arenaLosses', !won);
     if (state.opponents.every((o) => o.beaten)) this.#deal();
     this.#report({ name: bot.name, own: true, won, points: change, before: rank });
     this.#save();
@@ -358,6 +363,7 @@ export class Arena {
     this.#refresh();
     if (!this.state.prize) return;
     const prize = this.#prizeOf(this.state.prize);
+    if (this.state.prize <= 100) this.session.achievements?.count('arenaTop100');
     this.state.prize = 0;
     this.#save();
     this.#give(prize);

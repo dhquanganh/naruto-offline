@@ -106,6 +106,7 @@ export class Farm {
     this.#save();
     this.#sendField(pos);
     this.session.activity?.record(DID.FARM);
+    this.session.achievements?.count(`farm:${dotype}`);
     return undefined;
   }
 
@@ -116,6 +117,7 @@ export class Farm {
     if (price && !session.team.pay({ gold: price })) return void session.notify('Không đủ nguyên bảo', `Khai phá sớm ô này cần ${price} nguyên bảo hoặc phiếu.`);
     state.fields.push({ state: EMPTY });
     this.#save();
+    session.achievements?.refresh();
     this.send();
   }
 
@@ -183,6 +185,7 @@ export class Farm {
     while (this.state.energy < cost) if (!this.#buyEnergy()) return;
     this.state.energy -= cost;
     field.ripeAt = this.now();
+    this.session.achievements?.count('farmHurry');
     this.#refresh();
     this.#save();
     this.#sendField(pos);

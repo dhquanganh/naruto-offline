@@ -186,10 +186,13 @@ export const npcAppear = (npc, marked) => [
   sceneObject(npc.uid, npc.name, TYPE_NPC, npc, npc.appr).ints(npc.id, NPC_REACH, marked ? QUEST_ARROW : 0).bool(false).bool(true).end(),
 ];
 
-/** options: [{ label, command }]. Client gửi lại command (bắt đầu bằng @) khi người chơi chọn. */
+/**
+ * Khung hội thoại chỉ hiện đủ ba dòng lời nói và ba dòng lựa chọn, phần thừa bị che mất.
+ * options: [{ label, command }], hoặc một mảng con để đặt nhiều lựa chọn trên cùng một dòng. Client gửi lại command (bắt đầu bằng @).
+ */
 export const npcDialog = (npc, tell, options) => [
   S2C.NPC_DIALOG,
-  { id: npc.uid, tell, options: options.map((o) => `<${o.label}/${o.command}>`).join('<br>') },
+  { id: npc.uid, tell, options: options.map((row) => [row].flat().map((o) => `<${o.label}/${o.command}>`).join('   ')).join('<br>') },
 ];
 
 /** Nhân vật chính đổi hình. Gói này xóa danh sách bùa trên màn hình, nên phải gửi lại ngay sau đó. */
@@ -222,13 +225,14 @@ export const awardHint = (reward, items, { itemObject }) => [S2C.AWARD_HINT, { a
 
 const TASK_MAIN = 0;
 const TASK_SIDE = 1;
+const TASK_EVENT = 3;
 const OBJECTIVE_KEY = 1;
 // Loại mục tiêu theo client: loại 1 hiện thêm số đếm (x/y).
 const STATE_COUNTED = 1;
 const STATE_PLAIN = 4;
 
 const writeStates = (w, quest, progress, goal) =>
-  w.int(1).ints(OBJECTIVE_KEY, quest.objective.type === 'kill' ? STATE_COUNTED : STATE_PLAIN, progress, goal);
+  w.int(1).ints(OBJECTIVE_KEY, ['kill', 'count'].includes(quest.objective.type) ? STATE_COUNTED : STATE_PLAIN, progress, goal);
 
 /*
  * Dòng theo dõi: "chữ <tên|key="mục tiêu">[bản đồ,kiểu:đích]". Bấm vào tên thì client:
@@ -236,12 +240,13 @@ const writeStates = (w, quest, progress, goal) =>
  *   kiểu 5 mở bảng; kiểu 6 gửi chuỗi đích về server (CALL_FUNCTION).
  */
 function trace(quest, places) {
-  const { type, npc, place, stage, panel, panelName } = quest.objective;
+  const { type, npc, place, stage, panel, panelName, text } = quest.objective;
   const link = (name, target) => `<${name}|key="${OBJECTIVE_KEY}">[${places.get(TOWN).no},${target}]`;
   if (type === 'stage') {
     const at = places.get(stageKey(stage));
     return `Vượt ải <${at.name}|key="${OBJECTIVE_KEY}">[${at.no},2:0]`;
   }
+  if (type === 'count') return link(text, `5:${panel}`);
   if (type === 'do') return `Mở ${link(panelName, `5:${panel}`)}`;
   if (type === 'talk') return `Gặp ${link(places.get(TOWN).npcs.find((n) => n.id === npc).name, `3:${npc}`)}`;
   return `${type === 'kill' ? 'Thắng đối thủ ở ' : 'Đến '}${link(places.get(place).name, `6:quest_${quest.id}`)}`;
@@ -249,7 +254,7 @@ function trace(quest, places) {
 
 function writeTask(w, { quest, progress, goal, reward, items }, { places, itemMsg }) {
   const { exp = 0, gold = 0, gift = 0, silver = 0, arcana = 0 } = reward;
-  w.ints(quest.id, quest.repeat || quest.side ? TASK_SIDE : TASK_MAIN).str(quest.name).ints(1, 0, 0).bool(false);
+  w.ints(quest.id, quest.event ? TASK_EVENT : quest.repeat || quest.side ? TASK_SIDE : TASK_MAIN).str(quest.name).ints(1, 0, 0).bool(false);
   w.str(quest.desc).str(trace(quest, places)).str('0').bool(false).ints(0, 0);
   writeStates(w, quest, progress, goal);
   w.ints(exp, gold, silver, gift, 0, arcana, 0, 0, 0, 0, 0);

@@ -112,6 +112,7 @@ export class Workshop {
     this.inventory.consume(gem);
     this.#save(entry);
     this.session.send(this.msg.gemChanged());
+    this.session.achievements?.refresh();
   }
 
   remove({ guid, itemId }) {

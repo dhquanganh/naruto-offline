@@ -329,6 +329,19 @@ const minutesOf = (time = '') => time.split(':').reduce((sum, part) => sum * 60 
 /** Lịch sự kiện trong bảng mở bằng icon đồng hồ. from, to: phút trong ngày; mapId: khu vực sự kiện dẫn tới. */
 const parseEvent = (r) => ({ name: r.name.replace(/<[^>]*>/g, ''), from: minutesOf(r.stime), to: minutesOf(r.etime), mapId: num(r.mapid) });
 
+/** Phó bản ẩn: chương -> độ khó -> màn. Bảng này ghi dữ liệu trong thuộc tính của thẻ, khác các bảng còn lại. */
+function parseRaids(xml = '') {
+  const attrs = (text) => Object.fromEntries([...text.matchAll(/([\w]+)="([^"]*)"/g)].map(([, key, value]) => [key, unescape(value)]));
+  const parts = (text, tag) => [...text.matchAll(new RegExp(`<${tag}\\b([^>]*)>([\\s\\S]*?)</${tag}>`, 'g'))].map(([, head, body]) => ({ ...attrs(head), body }));
+  return parts(xml, 'chapter').map((c) => ({
+    id: num(c.id),
+    name: c.name,
+    difficulties: parts(c.body, 'difficulty').sort((a, b) => a.difficulty - b.difficulty).map((d) => parts(d.body, 'section').map((s) => ({
+      id: num(s.id), name: s.name, openLevel: num(s.openlevel), background: num(s.background), foes: [...s.body.matchAll(/<monster id="(\d+)"/g)].map(([, id]) => num(id)),
+    }))),
+  }));
+}
+
 /** Boss thế giới. Trả về Map: mã boss -> Map: cấp -> chỉ số. */
 function parseBosses(xml) {
   const bosses = new Map();
@@ -369,6 +382,7 @@ export function parseGameData(tables) {
     bonds: byId(table('jiban'), 'Sheet1', parseBond),
     road: [...records(table('hyzl'), 'hyzl')].map(parseRoadTask).filter((t) => t.steps.length),
     timetable: [...records(table('dingshihuodong'), 'Sheet1')].map(parseEvent),
+    raids: parseRaids(table('mystical')),
     transforms: parseTransforms(table('apprnew')),
     items: new Map([
       ...byId(item, '材料', parseItem(ITEM.MATERIAL)),

@@ -44,7 +44,7 @@ export class Story {
   isPresent = ({ after, until }) => (!after || this.log.isDone(after)) && !(until && this.log.isDone(until));
 
   sendTasks() {
-    this.session.send(msg.taskList(this.log.active().map((q) => this.#task(q)), this.game));
+    this.session.send(msg.taskList([...this.log.active().map((q) => this.#task(q)), ...(this.session.achievements?.tasks() ?? [])], this.game));
   }
 
   // ---- NPC ----
@@ -58,12 +58,15 @@ export class Story {
       session.send(msg.npcDialog(npc, quest?.objective.say ?? npc.idle, [...options, { label: 'Tạm biệt', command: CLOSE }]));
       return;
     }
-    session.send([S2C.CLOSE_NPC_DIALOG, { npcid: npc.uid }]);
     const asked = npc.options?.find((o) => o.call && (command === CALL + o.call || command.startsWith(`@${o.call}_`)));
-    if (asked) {
-      session[asked.call].talk(npc, command);
+    // Đóng hộp thoại là client quên luôn NPC đang nói, câu gửi sau đó sẽ không hiện. Vì vậy còn nói tiếp thì đừng đóng.
+    const next = asked && session[asked.call].talk(command);
+    if (next?.tell) {
+      session.send(msg.npcDialog(npc, next.tell, next.options));
       return;
     }
+    session.send([S2C.CLOSE_NPC_DIALOG, { npcid: npc.uid }]);
+    if (asked) return;
     const place = npc.options?.find((o) => GO + o.go === command)?.go;
     if (place) session.enterPlace(place);
     else if (quest && command === TALK + quest.id) this.#talk(quest);
@@ -111,6 +114,7 @@ export class Story {
 
   /** Người chơi vừa làm một việc trong bảng của client, ví dụ 'skill', 'recruit' hoặc 'equip'. */
   happened(event) {
+    this.session.achievements?.refresh();
     for (const quest of this.log.pending((o) => o.type === 'do' && o.event === event)) this.#advance(quest);
   }
 

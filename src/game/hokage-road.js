@@ -11,7 +11,7 @@ const MAX_STARS = 500;
 const BOXES = [[25, 295_112], [50, 295_111], [75, 295_110], [100, 295_109], [150, 295_108], [220, 295_107], [320, 295_106], [450, 295_105]].map(([stars, item]) => ({ stars, item }));
 /** Mã việc trong bảng hyzl.xml -> việc người chơi làm. Việc không có ở đây thì cần người chơi khác, nên không hiện. */
 const EVENT_OF = {
-  1: DID.RECRUIT, 2: DID.FOSTER, 3: DID.GESTURE, 5: DID.PET, 6: DID.TRANSFORM, 8: DID.STRENGTHEN, 9: DID.WASH, 10: DID.GATE, 11: DID.VIGOUR, 51: DID.CAT, 54: DID.ARENA, 55: DID.BOSS, 56: DID.TOWER,
+  1: DID.RECRUIT, 2: DID.FOSTER, 3: DID.GESTURE, 5: DID.PET, 6: DID.TRANSFORM, 8: DID.STRENGTHEN, 9: DID.WASH, 10: DID.GATE, 11: DID.VIGOUR, 51: DID.CAT, 52: DID.ESCORT, 53: DID.ROB, 54: DID.ARENA, 55: DID.BOSS, 56: DID.TOWER,
   ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [12 + i, DID.ELITE])),
   ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => [31 + i, DID.EXPEDITION])),
 };
