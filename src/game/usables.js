@@ -11,6 +11,7 @@ import { expUnit } from './formulas.js';
  *   boost              mã bùa được gắn ngay;
  *   heal               máu chiến dịch được hồi, tính trên 10.000;
  *   refused            lý do chưa dùng được;
+ *   panel              mã bảng của client sẽ mở ra, vật phẩm không mất;
  *   vip, daily         cấp VIP tối thiểu và số lần dùng mỗi ngày.
  * Con số nào có trong mô tả thì lấy đúng, còn lại là ước lượng.
  */
@@ -153,7 +154,8 @@ export const USABLES = {
   ...Object.fromEntries([301_085, 301_086, 301_087, 301_088, 301_089].map((id) => [id, luckyCard])),
   ...Object.fromEntries([250_051, 259_113, 259_999, 260_047, 260_048, 260_050, 295_136, 295_137, 295_138, 295_139, 295_140, 295_141, 295_142, 295_209, 301_231].map((id) => [id, festival])),
   301_112: everyGem(3), 301_191: everyGem(6), 1999: ninjaCard(RANK.B, RANK.A),
-  250_090: ({ random }) => prize({ cards: between(3, 10, random) }),
+  250_090: () => ({ panel: 321 }), // Lệnh Mỹ thực: mở bảng tìm mỹ vị
+  295_128: () => ({ refused: 'Dùng trong Lục Đạo Bí Cảnh: bấm biểu tượng Lục Đạo Bí Cảnh ở hàng trên màn hình chính.' }),
   // Còn lại
   250_014: ({ data }) => prize({}, thing(data.items.get(250_018), 1000)),
   250_013: feather, 250_505: soulBond,

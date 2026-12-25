@@ -12,7 +12,7 @@ export const heroIdFor = (school, sex) => school * 2 + sex + 1;
 export const { findByOwner } = Character;
 
 /** Nhân vật tạm, không lưu, dùng khi người chơi chưa đặt tên. */
-export const draft = (heroId, sex) => ({ id: '', name: '', heroId, sex, level: 1, exp: 0, gold: 0, silver: 0, arcana: 0, fame: 0, cards: 0, gift: 0, vipExp: 0, vigour: 0, vigourAt: 0 });
+export const draft = (heroId, sex) => ({ id: '', name: '', heroId, sex, level: 1, exp: 0, gold: 0, silver: 0, arcana: 0, fame: 0, cards: 0, gift: 0, points: 0, tribute: 0, vipExp: 0, vigour: 0, vigourAt: 0 });
 
 function withUniqueName(write) {
   try {
@@ -49,7 +49,7 @@ export function giveAllNinjas(character, { list, familyOf }) {
 
 export const savePosition = (character, position) => Character.savePosition(character.id, position);
 
-const CURRENCIES = ['gold', 'gift', 'silver', 'arcana', 'fame', 'cards'];
+const CURRENCIES = ['gold', 'gift', 'silver', 'arcana', 'fame', 'cards', 'points', 'tribute'];
 /** Trừ bạc, client giữ mọi loại tiền bằng số 32 bit. */
 export const PURSE_MAX = 2_000_000_000;
 

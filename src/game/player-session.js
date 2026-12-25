@@ -47,6 +47,12 @@ import { Metrics } from './metrics.js';
 import * as msg from './messages.js';
 import { INSTANT_CARD, openItem, sparringLoot } from './loot.js';
 import { HiddenRaids } from './raid.js';
+import { EventButtons } from './events/buttons.js';
+import { Dice } from './events/dice.js';
+import { Bookmark, HolidayLogin } from './events/login.js';
+import { SecretRealm } from './events/realm.js';
+import { Slot } from './events/slot.js';
+import { VipThanks } from './events/thanks.js';
 import { Shop } from './shop.js';
 import { Story } from './story.js';
 import { Talents } from './talents.js';
@@ -202,6 +208,28 @@ export class PlayerSession {
     [C2S.INCOMES]: () => this.incomes?.send(),
     [C2S.PEAK_OPEN]: (data) => this.team && this.game.peaks.open(this, data),
     [C2S.PEAK_CLAIM]: (data) => this.team && this.game.peaks.claim(this, data),
+    [C2S.SLOT_INFO]: () => this.slot?.send(),
+    [C2S.SLOT_START]: (data) => this.slot?.start(data),
+    [C2S.SLOT_GUESS]: (data) => this.slot?.guess(data),
+    [C2S.SLOT_CLAIM]: () => this.slot?.claim(),
+    [C2S.REALM_OPEN]: () => this.realm?.open(),
+    [C2S.REALM_BLESS]: () => this.realm?.bless(),
+    [C2S.REALM_ROLL]: (data) => this.realm?.roll(data),
+    [C2S.REALM_COLLECT]: () => this.realm?.collect(),
+    [C2S.DICE_OPEN]: () => this.dice?.open(),
+    [C2S.DICE_RANKING]: () => this.dice?.sendRanking(),
+    [C2S.DICE_LOG]: () => this.dice?.sendLog(),
+    [C2S.DICE_ENDS]: () => this.dice?.sendEnds(),
+    [C2S.DICE_CHALLENGE]: () => this.dice?.challenge(),
+    [C2S.DICE_GUESS]: (data) => this.dice?.guess(data),
+    [C2S.DICE_ANSWER]: (data) => this.dice?.answer(data),
+    [C2S.DICE_CLAIM]: (data) => this.dice?.claim(data),
+    [C2S.THANKS_OPEN]: () => this.thanks?.open(),
+    [C2S.THANKS_DAYS]: (data) => this.thanks?.sendDays(data),
+    [C2S.THANKS_BUY]: (data) => this.thanks?.buy(data),
+    [C2S.THANKS_CLAIM]: (data) => this.thanks?.claim(data),
+    [C2S.HOLIDAY_LOGIN]: (data) => this.holidayLogin?.claim(data),
+    [C2S.BOOKMARK_GIFT]: () => this.bookmark?.claim(),
     [C2S.GUIDE_SEEN]: (data) => this.guide?.mark(data),
     [C2S.RAID_FIGHT]: ({ id }) => this.battle || this.raids?.fight(id),
     [C2S.RAID_CHEST]: (data) => this.raids?.claimChest(data),
@@ -301,6 +329,13 @@ export class PlayerSession {
     this.guide = null;
     this.metrics = null;
     this.incomes = null;
+    this.slot = null;
+    this.realm = null;
+    this.dice = null;
+    this.thanks = null;
+    this.holidayLogin = null;
+    this.bookmark = null;
+    this.buttons = null;
     this.wallet = null;
     this.holiday = null;
     this.funds = null;
@@ -482,6 +517,14 @@ export class PlayerSession {
     this.farm = new Farm(this);
     this.achievements = new Achievements(this);
     this.battleTest = new BattleTest(this);
+    const clock = { now: this.game.clock };
+    this.slot = new Slot(this);
+    this.realm = new SecretRealm(this, clock);
+    this.dice = new Dice(this, clock);
+    this.thanks = new VipThanks(this, clock);
+    this.holidayLogin = new HolidayLogin(this, clock);
+    this.bookmark = new Bookmark(this);
+    this.buttons = new EventButtons(this);
     const { inventory, pay } = this.team;
     this.shop = new Shop({ session: this, inventory, pay });
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
@@ -504,6 +547,8 @@ export class PlayerSession {
     this.holiday.start();
     this.funds.start();
     this.incomes.start();
+    for (const event of [this.realm, this.thanks, this.holidayLogin, this.bookmark]) event.start();
+    this.buttons.check();
     this.#tellNews();
     this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
     if (this.team.owned.size) this.story.happened('recruit'); // có đồng đội từ trước thì nhiệm vụ chiêu mộ coi như xong
@@ -759,6 +804,7 @@ export class PlayerSession {
     this.team.refresh();
     this.raids?.levelChanged();
     this.funds?.levelChanged();
+    this.buttons?.check();
     this.achievements?.refresh();
     this.guide?.check();
   }
@@ -872,6 +918,7 @@ export class PlayerSession {
       this.notify('Chưa dùng được', 'Vật phẩm này không dùng trực tiếp, hoặc thuộc phần chưa có trong bản offline.');
       return;
     }
+    if (opened.panel) return void this.send([S2C.OPEN_UI, { ui: opened.panel, param: 0 }]);
     const refused = this.#cannotOpen(item, opened);
     if (refused) {
       this.notify('Chưa dùng được', refused);

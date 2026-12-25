@@ -1,6 +1,7 @@
 import { CURRENCY } from './currency.js';
 import { ITEM } from './data/tables.js';
 import { knownProp, resalePrice } from './equipment.js';
+import { Slot } from './events/slot.js';
 
 const MAX_BUY = 999;
 const PREVIEW_LEVELS = 20; // hiện trước trang bị sắp mặc được
@@ -30,14 +31,15 @@ const GOODS = [
   { id: 119_749, price: 10, currency: 'gold' },
   { id: 119_750, price: 30, currency: 'gold' },
   { id: 119_751, price: 80, currency: 'gold' },
+  { id: 250_090, price: 10, currency: 'gold' }, // Lệnh Mỹ thực
+  { id: 295_128, price: 30, currency: 'gold' }, // Ngọc trai đen
 ];
 /** Thẻ mà bảng hàng của game không bán ở đâu: giá bằng số thẻ, theo hạng của nhẫn giả. */
 const CARD_PRICE = { 3: 20, 4: 100, 5: 300, 6: 600, 7: 2000, 8: 4000 };
 
-const POINTS = 24; // điểm tích lũy sự kiện, bản offline tính bằng vàng
 const GIFT_GOLD = 5; // lễ kim, client cũng gộp chung với vàng
 /** Mã tiền trong bảng hàng -> tên tiền, hoặc mã vật phẩm dùng để đổi. null nếu bản offline không có loại đó. */
-const currencyOf = (code) => (code < 0 ? -code : code === POINTS || code === GIFT_GOLD ? 'gold' : CURRENCY[code] ?? null);
+const currencyOf = (code) => (code < 0 ? -code : code === GIFT_GOLD ? 'gold' : CURRENCY[code] ?? null);
 
 const priceOf = (item, prices) => Math.round(prices[item.useLevel] * (item.slot === 0 ? WEAPON_MARKUP : 1));
 const byLevelAndSlot = (a, b) => a.item.useLevel - b.item.useLevel || a.item.slot - b.item.slot;
@@ -74,15 +76,16 @@ export function shopTabs({ items, sales, recruits, ninjas }, level, recruitable)
     { key: 'card', name: 'Thẻ ninja', rows: [...cards, ...missing] },
     { key: 'form', name: 'Biến hình', rows: fromGame('changeshop').filter((r) => r.item.type === ITEM.BOOST) },
     { key: 'goods', name: 'Đạo cụ', rows: unique([...GOODS.map(row).filter((r) => r.item), ...fromGame('Material').filter((r) => r.price > 0), ...crossServer]) },
-    { key: 'boost', name: 'Bùa, bình', rows: fromGame('Buffshop', 'Integration').filter((r) => r.item.type !== ITEM.EQUIP) },
+    { key: 'boost', name: 'Bùa, bình', rows: fromGame('Buffshop').filter((r) => r.item.type !== ITEM.EQUIP) },
+    { key: 'points', name: 'Đổi điểm', rows: fromGame('Integration') },
   ];
   return tabs.filter((t) => t.rows.length);
 }
 
 /** Nút cửa hàng nằm trong các bảng khác: Chiêu mộ, Biến hình, Đấu trường. Mỗi nút chỉ mở trang của nó. */
-const TAB_OF_BUTTON = { cardshop: 'card', changeshop: 'form', epshop: 'rare' };
+const TAB_OF_BUTTON = { cardshop: 'card', changeshop: 'form', epshop: 'rare', Jfshop: 'points' };
 const SOLD_TAB = 'sold';
-const OWN_SHOP = 'form'; // trang này chỉ mở từ nút riêng: khung cửa hàng chỉ đủ chỗ cho mười trang
+const OWN_SHOPS = ['form', 'points']; // những trang chỉ mở từ nút riêng: khung cửa hàng chỉ đủ chỗ cho mười trang
 
 /** Cửa hàng đang mở của một người chơi. */
 export class Shop {
@@ -113,7 +116,7 @@ export class Shop {
     const tabs = [...this.#eventTabs(), ...shopTabs(game.data, character.level, game.recruitable)];
     const { sold } = this.inventory;
     if (sold.length) tabs.push({ key: SOLD_TAB, name: 'Chuộc lại', rows: sold.map((entry) => ({ ...entry, ...this.inventory.worth(entry), entry })) });
-    this.#tabs = tabs.filter((t) => (only ? t.key === only : t.key !== OWN_SHOP)).sort((a, b) => (b.key === fun) - (a.key === fun));
+    this.#tabs = tabs.filter((t) => (only ? t.key === only : !OWN_SHOPS.includes(t.key))).sort((a, b) => (b.key === fun) - (a.key === fun));
     this.session.send(this.inventory.msg.shop(this.#tabs));
   }
 
@@ -168,6 +171,7 @@ export class Shop {
     if (count < 1 || !this.#charge(currency, price * count)) return 0;
     this.inventory.add(item, count, { quality: item.qualities?.[0] });
     this.session.story?.happened('buy');
+    if (currency === 'points') Slot.tellBuy(this.session.game, { name: this.session.character.name, item });
     return count;
   }
 }

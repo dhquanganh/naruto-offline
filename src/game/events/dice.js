@@ -1,0 +1,130 @@
+import * as characterModel from '../../models/character.model.js';
+import { DICE, DICE_BOXES } from '../data/fun.js';
+import { Features } from '../features.js';
+import { PRIZE } from '../income-messages.js';
+import { awardHint } from '../messages.js';
+import { midnight, weekStart } from '../metrics.js';
+import * as msg from './messages.js';
+
+const FEATURE = 'dice';
+const [TURNS, KEEPS] = ['diceTurns', 'diceKeeps'];
+const RIVALS = 28;
+const RIVAL_BEST = 72; // chuỗi thắng của bot đứng đầu lúc hết tuần
+const LOG_MAX = 30;
+const BOX_STEP = 10;
+const WEEK_MS = 7 * 86_400_000;
+const FRESH = { streak: 0, best: 0, mine: null, failed: false, claimed: [], log: [] };
+const sum = (dice) => dice.reduce((a, b) => a + b, 0);
+
+/** Đoán "Lớn" là điểm của mình hơn Tsunade. Bằng điểm thì tính là đoán đúng. */
+export const isRight = (mine, hers, big) => sum(mine) === sum(hers) || (sum(mine) > sum(hers)) === big;
+
+/** Tsunade cá cược: nhìn ba viên xúc xắc của mình rồi đoán lớn hơn hay nhỏ hơn của Tsunade. Quà theo chuỗi thắng, đua chuỗi thắng theo tuần. */
+export class Dice {
+  constructor(session, { now = Date.now, random = Math.random } = {}) {
+    Object.assign(this, { session, now, random });
+  }
+
+  #week = () => weekStart(this.now());
+  #stateOf(features) {
+    const state = features.get(FEATURE, {});
+    return state.week === this.#week() ? state : { ...FRESH, week: this.#week() };
+  }
+  get state() { return this.#stateOf(this.session.features); }
+  #save(change) { this.session.features.set(FEATURE, { ...this.state, ...change }); }
+
+  #price = () => Math.min(DICE.keepPriceMax, DICE.keepPrice * Math.max(1, this.session.features.used(KEEPS) - DICE.freeKeeps + 1));
+  #throw = () => Array.from({ length: 3 }, () => 1 + Math.floor(this.random() * 6));
+
+  #sendState() {
+    const { features } = this.session;
+    const { streak, failed, mine } = this.state;
+    this.session.send(msg.diceState({ waiting: Boolean(mine) && !failed, streak, failed, keeps: Math.min(DICE.freeKeeps, features.used(KEEPS)), turns: features.used(TURNS), price: this.#price() }));
+  }
+
+  #sendBoxes() {
+    const { best, claimed } = this.state;
+    this.session.send(msg.diceBoxes(DICE_BOXES.map((items, i) => {
+      const id = (i + 1) * BOX_STEP;
+      return { id, items, state: claimed.includes(id) ? PRIZE.TAKEN : best >= id ? PRIZE.READY : PRIZE.LOCKED };
+    })));
+  }
+
+  /** Mở bảng. Đang chờ đoán thì cho xem lại xúc xắc của mình. */
+  open() {
+    const { mine, failed } = this.state;
+    this.#sendBoxes();
+    if (mine && !failed) this.session.send(msg.diceThrown(false, mine));
+    this.#sendState();
+  }
+
+  sendEnds() { this.session.send(msg.diceEnds(midnight(this.#week(), 7))); }
+  sendLog() { this.session.send(msg.diceLog(this.state.log)); }
+
+  sendRanking() {
+    const { game } = this.session;
+    const passed = (this.now() - this.#week()) / WEEK_MS;
+    const bots = Array.from({ length: RIVALS }, (_, i) => ({ name: game.arenaBots.nameOf(15 + i * 13), wins: Math.round(RIVAL_BEST * passed ** 0.8 * (1 - i / (RIVALS + 4))) }));
+    const players = characterModel.listActive().map((c) => ({ name: c.name, wins: this.#stateOf(new Features(c.id)).best }));
+    this.session.send(msg.diceRanking([...players, ...bots].filter((r) => r.wins > 0).sort((a, b) => b.wins - a.wins)));
+  }
+
+  challenge() {
+    const { mine, failed } = this.state;
+    if (failed) return this.#sendState();
+    if (!mine) {
+      if (this.session.features.used(TURNS) >= DICE.turns) return this.session.notify('Hết lượt', `Mỗi ngày có ${DICE.turns} lượt thách đấu Tsunade.`);
+      this.#save({ mine: this.#throw() });
+    }
+    this.session.send(msg.diceThrown(false, this.state.mine));
+    return this.#sendState();
+  }
+
+  guess({ big }) {
+    const { mine, failed, streak, best } = this.state;
+    if (!mine || failed) return;
+    const hers = this.#throw();
+    const right = isRight(mine, hers, big === 1);
+    if (right) {
+      const wins = streak + 1;
+      const isDone = wins >= DICE.goal;
+      this.#save({ mine: null, streak: isDone ? 0 : wins, best: Math.max(best, wins) });
+      if (isDone) this.session.features.use(TURNS);
+    } else this.#save({ failed: true });
+    this.session.send(msg.diceThrown(right, mine, hers));
+    this.#sendState();
+    if (right && (streak + 1) % BOX_STEP === 0) this.#sendBoxes();
+  }
+
+  /** Vừa thua: giữ chuỗi thắng (ba lần đầu trong ngày miễn phí) hoặc bỏ, chơi lại từ đầu. */
+  answer({ correct }) {
+    const { features, team } = this.session;
+    if (!this.state.failed) return;
+    if (correct === 1) {
+      if (features.used(KEEPS) >= DICE.freeKeeps && !team.pay({ gold: this.#price() })) {
+        this.session.notify('Không đủ nguyên bảo', `Cần ${this.#price()} nguyên bảo hoặc phiếu để giữ chuỗi thắng.`);
+        return this.#sendState();
+      }
+      features.use(KEEPS);
+      this.#save({ failed: false, mine: null });
+    } else {
+      features.use(TURNS);
+      this.#save({ failed: false, mine: null, streak: 0 });
+    }
+    return this.#sendState();
+  }
+
+  /** award: chuỗi thắng của hộp quà, 0 là nhận hết. */
+  claim({ award }) {
+    const { best, claimed, log } = this.state;
+    const ready = DICE_BOXES.map((items, i) => ({ id: (i + 1) * BOX_STEP, items })).filter((b) => best >= b.id && !claimed.includes(b.id) && (award === 0 || award === b.id));
+    if (!ready.length) return;
+    const counts = new Map();
+    for (const [id, count] of ready.flatMap((b) => b.items)) counts.set(id, (counts.get(id) ?? 0) + count);
+    const items = [...counts].map(([id, count]) => ({ item: this.session.game.data.items.get(id), count })).filter((i) => i.item);
+    this.#save({ claimed: [...claimed, ...ready.map((b) => b.id)], log: [...log, ...ready.map((b) => ({ wins: b.id, at: this.now() }))].slice(-LOG_MAX) });
+    this.session.reward({}, items);
+    this.session.send(awardHint({}, items, this.session.game.itemMsg));
+    this.#sendBoxes();
+  }
+}

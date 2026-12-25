@@ -184,6 +184,10 @@ const MIGRATIONS = [
      name TEXT PRIMARY KEY,
      data TEXT NOT NULL
    ) STRICT;`,
+
+  // points: điểm tích lũy (từ máy tìm mỹ vị), tiêu ở trang Đổi điểm của cửa hàng. tribute: cống hiến bang.
+  `ALTER TABLE characters ADD COLUMN points INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE characters ADD COLUMN tribute INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 const UNIQUE_VIOLATION = 2067; // SQLITE_CONSTRAINT_UNIQUE

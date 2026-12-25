@@ -82,6 +82,11 @@ function recruitRow(row, name, source, type) {
   });
 }
 
+/** Lời hướng dẫn của bảng Tsunade không nói đoán lớn nhỏ là so với cái gì. */
+const DICE_HELP = 2250;
+const DICE_RULES = 'Nhìn ba viên xúc xắc của bạn rồi đoán: Lớn là điểm của bạn hơn Tsunade, Nhỏ là kém Tsunade. Bằng điểm vẫn tính là đoán đúng.<br>';
+const withDiceRules = (notice) => notice.replace(new RegExp(`(<index>${DICE_HELP}</index>\\s*<notice>)`), (head) => head + escape(DICE_RULES));
+
 /** Bảng nhân thưởng dịp lễ ghi tầm bảo 200%. */
 const TREASURE_ROW = 6;
 const withTreasureRate = (xml) => xml.replace(new RegExp(`<Sheet1>\\s*<index>${TREASURE_ROW}</index>[\\s\\S]*?</Sheet1>`), (row) => row.replaceAll('200%', `${EVENT_RATE * 100}%`));
@@ -122,7 +127,7 @@ export class Dictionary {
     tables.delete('zhaomu');
     // Bài dạy xếp Ebisu vào đội gắn với một nhiệm vụ của server gốc, bỏ đi thì client mới chịu diễn.
     if (tables.has('xinshou')) tables.set('xinshou', tables.get('xinshou').replace('task="4022"', ''));
-    if (tables.has('notice')) tables.set('notice', this.#withReloadText(tables.get('notice')));
+    if (tables.has('notice')) tables.set('notice', withDiceRules(this.#withReloadText(tables.get('notice'))));
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     const text = [...tables].map(([name, xml]) => `${xml}${name}@`).join('') + others.slice(0, closing(others)) + known.join('');
     const buffer = Buffer.from(text);

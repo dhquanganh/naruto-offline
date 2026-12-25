@@ -112,7 +112,7 @@ export class ArenaBots {
     const points = pointsOf(rank);
     const mates = this.#mates(profile, random);
     const members = [MAIN, ...mates];
-    const character = { id: guidOf(rank), name: this.#nameOf(rank), heroId, sex: (heroId - 1) % 2, level, exp: 0, vipExp: 0, silver: 0, gold: 0, gift: 0, fame: 0, arcana: 0, cards: 0, vigour: 0 };
+    const character = { id: guidOf(rank), name: this.#nameOf(rank), heroId, sex: (heroId - 1) % 2, level, exp: 0, vipExp: 0, silver: 0, gold: 0, gift: 0, fame: 0, arcana: 0, cards: 0, points: 0, tribute: 0, vigour: 0 };
     const transform = this.#transform(profile, random);
     const stores = memoryStores({
       ninjas: mates,

@@ -20,12 +20,12 @@ function writeRole(w, c, hero, withGuid, status = NO_STATUS) {
   w.str('').ints(hero.school, c.sex);
   w.int(status.vip).int(c.gold).str(c.silver);
   w.ints(c.gift, c.fame, c.arcana, 0, 0, 0); // phiếu, uy danh, bí kỹ, pcc, sở thích, cs
-  w.ints(0, 0); // tu luyện, cống hiến bang
+  w.ints(0, c.tribute); // tu luyện, cống hiến bang
   w.ints(c.vigour, status.vigourMax, 0, 0, 0, status.vigourBought); // tinh lực, tối đa, luyện tập, tối đa, hồi phục, đã mua
   w.ints(status.cats, status.gestures, status.gestureRounds).bool(false); // mèo chiêu tài, kết ấn, vòng kết ấn, ẩn người chơi khác
   w.ints(status.appr ?? hero.appr, c.level).str(c.exp).str(expToNext(c.level));
   w.ints(status.arenaPoints ?? 0, status.arenaRank ?? 0).bool(status.formSkills ?? true); // điểm và hạng đấu trường, dùng chiêu của hình đang biến
-  w.ints(0, status.fosters ?? 0, 0, status.campaignHp, status.campaignHeals, c.cards, 0); // hộ tống, luyện tướng, luyện thú, tinh huyết, bhet, số thẻ, điểm thưởng
+  w.ints(0, status.fosters ?? 0, 0, status.campaignHp, status.campaignHeals, c.cards, c.points); // hộ tống, luyện tướng, luyện thú, tinh huyết, bhet, số thẻ, điểm thưởng
 }
 
 const NO_GATES = { left: 0, gates: [] };
@@ -109,12 +109,12 @@ export const sceneInfo = (place, { x, y }) => [
 export const TOWN_POINT = 1; // số điểm của làng trên bản đồ thế giới
 
 /** Đọc bởi CommonAward.parserBinary của client. */
-export function writeAward(w, { exp = 0, gold = 0, gift = 0, silver = 0, arcana = 0, fame = 0, cards = 0, vigour = 0, gateChakra = 0, gateShards = 0, transform = 0 }, items, writeItem) {
+export function writeAward(w, { exp = 0, gold = 0, gift = 0, silver = 0, arcana = 0, fame = 0, cards = 0, vigour = 0, gateChakra = 0, gateShards = 0, transform = 0, tribute = 0, points = 0 }, items, writeItem) {
   // Bạc là chuỗi; gửi "0" thì client vẫn vẽ ra một ô bạc.
   w.ints(Math.min(INT_MAX, exp), gold).str(silver || '').ints(gift, fame, arcana);
-  w.ints(0, 0, 0, 0, vigour, gateChakra, gateShards, 0, 0, transform, 0, 0, 0, 0); // pcc, sở thích, cs, tu luyện, ..., cống hiến bang, ..., đấu trường
+  w.ints(0, 0, 0, 0, vigour, gateChakra, gateShards, 0, tribute, transform, 0, 0, 0, 0); // pcc, sở thích, cs, tu luyện, ..., cống hiến bang, ..., đấu trường
   w.list(items, (_, i) => writeItem(w, i).int(i.count));
-  return w.ints(cards, 0);
+  return w.ints(cards, points);
 }
 
 const worldPoint = (seq, mapNo, name, desc, [x, y], icon, isChapter, open) =>
@@ -214,9 +214,9 @@ export const adjustSelf = (uid, { x, y }) => [S2C.OBJECT_ADJUST, new BinaryWrite
 
 /** items: mảng { item, count }. */
 /** Dạng JSON của CommonAward. gateChakra, gateShards: năng lượng và mảnh bát môn; vigour: tinh lực; transform: sức mạnh biến hình. */
-export const awardObject = ({ exp = 0, gold = 0, gift = 0, silver = 0, arcana = 0, fame = 0, cards = 0, vigour = 0, gateChakra = 0, gateShards = 0, transform = 0 }, items, itemObject) => ({
+export const awardObject = ({ exp = 0, gold = 0, gift = 0, silver = 0, arcana = 0, fame = 0, cards = 0, vigour = 0, gateChakra = 0, gateShards = 0, transform = 0, tribute = 0 }, items, itemObject) => ({
   exp: Math.min(INT_MAX, exp), gold, silver: silver ? String(silver) : '', gift, // gửi "0" thì client vẫn vẽ ra một ô bạc
-  rp: fame, es: arcana, pcc: 0, vg: vigour, tl: 0, ctb: 0,
+  rp: fame, es: arcana, pcc: 0, vg: vigour, tl: 0, ctb: tribute,
   apt: transform, zhaomupt: cards, anpt: 0, bamenexp: gateChakra, bamenspar: gateShards,
   awards: items.map((i) => ({ count: i.count, item: itemObject(i) })),
 });
