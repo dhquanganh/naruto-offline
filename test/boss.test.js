@@ -3,7 +3,9 @@ import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { BossEvent } from '../src/game/boss.js';
 import { C2S, S2C } from '../src/game/commands.js';
+import { COINS } from '../src/game/data/festival.js';
 import { NPC } from '../src/game/data/npcs.js';
+import { festivalAt } from '../src/game/festival.js';
 import { readBattle } from './game-client.js';
 import { newPlayer, reloadWith, saved, server } from './game-player.js';
 
@@ -178,8 +180,12 @@ describe('boss thế giới', () => {
     await ask(c, '@desert_enter');
     await c.json(S2C.SCENE_INFO);
     const { info } = await poll(c);
+    const { coin } = festivalAt(server.game.data.festivals, server.game.clock());
+    const coins = () => sql('SELECT COALESCE(SUM(count), 0) AS n FROM items WHERE item_id = ?').get(coin).n;
+    const before = coins();
     const silver = saved('naruto').silver;
     assert.equal((await fight(c, info)).result, 0);
+    assert.ok(coins() - before >= COINS.BOSS_KILL, `được ${coins() - before} tiền sự kiện`);
     assert.ok(saved('naruto').silver - silver >= 5_000_000);
     assert.equal((await poll(c)).info.alive, false);
     assert.ok(state().damage >= 5);
