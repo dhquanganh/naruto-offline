@@ -1,37 +1,9 @@
 // Chạy bằng admin.bat: mở trang quản lý trong trình duyệt, đã đăng nhập sẵn. Server chưa chạy thì mở luôn.
 import { spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import { closeDb, openDb } from '../src/config/db.js';
-import * as User from '../src/models/user.model.js';
-import { register } from '../src/services/auth.service.js';
-import { createSession } from '../src/services/session.service.js';
 import { StartError, startServer, stopOnExit } from '../src/start-server.js';
+import { adminLink } from './admin-link.js';
 import { alreadyRunning, prepareConfig } from './running.js';
-
-const ADMIN = 'admin';
-const KEY_TTL_MS = 5 * 60_000;
-
-/**
- * Tài khoản dùng để vào trang quản lý: tài khoản tên "admin", không có thì người có quyền quản lý đầu tiên.
- * Ai chạy được file này thì cũng đọc được database, nên cấp quyền ở đây không mở thêm cửa nào.
- */
-async function getAdmin() {
-  const named = User.findByUsername(ADMIN);
-  const user = named && !named.disabled ? named : User.findAdmin();
-  if (!user) {
-    if (named) throw new StartError(`Tài khoản ${ADMIN} đang bị khóa và không còn ai khác có quyền quản lý.`);
-    const password = randomBytes(9).toString('base64url');
-    const created = await register({ username: ADMIN, password });
-    User.setRole(created.id, 'admin');
-    console.log(`Đã tạo tài khoản quản lý:\n  Tên đăng nhập: ${ADMIN}\n  Mật khẩu:      ${password}\nHãy ghi lại, hoặc đổi mật khẩu trong mục Tài khoản.`);
-    return created;
-  }
-  if (user.role !== 'admin') {
-    User.setRole(user.id, 'admin');
-    console.log(`Đã cấp quyền quản lý cho tài khoản ${user.username}.`);
-  }
-  return user;
-}
 
 function openBrowser(url) {
   const [command, ...args] = { win32: ['rundll32', 'url.dll,FileProtocolHandler', url], darwin: ['open', url] }[process.platform] ?? ['xdg-open', url];
@@ -50,10 +22,7 @@ async function main() {
     openDb(config.dbFile);
   }
 
-  const admin = await getAdmin();
-  const { token } = createSession(admin, { ttlMs: KEY_TTL_MS, userAgent: 'admin.bat' });
-  const port = config.port === 80 ? '' : `:${config.port}`;
-  openBrowser(`http://localhost${port}/admin/enter?key=${token}`);
+  openBrowser(await adminLink(config.port));
   console.log('\nĐang mở trang quản lý trong trình duyệt.');
 
   if (running) {

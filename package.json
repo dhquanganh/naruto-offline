@@ -13,7 +13,8 @@
     "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\"",
     "admin": "node --disable-warning=ExperimentalWarning scripts/admin.js",
     "user": "node --disable-warning=ExperimentalWarning scripts/user.js",
-    "import-cache": "node scripts/import-cache.js"
+    "import-cache": "node scripts/import-cache.js",
+    "pack": "node --disable-warning=ExperimentalWarning scripts/pack.js"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

@@ -38,6 +38,18 @@ npm start
 
 Trước đó, chép thư mục `cdn_rus` (bên trong có `Game`, `Resource`, `version`) vào `game-files/`. Khi đủ file, cửa sổ lệnh hiện `Game chạy ở cổng 9010`.
 
+## Client riêng để chép sang máy khác
+
+Bấm đúp **`dong-goi.bat`** trên máy đang chơi được. Lần đầu nó tải Electron (75 MB) rồi gom mọi thứ vào `build/NarutoOffline`, khoảng 700 MB. Chép cả thư mục đó sang máy Windows 64-bit nào cũng được, bấm đúp **`Naruto Offline.exe`** là chơi: không cần launcher, cache, Node.js, file hosts hay quyền quản trị.
+
+- **Game giống hệt** vì vẫn dùng `Client.swf` và Flash của launcher, chỉ thay khung cửa sổ. Hình nào chưa có trong `game-files` thì ở đây cũng chưa có.
+- **Menu Game:** tải lại, đổi tài khoản, thêm cửa sổ để chơi tài khoản khác cùng lúc. **Menu Server:** trang quản lý, cài đặt.
+- **Chơi chung nhiều máy:** trên máy chủ, mở *Server > Cài đặt*, sửa thành `cho-may-khac-vao = co`, mở lại game rồi xem địa chỉ ở *Server > Địa chỉ cho máy khác vào*. Trên máy còn lại, ghi địa chỉ đó vào dòng `may-chu`. Mật khẩu đi qua mạng không mã hóa, nên chỉ dùng trong mạng nhà hoặc mạng riêng như Tailscale.
+- **Dữ liệu:** tài khoản và nhân vật của bản đóng gói nằm riêng trong `server/data`, không dùng chung với `play.bat`.
+- **Cập nhật:** đóng game rồi chạy lại `dong-goi.bat`. Nó chỉ thay phần mã và thêm file game còn thiếu, tài khoản trong bản đóng gói được giữ nguyên.
+
+Thư mục này chứa file game và Flash có bản quyền: dùng riêng giữa các máy của bạn thì được, đừng đăng lên mạng.
+
 ## Trang quản lý
 
 Bấm đúp **`admin.bat`**: trình duyệt mở trang quản lý, đã đăng nhập sẵn bằng tài khoản `admin`. Server chưa chạy thì file này mở luôn; đang chơi thì cứ để nguyên. Lần đầu, nó cấp quyền quản lý cho tài khoản `admin`, hoặc tạo tài khoản đó rồi hiện mật khẩu nếu chưa có. Cách khác: mở `http://localhost/admin` rồi đăng nhập.

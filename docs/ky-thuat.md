@@ -16,6 +16,8 @@ src/
   public/       CSS và JavaScript phía trình duyệt; admin/ là trang quản lý: tabs/ cho tài khoản, events/ cho sự kiện
   utils/        mật khẩu, kiểm tra dữ liệu, lớp lỗi
   game/         server game qua socket TCP
+scripts/        phần sau các file .bat: play.js, admin.js, pack.js (đóng gói), embedded.js (server chạy kèm client riêng)
+client/         client riêng trên Electron 11, viết kiểu CommonJS vì Electron này dùng Node 12
 ```
 
 Trong `src/game`, mỗi hệ thống một file cùng tên, gói tin của nó ở `<tên>-messages.js`, bảng số ở `data/<tên>.js`:
@@ -112,6 +114,8 @@ Mật khẩu và token được ẩn, nhưng dữ liệu nhị phân và chữ t
 - Client chỉ có những hình mà launcher từng tải. `data/art.js` lo hoạt ảnh trận, `middlewares/missing-art.js` lo icon kỹ năng, icon vật phẩm và chân dung.
 - Client chỉ đọc được gói tối đa 32.767 byte.
 - Muốn đổi cấu trúc bảng thì thêm một phần tử vào cuối `MIGRATIONS` trong `config/db.js`, không sửa phần tử cũ.
+- Client riêng phải ở Electron 11: từ bản 12 không còn Flash. Đừng mở trang nào ngoài server của mình trong đó, trình duyệt bên trong đã cũ. Trang quản lý cần trình duyệt mới nên menu mở nó bằng trình duyệt của máy.
+- Client và server kèm theo nói chuyện qua stdin, stdout, xem `scripts/embedded.js`. Đóng stdin là server lưu rồi tự tắt, nên client có bị tắt ngang thì server cũng không chạy mồ côi.
 - Thêm một sự kiện sửa được ở trang quản lý: đặt số mặc định trong `data/`, khai báo các ô ở `settings/events.js`, rồi trong sự kiện đọc bằng `game.settings.get(khóa)`. Trang quản lý tự vẽ theo khai báo đó.
 
 ## Kiểm thử

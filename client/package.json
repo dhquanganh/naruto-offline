@@ -1,0 +1,7 @@
+{
+  "name": "naruto-offline-client",
+  "productName": "Naruto Offline",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.js"
+}

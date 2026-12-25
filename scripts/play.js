@@ -1,58 +1,20 @@
 // Chạy bằng play.bat: chuẩn bị mọi thứ, mở server, mở launcher, và tắt server khi đóng launcher.
 import { spawn, spawnSync } from 'node:child_process';
 import { lookup } from 'node:dns/promises';
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ROOT } from '../src/config/env.js';
 import { StartError, startServer, stopOnExit } from '../src/start-server.js';
 import { copyGameFolder, findGameFolder, missingFiles } from './game-files.js';
 import { importCache } from './import-cache.js';
+import { ask, getLauncher } from './launcher.js';
 import { alreadyRunning, prepareConfig } from './running.js';
 
-const LAUNCHER_EXE = 'NarutoInfinityClient.exe';
-const LAUNCHER_FILE = path.join(ROOT, 'launcher-path.txt');
 const GAME_DOMAIN = 'www.narutoinfinity.online'; // launcher luôn gọi tên miền này
 const WINDOWS = process.platform === 'win32';
 
-const isFile = (p) => statSync(p, { throwIfNoEntry: false })?.isFile() ?? false;
 const isDir = (p) => statSync(p, { throwIfNoEntry: false })?.isDirectory() ?? false;
-
-let input = null; // mở khi cần hỏi lần đầu, dùng chung cho mọi câu hỏi
-
-async function ask(question) {
-  input ??= createInterface({ input: process.stdin })[Symbol.asyncIterator]();
-  process.stdout.write(question);
-  const { value = '' } = await input.next(); // cửa sổ bị đóng thì coi như bỏ qua
-  return value.trim().replace(/^"(.*)"$/, '$1'); // kéo thả file vào cửa sổ lệnh thường kèm dấu "
-}
-
-// ---- Launcher ----
-
-const launcherIn = (p) => [p, path.join(p, LAUNCHER_EXE)].find((c) => isFile(c) && c.toLowerCase().endsWith('.exe'));
-
-/** Tìm quanh thư mục dự án: chính nó, thư mục cha và các thư mục bên cạnh. */
-function detectLauncher() {
-  const parent = path.dirname(ROOT);
-  const siblings = readdirSync(parent, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => path.join(parent, d.name));
-  return [ROOT, parent, ...siblings].map((d) => path.join(d, LAUNCHER_EXE)).find(isFile);
-}
-
-async function getLauncher() {
-  const saved = isFile(LAUNCHER_FILE) && launcherIn(readFileSync(LAUNCHER_FILE, 'utf8').trim());
-  if (saved) return saved;
-  let found = detectLauncher();
-  while (!found) {
-    const answer = await ask(`\nKéo file ${LAUNCHER_EXE} thả vào cửa sổ này rồi bấm Enter:\n> `);
-    if (!answer) throw new StartError('Chưa chọn launcher.');
-    found = launcherIn(answer);
-    if (!found) console.log('Không phải file launcher, hãy thử lại.');
-  }
-  writeFileSync(LAUNCHER_FILE, found);
-  console.log(`Launcher: ${found}`);
-  return found;
-}
 
 // ---- File game ----
 
