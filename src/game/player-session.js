@@ -59,6 +59,8 @@ import { Slot } from './events/slot.js';
 import { VipThanks } from './events/thanks.js';
 import { GuildDesk } from './guild/desk.js';
 import { GuildZone } from './guild/zone.js';
+import { LeafWarDesk } from './leaf-war.js';
+import { TournamentDesk } from './tournament/desk.js';
 import { Shop } from './shop.js';
 import { Story } from './story.js';
 import { Talents } from './talents.js';
@@ -279,6 +281,21 @@ export class PlayerSession {
     [C2S.CAMP_OPEN]: () => this.camp?.open(),
     [C2S.CAMP_RECRUIT]: (data) => this.camp?.recruit(data),
     [C2S.CAMP_COLLECT]: () => this.camp?.collect(),
+    [C2S.LEAF_WAR]: () => this.leafWar?.open(),
+    [C2S.LEAF_WAR_FIGHT]: () => this.battle || this.leafWar?.fight(),
+    [C2S.LEAF_WAR_LEAVE]: () => this.leafWar?.leave(),
+    [C2S.LEAF_WAR_CLOSE]: () => this.leafWar?.leave(),
+    [C2S.LEAF_WAR_POWER]: (data) => this.leafWar?.powerUp(data),
+    [C2S.TOURNAMENT_OPEN]: () => this.tournament?.open(),
+    [C2S.TOURNAMENT_CLOSE]: () => this.tournament?.close(),
+    [C2S.TOURNAMENT_SIGN_UP]: () => this.tournament?.signUp(),
+    [C2S.TOURNAMENT_BET]: (data) => this.tournament?.bet(data),
+    [C2S.TOURNAMENT_FIGHTER]: (data) => this.tournament?.showFighter(data),
+    [C2S.TOURNAMENT_RECORD]: () => this.tournament?.sendRecord(),
+    [C2S.TOURNAMENT_BETS]: () => this.tournament?.sendBets(),
+    [C2S.TOURNAMENT_WORTH]: () => this.tournament?.sendWorths(),
+    [C2S.TOURNAMENT_ZONES]: () => this.tournament?.sendZones(),
+    [C2S.TOURNAMENT_PRIZE]: () => this.battle || this.tournament?.claim(),
     [C2S.GUIDE_SEEN]: (data) => this.guide?.mark(data),
     [C2S.RAID_FIGHT]: ({ id }) => this.battle || this.raids?.fight(id),
     [C2S.RAID_CHEST]: (data) => this.raids?.claimChest(data),
@@ -392,6 +409,8 @@ export class PlayerSession {
     this.flowers = null;
     this.groupBuy = null;
     this.camp = null;
+    this.leafWar = null;
+    this.tournament = null;
     this.wallet = null;
     this.holiday = null;
     this.funds = null;
@@ -589,6 +608,8 @@ export class PlayerSession {
     this.flowers = new Flowers(this, clock);
     this.groupBuy = new GroupBuy(this, clock);
     this.camp = new RecruitCamp(this, clock);
+    this.leafWar = new LeafWarDesk(this, clock);
+    this.tournament = new TournamentDesk(this, clock);
     const { inventory, pay } = this.team;
     this.shop = new Shop({ session: this, inventory, pay });
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
@@ -615,6 +636,8 @@ export class PlayerSession {
     this.buttons.check();
     this.friends.start();
     this.guild.start();
+    this.leafWar.start();
+    this.tournament.start();
     this.#tellNews();
     this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
     if (this.team.owned.size) this.story.happened('recruit'); // có đồng đội từ trước thì nhiệm vụ chiêu mộ coi như xong
@@ -874,6 +897,7 @@ export class PlayerSession {
     this.raids?.levelChanged();
     this.funds?.levelChanged();
     this.buttons?.check();
+    this.tournament?.levelChanged();
     this.achievements?.refresh();
     this.guide?.check();
   }

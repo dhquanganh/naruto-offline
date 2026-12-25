@@ -190,7 +190,7 @@ const TABLES = {
   hyzl: [[3, 1, 5, 250017, [1, 2], [2, 3]], [12, 1, 3, -1, [1, 500]], [57, 1, 4, -2, [1, 10]], [11, 1, 5, -18, [400, 7]]].map(([ID, param, recommend, itemID, ...steps]) => xml('hyzl', {
     index: ID, ID, param, name: 'Việc', Directions: '', recommend, Icon: 1, Uiindex: 1, levelmin: 0, levelmax: 999, itemID, ...Object.fromEntries(steps.flatMap(([no, amount], i) => [[`No${i + 1}`, no], [`Num${i + 1}`, amount]])), family: 1,
   })),
-  dingshihuodong: [['Hoang mạc Lục Đạo', '09:00', '09:30', 18], ['Hoang mạc Lục Đạo', '18:00', '18:30', 18], ['Akatsuki: Deidara, Sasori', '14:00', '14:30', 730]]
+  dingshihuodong: [['Hoang mạc Lục Đạo', '09:00', '09:30', 18], ['Hoang mạc Lục Đạo', '18:00', '18:30', 18], ['Akatsuki: Deidara, Sasori', '14:00', '14:30', 730], ['Đại chiến Làng Lá', '21:00', '21:30', 0]]
     .map(([name, stime, etime, mapid], i) => xml('Sheet1', { index: i + 1, name, icon: 1, stime, etime, uiwords: '', tips: '', Uiindex: 0, levelmin: 1, levelmax: 999, mapid })),
   duobeijiangli: [[1, 250], [2, 125], [3, 200], [4, 200], [5, 200], [6, 200], [7, 200], [9, 300], [10, 300]]
     .map(([index, rate]) => xml('Sheet1', { index, name: 'Việc', icon: 1, uiwords: `Tỷ lệ thưởng: ${rate}%`, tips: 'Thưởng thêm', Uiindex: 0 })),
