@@ -57,6 +57,7 @@ export class Activity {
   /** Ghi nhận người chơi vừa làm một việc. target: phó bản hay chiến dịch nào; amount: số lần, hoặc lượng tinh lực đã tiêu. */
   record(event, { target = 1, amount = 1 } = {}) {
     this.session.road?.record(event, { target, amount });
+    this.session.metrics?.add(`did${event}`, event === DID.STRENGTHEN ? 1 : amount);
     const state = this.#day();
     for (const row of this.rows.filter((r) => r.event === event && this.#open(r))) {
       const perStep = event === DID.VIGOUR ? row.param : 1;

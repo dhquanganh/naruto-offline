@@ -210,6 +210,7 @@ export class BossEvent {
     for (const f of battle.teams.red) state.team[f.id] = f.hp / f.maxHp;
     this.#save();
     if (hit) {
+      session.metrics?.add('bossDamage', hunt.damage);
       const { boss, killed, fled } = hit;
       if (this.key === 'desert') session.achievements?.best('shukakuDamage', Math.floor((world.damageOf(world.state, character.id) / boss.maxHp) * 100));
       if (fled) session.notifyLater('Boss bỏ chạy', `Máu boss xuống dưới ${fled}%. Hắn dùng nhẫn thuật không gian để trốn sang chỗ khác.`);

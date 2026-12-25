@@ -228,6 +228,7 @@ export class Expeditions {
     const items = expeditionItems({ gift: first && e.gifts[level], jade: this.#hasBonus(e, level) ? e.jade : 0, level: e.level }, this.game.data);
     const wasOpen = this.#openKeys();
     run.passed = true;
+    this.session.metrics?.add('campaignScore', score);
     state.best[key] = Math.max(score, this.#best(e.id, level), 1);
     this.#save();
     const bonusExp = Math.round((exp * score) / 200);

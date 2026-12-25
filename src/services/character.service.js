@@ -64,6 +64,7 @@ export function addReward(character, { exp = 0, ...reward }) {
     character.exp -= expToNext(character.level);
     character.level += 1;
   }
+  character.watch?.gained({ exp, ...reward });
   Character.saveProgress(character);
 }
 
@@ -76,6 +77,7 @@ export function pay(character, { gold = 0, ...costs }) {
   const total = { ...costs, gift: (costs.gift ?? 0) + coupons, gold: gold - coupons };
   if (Object.entries(total).some(([key, amount]) => character[key] < amount)) return false;
   for (const [key, amount] of Object.entries(total)) character[key] -= amount;
+  character.watch?.spent(total);
   Character.saveProgress(character);
   return true;
 }

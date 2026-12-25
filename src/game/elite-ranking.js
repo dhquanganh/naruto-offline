@@ -43,6 +43,9 @@ export class EliteRanking {
     return this.#scores;
   }
 
+  powerOfBot = (rank) => this.#botScores[rank - 1];
+  guildRows = () => this.#guilds();
+
   /** Những bot có thể lọt vào mười hạng đầu. */
   #botRows(value) {
     return ranks.slice(0, POOL).map((rank) => {

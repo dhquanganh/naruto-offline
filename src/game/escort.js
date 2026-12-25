@@ -203,6 +203,7 @@ export class Escort {
     const coins = session.festival?.coins(COINS.ESCORT) ?? [];
     const full = session.character.fame + cargo.fame > PURSE_MAX;
     session.reward(cargo, coins);
+    session.metrics?.add('escortFame', cargo.fame);
     session.send(awardHint(cargo, coins, session.game.itemMsg));
     session.notifyLater('Tìm kho báu xong', [
       `Thuyền đã về bến với ${count(cargo.silver)} bạc và ${count(cargo.fame)} uy danh.`,

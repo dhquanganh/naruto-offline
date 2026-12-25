@@ -40,6 +40,7 @@ export class Workshop {
     }
     if (!steps || !this.pay({ silver: cost })) return;
     entry.level += steps;
+    this.session.metrics?.add('strengthenSilver', cost);
     this.#save(entry);
     this.session.story?.happened('strengthen');
     this.session.activity?.record(DID.STRENGTHEN, { amount: steps });

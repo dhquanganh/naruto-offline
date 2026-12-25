@@ -88,6 +88,8 @@ export class ArenaBots {
     for (let rank = 1; rank <= BOT_COUNT; rank += 1) this.#names.set(this.#nameOf(rank), rank);
   }
 
+  /** Tên theo hạng, không cần dựng cả đội của bot. */
+  nameOf = (rank) => this.#nameOf(rank);
   #nameOf = (rank) => (rank <= ELITE_BOTS ? ELITE_NAMES[rank - 1] : this.names[rank - 1]);
 
   rankOfGuid(guid) {

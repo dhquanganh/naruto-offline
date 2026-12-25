@@ -182,7 +182,7 @@ export const readRole = whole((r) => ({ ...readPart(r, true), fighters: r.list((
 export const readPlayerPart = whole((r) => readPart(r, false));
 
 /** Giống ItemFactory.CreateItemByBinary và parseBinary của từng loại vật phẩm. */
-function readItem(r) {
+export function readItem(r) {
   const [type, pos, id] = r.ints(3);
   const item = { type, pos, id, guid: r.str() };
   [item.color, item.icon, item.price, item.sellType, item.count, item.maxStack] = r.ints(6);

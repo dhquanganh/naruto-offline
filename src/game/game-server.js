@@ -19,6 +19,7 @@ import { GameMaster } from './game-master.js';
 import { createItemWriter } from './item-messages.js';
 import { rankItems, starItems } from './loot.js';
 import { planPace } from './pace.js';
+import { Peaks } from './peaks.js';
 import { Recruitable } from './recruitable.js';
 import { PlayerSession } from './player-session.js';
 import { TicketStore } from './tickets.js';
@@ -63,6 +64,7 @@ export class GameServer {
   #worldBosses = {};
   #warMap = null;
   #ranking = null;
+  #peaks = null;
 
   /** clock: giờ dùng cho sự kiện hằng tuần và ngày lễ; test đặt cố định để kết quả không đổi theo ngày chạy. */
   constructor({ data, resourceDir, places, allowedHosts, onUnknown = () => {}, clock = Date.now }) {
@@ -195,6 +197,12 @@ export class GameServer {
   get warMap() {
     this.#warMap ??= new WarMap(this);
     return this.#warMap;
+  }
+
+  /** Bảng đỉnh cao hằng tuần. */
+  get peaks() {
+    this.#peaks ??= new Peaks(this);
+    return this.#peaks;
   }
 
   get ranking() {

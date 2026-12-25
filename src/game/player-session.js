@@ -41,7 +41,9 @@ import { Tower } from './tower.js';
 import { Transform } from './transform.js';
 import { monsterReward, sparringStats, stageStats } from './formulas.js';
 import { loadoutOf } from './loadout.js';
+import { Incomes } from './incomes.js';
 import { Kekkei } from './kekkei.js';
+import { Metrics } from './metrics.js';
 import * as msg from './messages.js';
 import { INSTANT_CARD, openItem, sparringLoot } from './loot.js';
 import { HiddenRaids } from './raid.js';
@@ -196,6 +198,10 @@ export class PlayerSession {
     [C2S.ARENA_FAME]: () => this.arena?.buyFame(),
     [C2S.ARENA_PRIZE]: () => this.arena?.claimPrize(),
     [C2S.ARENA_STREAK]: (data) => this.arena?.claimStreak(data),
+    [C2S.INCOME_CLAIM]: (data) => this.incomes?.claim(data),
+    [C2S.INCOMES]: () => this.incomes?.send(),
+    [C2S.PEAK_OPEN]: (data) => this.team && this.game.peaks.open(this, data),
+    [C2S.PEAK_CLAIM]: (data) => this.team && this.game.peaks.claim(this, data),
     [C2S.GUIDE_SEEN]: (data) => this.guide?.mark(data),
     [C2S.RAID_FIGHT]: ({ id }) => this.battle || this.raids?.fight(id),
     [C2S.RAID_CHEST]: (data) => this.raids?.claimChest(data),
@@ -293,6 +299,8 @@ export class PlayerSession {
     this.farm = null;
     this.features = null;
     this.guide = null;
+    this.metrics = null;
+    this.incomes = null;
     this.wallet = null;
     this.holiday = null;
     this.funds = null;
@@ -434,6 +442,12 @@ export class PlayerSession {
     this.features = new Features(this.character.id);
     this.guide = new Guide(this);
     if (isNew) this.guide.begin();
+    this.metrics = new Metrics(this, { now: this.game.clock });
+    this.character.watch = {
+      gained: (reward) => ['exp', 'silver', 'arcana', 'fame'].forEach((key) => this.metrics.add(key, reward[key])),
+      spent: ({ gold }) => this.metrics.add('spent', gold),
+    };
+    this.incomes = new Incomes(this, { now: this.game.clock });
     this.activity = new Activity(this);
     this.road = new HokageRoad(this);
     this.loginGifts = new LoginGifts(this);
@@ -489,6 +503,7 @@ export class PlayerSession {
     this.festival?.start();
     this.holiday.start();
     this.funds.start();
+    this.incomes.start();
     this.#tellNews();
     this.story.sendTasks(); // client cần có bản đồ rồi mới nhận nhiệm vụ
     if (this.team.owned.size) this.story.happened('recruit'); // có đồng đội từ trước thì nhiệm vụ chiêu mộ coi như xong
@@ -701,6 +716,7 @@ export class PlayerSession {
   gain(reward, items = []) {
     characterService.addReward(this.character, reward);
     this.achievements?.earned(reward);
+    for (const key of ['gateChakra', 'transform']) this.metrics?.add(key, reward[key]);
     if (reward.gateChakra || reward.gateShards) this.gates.gain({ chakra: reward.gateChakra, shards: reward.gateShards });
     if (reward.vigour) this.wallet.addVigour(reward.vigour);
     if (reward.vipExp) this.wallet.addVipExp(reward.vipExp);

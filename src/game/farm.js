@@ -158,6 +158,7 @@ export class Farm {
     const reward = { silver: Math.round(silver * loss) };
     field.state = WITHERED;
     session.reward(reward, items);
+    session.metrics?.add('farmSilver', reward.silver);
     session.send(awardHint(reward, items, session.game.itemMsg));
   }
 
