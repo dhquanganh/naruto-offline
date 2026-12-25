@@ -49,7 +49,10 @@ import * as msg from './messages.js';
 import { INSTANT_CARD, openItem, sparringLoot } from './loot.js';
 import { HiddenRaids } from './raid.js';
 import { EventButtons } from './events/buttons.js';
+import { RecruitCamp } from './events/camp.js';
 import { Dice } from './events/dice.js';
+import { Flowers } from './events/flowers.js';
+import { GroupBuy } from './events/group-buy.js';
 import { Bookmark, HolidayLogin } from './events/login.js';
 import { SecretRealm } from './events/realm.js';
 import { Slot } from './events/slot.js';
@@ -266,6 +269,16 @@ export class PlayerSession {
     [C2S.ZONE_ENTER]: () => this.zone?.enter(),
     [C2S.ZONE_HEAL]: () => this.zone?.heal(),
     [C2S.ZONE_PRIZE]: () => this.battle || this.zone?.claim(),
+    [C2S.FLOWER_OPEN]: () => this.flowers?.open(),
+    [C2S.FLOWER_POLL]: () => this.flowers?.update(),
+    [C2S.FLOWER_PRIZE]: () => this.battle || this.flowers?.claim(),
+    [C2S.FLOWER_GIVE]: (data) => this.flowers?.give(data),
+    [C2S.GROUP_BUY_OPEN]: () => this.groupBuy?.open(),
+    [C2S.GROUP_BUY_SIGN]: () => this.groupBuy?.sign(),
+    [C2S.GROUP_BUY]: () => this.groupBuy?.buy(),
+    [C2S.CAMP_OPEN]: () => this.camp?.open(),
+    [C2S.CAMP_RECRUIT]: (data) => this.camp?.recruit(data),
+    [C2S.CAMP_COLLECT]: () => this.camp?.collect(),
     [C2S.GUIDE_SEEN]: (data) => this.guide?.mark(data),
     [C2S.RAID_FIGHT]: ({ id }) => this.battle || this.raids?.fight(id),
     [C2S.RAID_CHEST]: (data) => this.raids?.claimChest(data),
@@ -376,6 +389,9 @@ export class PlayerSession {
     this.guild = null;
     this.guildShop = null;
     this.zone = null;
+    this.flowers = null;
+    this.groupBuy = null;
+    this.camp = null;
     this.wallet = null;
     this.holiday = null;
     this.funds = null;
@@ -570,6 +586,9 @@ export class PlayerSession {
     this.guild = new GuildDesk(this, clock);
     this.guildShop = { talk: () => this.shop.open({ fun: 'guild' }) }; // hội thoại của thủ kho trong tổng đàn
     this.zone = new GuildZone(this, clock);
+    this.flowers = new Flowers(this, clock);
+    this.groupBuy = new GroupBuy(this, clock);
+    this.camp = new RecruitCamp(this, clock);
     const { inventory, pay } = this.team;
     this.shop = new Shop({ session: this, inventory, pay });
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });

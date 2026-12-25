@@ -17,8 +17,9 @@ export class Mailbox {
 
   /** Báo số thư của từng loại, chỉ khi có thay đổi. again: gửi lại dù không đổi. */
   send(again = false) {
-    const { desert, akatsuki, war, guild, zone } = this.session;
-    const counts = { desert: desert.prizes, akatsuki: akatsuki.prizes, war: Number(war.hasMail), honor: Number(guild.hasHonorPrize), zone: Number(zone.hasPrize) };
+    const { desert, akatsuki, war, guild, zone, flowers } = this.session;
+    const [flowersSent, flowersGot] = flowers.mail;
+    const counts = { desert: desert.prizes, akatsuki: akatsuki.prizes, war: Number(war.hasMail), honor: Number(guild.hasHonorPrize), zone: Number(zone.hasPrize), flowersSent: Number(flowersSent ?? 0), flowersGot: Number(flowersGot ?? 0) };
     const key = Object.values(counts).join();
     if (key === this.sent && !again) return;
     this.sent = key;

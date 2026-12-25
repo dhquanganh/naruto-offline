@@ -1,6 +1,6 @@
 import { ITEM } from './data/tables.js';
 import { boostWorks } from './boosts.js';
-import { PEARL_CHANCE, REALM, THING } from './data/fun.js';
+import { CAMP, PEARL_CHANCE, REALM, THING } from './data/fun.js';
 import { ordinaryGem } from './equipment.js';
 import { expUnit, lateBonus } from './formulas.js';
 import { giftContents } from './gift-text.js';
@@ -90,6 +90,7 @@ export function sparringLoot({ card, level }, data, random = Math.random) {
   }
   if (random() < GIFT_CHANCE) loot.push(...one(pickOne(giftsOf(data).filter((i) => i.useLevel <= level), random)));
   if (level >= REALM.level && random() < PEARL_CHANCE) loot.push(...one(items.get(THING.BLACK_PEARL)));
+  if (level >= CAMP.level && random() < CAMP.dropChance) loot.push(...one(items.get(CAMP.scroll), 1 + Math.floor(random() * 3)));
   for (const s of SUPPLIES) if (level >= s.from) loot.push(...one(items.get(s.id), Math.floor(s.base + s.grow * (level - s.from))));
   return loot;
 }

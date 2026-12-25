@@ -55,3 +55,38 @@ export const thanksState = (level, state) => [S2C.THANKS_STATE, packet().ints(0,
 // ---- Quà lưu trang ----
 
 export const bookmarkGift = (prize, itemMsg) => [S2C.BOOKMARK_GIFT, (prize ? award(packet().bool(true), prize, itemMsg) : packet().bool(false)).end()];
+
+// ---- Bảng hoa ----
+
+export const flowerButton = (on) => [S2C.FLOWER_BUTTON, packet().bool(on).end()];
+/** rows: [{ name, count, rank, least, prize }] */
+const writeFlowerRows = (w, rows, itemMsg) => w.list(rows, (_, r) => award(w.str(r.name).ints(r.count, r.rank, r.least), r.prize, itemMsg));
+const writeFlowerLog = (w, log) => w.list(log, (_, l) => w.str(l.name).int(l.count));
+/** bouquets: [{ item, level, price, prize }]; left: mỗi loại còn gửi được mấy lần hôm nay. */
+export const flowerInfo = ({ starts, now, ends, left, bouquets, sent, got, sentLog, gotLog }, itemMsg) => {
+  const w = packet().ints(seconds(starts), seconds(now), seconds(ends)).list(left, (_, n) => _.int(n));
+  w.list(bouquets, (_, b) => award(w.ints(b.item, b.level, b.price), b.prize, itemMsg));
+  writeFlowerRows(w, sent, itemMsg);
+  writeFlowerRows(w, got, itemMsg);
+  writeFlowerLog(w, sentLog);
+  return [S2C.FLOWER_INFO, writeFlowerLog(w, gotLog).end()];
+};
+export const flowerUpdate = ({ left, sent, got, sentLog, gotLog, mySent, myGot }, itemMsg) => {
+  const w = writeFlowerRows(writeFlowerRows(packet(), sent, itemMsg), got, itemMsg);
+  writeFlowerLog(writeFlowerLog(w, sentLog), gotLog);
+  return [S2C.FLOWER_UPDATE, w.list(left, (_, n) => _.int(n)).ints(mySent, myGot).end()];
+};
+
+// ---- Mua chung ----
+
+export const groupBuyButton = (on) => [S2C.GROUP_BUY_BUTTON, packet().bool(on).end()];
+/** state: 0 chưa đăng ký, 1 đã đăng ký, 2 đã mua. each: mỗi người đăng ký giảm được chừng này nguyên bảo. */
+export const groupBuyInfo = ({ signFrom, signTo, buyFrom, buyTo, signed, state, price, lowest, most, least, each, prize }, itemMsg) => [S2C.GROUP_BUY_INFO,
+  award(packet().ints(seconds(signFrom), seconds(signTo), seconds(buyFrom), seconds(buyTo), signed, state, price, lowest, most, least, each), prize, itemMsg).end()];
+
+// ---- Trại chiêu mộ ----
+
+export const campButton = (on) => [S2C.CAMP_BUTTON, packet().int(Number(on)).end()];
+/** offers: [{ id, cost, noKin }] */
+export const campInfo = ({ starts, ends, offers, spent, scrolls }) => [S2C.CAMP_INFO, packet().ints(seconds(starts), seconds(ends)).list(offers, (w, o) => w.ints(o.id, o.cost, o.noKin)).ints(spent, scrolls).end()];
+export const campUpdate = ({ spent, scrolls }) => [S2C.CAMP_UPDATE, packet().ints(spent, scrolls).end()];

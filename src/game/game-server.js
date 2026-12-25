@@ -20,6 +20,7 @@ import { GameMaster } from './game-master.js';
 import { createItemWriter } from './item-messages.js';
 import { rankItems, starItems } from './loot.js';
 import { planPace } from './pace.js';
+import { FlowerBoard } from './events/flowers.js';
 import { Guilds } from './guild/guilds.js';
 import { Peaks } from './peaks.js';
 import { Recruitable } from './recruitable.js';
@@ -68,6 +69,7 @@ export class GameServer {
   #ranking = null;
   #peaks = null;
   #guilds = null;
+  #flowers = null;
 
   /** clock: giờ dùng cho sự kiện hằng tuần và ngày lễ; test đặt cố định để kết quả không đổi theo ngày chạy. */
   constructor({ data, resourceDir, places, allowedHosts, onUnknown = () => {}, clock = Date.now }) {
@@ -208,6 +210,12 @@ export class GameServer {
   get peaks() {
     this.#peaks ??= new Peaks(this);
     return this.#peaks;
+  }
+
+  /** Bảng hoa. */
+  get flowers() {
+    this.#flowers ??= new FlowerBoard(this);
+    return this.#flowers;
   }
 
   /** Mọi bang hội. */

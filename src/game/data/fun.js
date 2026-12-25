@@ -62,3 +62,35 @@ export const HOLIDAY_LOGIN = [
   { reward: { gift: 300, silver: 3_000_000 }, items: [[T.CARD_S, 3], [T.SCROLL_SS, 5]] },
 ];
 export const BOOKMARK_GIFT = { reward: { gift: 50, silver: 100_000 }, items: [[T.CHEST_SILVER, 3], [T.FOOD_ORDER, 10]] };
+
+// ---- Bảng hoa ----
+
+/** Bốn loại bó hoa: số bông, vật phẩm, cấp cần có, giá nếu chưa có sẵn hoa, quà cho người gửi. Mỗi loại mỗi ngày gửi được ba lần. */
+export const BOUQUETS = [
+  { count: 1, item: 295_146, level: 40, price: 10, reward: { fame: 500 }, items: [[T.SEAL, 1]] },
+  { count: 9, item: 295_147, level: 50, price: 80, reward: { fame: 5000 }, items: [[T.CHEST_SILVER, 2]] },
+  { count: 99, item: 295_148, level: 60, price: 800, reward: { fame: 60_000 }, items: [[T.CARD_A, 3], [T.CHEST_GOLD, 2]] },
+  { count: 999, item: 295_149, level: 80, price: 7500, reward: { fame: 700_000 }, items: [[T.CARD_S, 5], [T.SCROLL_SSS, 3]] },
+];
+export const BOUQUETS_PER_DAY = 3;
+/** Giải của năm hạng đầu cuối tuần. least: phải gửi hoặc nhận ít nhất chừng này bông. */
+export const FLOWER_RANKS = [
+  { least: 999, items: [[T.CARD_S, 10], [T.SCROLL_SSS, 10]] }, { least: 500, items: [[T.CARD_S, 6], [T.SCROLL_SSS, 5]] }, { least: 300, items: [[T.CARD_S, 4], [T.SCROLL_SS, 10]] },
+  { least: 100, items: [[T.CARD_S, 2], [T.SCROLL_SS, 5]] }, { least: 50, items: [[T.CARD_S, 1], [T.SCROLL_S, 10]] },
+];
+
+// ---- Mua chung ----
+
+/** Mỗi tuần một món, đăng ký từ thứ Hai, mua vào thứ Sáu tới Chủ nhật. Càng đông người đăng ký thì càng rẻ. */
+export const GROUP_BUYS = [
+  { price: 1000, items: [[T.CARD_S, 5], [T.SCROLL_SS, 5], [T.CHEST_GOLD, 5], [T.JADE, 50]] },
+  { price: 1200, items: [[T.BEAST, 200], [T.SAGE, 100], [T.PET_EGG, 5], [T.FRUIT, 200]] },
+  { price: 1500, items: [[T.SCROLL_SSS, 8], [T.CARD_S, 4], [T.ORDER_GOLD, 5], [T.FEATHER, 20]] },
+  { price: 800, items: [[T.FOOD_ORDER, 80], [T.BLACK_PEARL, 10], [T.SOUL_BOND, 20], [T.MASK, 100]] },
+];
+export const GROUP_BUY = { level: 30, most: 200, least: 1, discount: 0.7, buyFrom: 4 }; // giảm nhiều nhất 70%, mua từ ngày thứ năm của tuần
+
+// ---- Trại chiêu mộ ----
+
+/** Ba nhẫn giả của tuần, đổi bằng Cuộn S-Shinobi; thiếu cuộn thì bù bằng nguyên bảo, và cứ tốn 5 nguyên bảo ở trại lại được một cuộn. */
+export const CAMP = { level: 40, scroll: 119_736, goldPerScroll: 5, dropChance: 0.15, ranks: [6, 7, 8], cost: { 6: 200, 7: 600, 8: 1500 }, noKin: 1.5 };
