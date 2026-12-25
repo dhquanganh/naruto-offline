@@ -2,8 +2,8 @@ import * as boostModel from '../models/boost.model.js';
 import { statsOfProp } from './equipment.js';
 import { plainName } from './text.js';
 
-const BATTLE_EXP = 20_010;
-const QUEST_EXP = 20_011;
+export const BATTLE_EXP = 20_010;
+export const QUEST_EXP = 20_011;
 const PERMANENT = 100;
 const FOREVER = 50 * 365 * 86_400_000;
 export const LOOK = 20_001; // mượn hình nhẫn giả khác, xem transform.js

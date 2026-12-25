@@ -42,26 +42,53 @@ export class Team {
   recordOf = (id) => this.#record(id);
   nameOf = (id) => this.#name(id, this.#record(id));
 
+  /** Từng hệ thống cộng gì cho một người: { bonus: chỉ số cộng thẳng, traits: các túi thiên phú }. Bot không có vài hệ thống. */
+  #sourcesOf(id, { active, gear, skills, boost, pvp }) {
+    const { gates, kekkei, transform, foster, pets, bonds, arena } = this.session;
+    return {
+      talents: { traits: [traitsOf(active, this.game.data.talents).self] },
+      gear: { bonus: gear.bonus, traits: [gear.traits] },
+      skills: { bonus: skills },
+      boosts: { bonus: boost.bonus, traits: [boost.traits] },
+      kekkei: { bonus: kekkei?.bonusOf(id), traits: kekkei?.traitsOf(id, pvp) },
+      bonds: { bonus: bonds?.bonusOf(id), traits: bonds?.traitsOf(id) },
+      pets: { bonus: pets?.bonusOf(id), traits: pets?.traitsOf(id) },
+      gates: { bonus: gates?.bonusOf(id) },
+      transform: { bonus: transform?.bonusOf(id) },
+      foster: { bonus: foster?.bonusOf(id) },
+      arena: { bonus: arena?.bonusOf() },
+    };
+  }
+
+  #total(ninja, sources) {
+    const list = Object.values(sources);
+    const traits = combine(...list.flatMap((s) => s.traits ?? []));
+    return { traits, stats: ninjaStats(ninja, this.character.level, combine(...list.map((s) => s.bonus ?? {})), traits) };
+  }
+
   /** pvp: trận với bot, có thêm những tác dụng chỉ dành cho đấu người chơi. */
-  #member(id, bonus = this.book.bonus, boost = this.boosts.effects(), pvp = false) {
+  #parts(id, { skills = this.book.bonus, boost = this.boosts.effects(), pvp = false, worn = this.inventory.wornBy(id) } = {}) {
     const ninja = this.#record(id);
-    const { talents, kekkei } = this.session; // bot không có hai phần này, thiên phú của bot luôn bật
-    const active = talents?.activeOf(id, ninja) ?? ninja.talents;
-    const { self, team } = traitsOf(active, this.game.data.talents);
-    const worn = this.inventory.wornBy(id);
+    const active = this.session.talents?.activeOf(id, ninja) ?? ninja.talents; // thiên phú của bot luôn bật
     const gear = wornEffects(worn, this.game.data);
-    const traits = { self: combine(self, gear.traits, boost.traits, ...(kekkei?.traitsOf(id, pvp) ?? []), ...(this.session.bonds?.traitsOf(id) ?? []), ...(this.session.pets?.traitsOf(id) ?? [])), team };
+    return { ninja, active, worn, gear, sources: this.#sourcesOf(id, { active, gear, skills, boost, pvp }) };
+  }
+
+  #member(id, options = {}) {
+    const { kekkei } = this.session;
+    const { ninja, active, worn, gear, sources } = this.#parts(id, options);
+    const { traits, stats } = this.#total(ninja, sources);
     return {
       id,
       ninja,
       // Hình trong bảng Nhân vật, Đội hình, Bát môn và ở boss: nhân vật chính đang biến hình thì theo hình mới.
       appr: (id === MAIN && this.session.transform?.form?.appr) || ninja.appr,
       name: this.#name(id, ninja),
-      stats: ninjaStats(ninja, this.character.level, combine(bonus, gear.bonus, boost.bonus, this.session.gates?.bonusOf(id) ?? {}, kekkei?.bonusOf(id) ?? {}, this.session.transform?.bonusOf(id) ?? {}, this.session.foster?.bonusOf(id) ?? {}, this.session.pets?.bonusOf(id) ?? {}, this.session.bonds?.bonusOf(id) ?? {}, this.session.arena?.bonusOf() ?? {}), traits.self),
+      stats,
       skills: this.#skillIds(ninja).filter((_, i) => ninja.slots[i]),
-      traits,
+      traits: { self: traits, team: traitsOf(active, this.game.data.talents).team },
       // Chỉ cần khi ra trận nên để thành hàm.
-      badges: () => [...talentBadges(active, this.game.data), ...gearBadges(gear.effects, this.game.data), ...(kekkei?.rowsOf(id, pvp) ?? []).flatMap((row) => rowBadge(row, this.game.data))],
+      badges: () => [...talentBadges(active, this.game.data), ...gearBadges(gear.effects, this.game.data), ...(kekkei?.rowsOf(id, options.pvp) ?? []).flatMap((row) => rowBadge(row, this.game.data))],
       worn,
       gates: this.session.gates?.describe(id),
       pet: this.session.pets?.describe(id),
@@ -70,18 +97,37 @@ export class Team {
     };
   }
 
+  /** Lực chiến của một người nếu mặc những món này. */
+  scoreWith = (id, worn) => {
+    const { ninja, sources } = this.#parts(id, { worn });
+    return battleScore(this.#total(ninja, sources).stats);
+  };
+
+  /** Sức của mọi người cho trang quản lý. shares: bỏ riêng một hệ thống thì mất chừng nào lực chiến; active: thiên phú đang bật. */
+  powers() {
+    const shared = { skills: this.book.bonus, boost: this.boosts.effects() };
+    return this.everyone.map((id) => {
+      const { ninja, active, sources } = this.#parts(id, shared);
+      const { stats } = this.#total(ninja, sources);
+      const score = battleScore(stats);
+      const without = (key) => battleScore(this.#total(ninja, { ...sources, [key]: {} }).stats);
+      return { id, ninja, active, stats, score, shares: Object.fromEntries(Object.keys(sources).map((key) => [key, score - without(key)])) };
+    });
+  }
+
+  get everyone() { return [MAIN, ...this.owned]; }
+
   /** Mọi người đang có, nhân vật chính đứng đầu. */
   get members() {
-    const { bonus } = this.book;
-    const boost = this.boosts.effects();
-    return [MAIN, ...this.owned].map((id) => this.#member(id, bonus, boost));
+    const shared = { skills: this.book.bonus, boost: this.boosts.effects() };
+    return this.everyone.map((id) => this.#member(id, shared));
   }
 
   /** Những người ra trận, theo thứ tự vị trí. ids: mã từng người, mặc định là đội hình. */
   battleSpecs({ pvp = false, ids = this.formation } = {}) {
     const { levels } = this.book;
     return ids.filter(Boolean).map((id) => {
-      const { ninja, name, stats, traits, badges } = this.#member(id, undefined, undefined, pvp);
+      const { ninja, name, stats, traits, badges } = this.#member(id, { pvp });
       const fighter = { ...ninja, ...(id === MAIN && this.session.transform?.fighter(ninja)) };
       return { ...fighter, ...stats, battleId: id, name, level: this.character.level, traits, badges: badges(), loadout: loadoutOf(fighter, this.game, levels), pet: this.session.pets?.inBattle(id) };
     });
@@ -327,9 +373,17 @@ export class Team {
   changeRank(from, to) {
     const { canUse, familyOf } = this.game.recruitable;
     if (!this.owned.has(from) || !canUse(to) || familyOf(from) !== familyOf(to)) return false;
-    if (from !== to && this.#replace(from, to) >= 0) this.#saveFormation();
-    this.#rosterChanged();
+    this.changeRanks(() => to, [from]);
     return true;
+  }
+
+  /** Đổi bậc nhiều người một lúc. rankOf: mã hiện tại -> mã mới. Trả về số người được đổi. */
+  changeRanks(rankOf, ids = [...this.owned]) {
+    const changes = ids.map((id) => [id, rankOf(id)]).filter(([from, to]) => from !== to);
+    const moved = changes.map(([from, to]) => this.#replace(from, to));
+    if (moved.some((pos) => pos >= 0)) this.#saveFormation();
+    this.#rosterChanged();
+    return changes.length;
   }
 
   /** Cho một người rời đội, đồ đang mặc trả về túi. Trả về false nếu túi không đủ chỗ. */

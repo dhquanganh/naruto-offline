@@ -4,7 +4,7 @@ import * as msg from './gate-messages.js';
 import { PERK } from './vip.js';
 
 const FEATURE = 'gates';
-const GATE_COUNT = 8;
+export const GATE_COUNT = 8;
 export const MAX_RANK = 11; // client hiện hạng + 1, cao nhất là 12
 const TRAIN_STEP = 1000; // mỗi lần tu luyện đổi 1000 năng lượng lấy 1000 kinh nghiệm
 
@@ -27,6 +27,9 @@ const GATES = [
 ];
 const EXP = [1000, 2000, 4000, 7000, 11_000, 16_000, 23_000, 32_000, 44_000, 60_000, 80_000, 80_000];
 const SHARDS = [1, 2, 3, 5, 8, 12, 18, 25, 35, 50, 70, 0];
+
+/** Để trang quản lý hiện: mỗi cổng cộng chỉ số nào, bao nhiêu ở từng hạng. */
+export const GATE_TABLE = GATES.map(({ type, amount }) => ({ type, amounts: Array.from({ length: MAX_RANK + 1 }, (_, rank) => amount(rank)) }));
 
 /** Cứ 10 cấp mở được thêm một cổng cho mỗi người, bắt đầu từ cấp 30 (hệ thống mở ở cấp 35). */
 export const gateLimit = (level) => Math.max(0, Math.min(GATE_COUNT, Math.floor(level / 10) - 2));
@@ -163,6 +166,28 @@ export class Gates {
     this.state.shards += shards;
     this.#save();
     this.sendResources();
+  }
+
+  // ---- Dành cho trang quản lý: hạng đếm từ 1 như client hiện, 0 là cổng đang đóng ----
+
+  ranksOf(id) {
+    const own = this.#gatesOf(id);
+    return GATES.map((_, pos) => (own[pos] ? own[pos][0] + 1 : 0));
+  }
+
+  put(ids, ranks) {
+    for (const id of ids) {
+      const own = this.#gatesOf(id);
+      const kept = (pos, rank) => (own[pos]?.[0] === rank ? own[pos] : [rank, 0]);
+      this.state.gates[this.#keyOf(id)] = Object.fromEntries(ranks.flatMap((shown, pos) => (shown ? [[pos, kept(pos, Math.min(MAX_RANK, shown - 1))]] : [])));
+    }
+    this.#save();
+  }
+
+  /** Đặt thẳng năng lượng và mảnh lõi đang có. */
+  stock(amounts) {
+    Object.assign(this.state, amounts);
+    this.#save();
   }
 
   // ---- Lò luyện ----

@@ -229,8 +229,8 @@ describe('trang quản lý: sửa nhân vật không chơi', () => {
     const maxed = await edit('POST', '/ninjas/max', {});
     const best = stepId(MATE, 8, 50);
     assert.deepEqual([maxed.changed, maxed.character.ninjas.includes(best)], [3, true]);
-    assert.equal((await edit('PUT', '/kekkei', { level: -1 })).code, 400);
-    await edit('PUT', '/kekkei', { level: 200 });
+    assert.equal((await edit('PUT', '/power/1', { kekkei: { level: -1 } })).code, 400);
+    await edit('POST', '/power', { goal: 'max', systems: ['kekkei'] });
     const kekkei = JSON.parse(sql("SELECT data FROM character_features WHERE feature = 'kekkei'").get().data);
     assert.deepEqual([kekkei[1].level, kekkei[MATE].level, kekkei[1].skills.reduce((a, b) => a + b)], [11, 11, 11]);
     const { character } = await edit('DELETE', `/ninjas/${best}`);

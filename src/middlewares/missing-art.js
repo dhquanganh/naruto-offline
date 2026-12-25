@@ -48,6 +48,7 @@ const fresh = (res) => res.set('Cache-Control', 'no-store');
  */
 export function missingArt(gameFilesDir, { art, icons, portraits, data } = {}) {
   const petSkills = new Map([...(data?.pets.skills.values() ?? [])].map((s) => [s.icon, PET_SKILL_DRAWINGS[s.prop.type]]));
+  const boosts = new Set([...(data?.boosts?.values() ?? [])].map((b) => String(b.icon)));
   return (req, res, next) => {
     if (req.method !== 'GET') return next();
     const battle = BATTLE_ART.exec(req.path);
@@ -78,6 +79,6 @@ export function missingArt(gameFilesDir, { art, icons, portraits, data } = {}) {
     if (found) return fresh(res).sendFile(found, { root: gameFilesDir });
     const petSkill = petSkills.get(Number(PET_SKILL_ICON.exec(req.path)?.[2]));
     if (petSkill) return fresh(res).sendFile(`${petSkill}.png`, { root: DRAWN_ICONS });
-    return BOOST_ICON.test(wanted) ? fresh(res).sendFile('boost.png', { root: DRAWN_ICONS }) : next();
+    return BOOST_ICON.test(wanted) || boosts.has(wanted) ? fresh(res).sendFile('boost.png', { root: DRAWN_ICONS }) : next();
   };
 }

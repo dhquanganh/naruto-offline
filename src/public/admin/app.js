@@ -5,6 +5,7 @@ import { accountTab } from './tabs/account.js';
 import { createHero, heroTab } from './tabs/hero.js';
 import { itemsTab } from './tabs/items.js';
 import { ninjasTab } from './tabs/ninjas.js';
+import { powerTab } from './tabs/power.js';
 import { skillsTab } from './tabs/skills.js';
 import { storyTab } from './tabs/story.js';
 
@@ -15,6 +16,7 @@ const TABS = [
   { key: 'hero', name: 'Nhân vật', build: heroTab },
   { key: 'items', name: 'Vật phẩm', build: itemsTab },
   { key: 'ninjas', name: 'Nhẫn giả', build: ninjasTab },
+  { key: 'power', name: 'Sức mạnh', build: powerTab },
   { key: 'skills', name: 'Kỹ năng', build: skillsTab },
   { key: 'story', name: 'Cốt truyện', build: storyTab },
   { key: 'account', name: 'Tài khoản', build: accountTab },

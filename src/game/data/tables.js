@@ -152,9 +152,9 @@ function parseKekkei(xml) {
   const byLevel = (a, b) => a.level - b.level;
   return {
     levels: [...records(xml, '升级表')].map((r) => ({ level: num(r.level), heroLevel: num(r.角色等级), exp: num(r.经验), arcana: num(r.奥义) })).sort(byLevel),
-    life: [...records(xml, '主技能')].map((r) => ({ level: num(r.等级), need: num(r.血继限界等级), hp: num(r.附加生命值) })).sort(byLevel),
+    life: [...records(xml, '主技能')].map((r) => ({ level: num(r.等级), name: r.名字 ?? '', need: num(r.血继限界等级), hp: num(r.附加生命值) })).sort(byLevel),
     skills: new Map([...skills].map(([type, rows]) => [type, rows.map((r) => ({
-      level: num(r.技能等级), row: num(r.buff), need: num(r.主技能等级), values: r.数值参数.split('|').map(Number), times: num(/tối đa (\d+) lần/i.exec(r.技能描述)?.[1]),
+      level: num(r.技能等级), name: r.技能名字 ?? '', tips: r.技能描述 ?? '', row: num(r.buff), need: num(r.主技能等级), values: r.数值参数.split('|').map(Number), times: num(/tối đa (\d+) lần/i.exec(r.技能描述)?.[1]),
     })).sort(byLevel)])),
   };
 }

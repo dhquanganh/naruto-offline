@@ -23,6 +23,7 @@ import { BOUQUETS } from './data/fun.js';
 import { TOKEN, ZONE } from './data/guilds.js';
 import { HORN } from './friends.js';
 import { FRUIT, isContract } from './pets.js';
+import { powerCatalog } from './power-catalog.js';
 import { POTION as TOWER_POTION } from './tower.js';
 import { HIRE_CARD, USABLES, isHireCard } from './usables.js';
 import { SKILL_LIMITS } from './skill-book.js';
@@ -214,7 +215,7 @@ const stepsOf = (root, { ninjas }, recruitable) => recruitable.stepsFrom(root).f
   return { id, name: plain(name), rank: RANKS[rank] ?? '', appr };
 });
 
-export function buildCatalog({ data, recruitable, icons }) {
+export function buildCatalog({ data, recruitable, icons, portraits }) {
   const spent = spentItems(data, recruitable);
   const items = [...data.items.values()].map((item) => {
     const name = plain(item.name);
@@ -223,7 +224,7 @@ export function buildCatalog({ data, recruitable, icons }) {
     return {
       id: item.id, name, icon: url, exact, group: groupOf(item, name, works), color: item.color, level: item.useLevel, stack: item.maxStack,
       note: plain(item.tips), works,
-      ...(item.type === ITEM.EQUIP && { slot: item.slot, tier: item.tier, qualities: item.qualities }),
+      ...(item.type === ITEM.EQUIP && { slot: item.slot, tier: item.tier, qualities: item.qualities, sockets: item.sockets ?? 0 }),
     };
   });
   const roots = [...data.ninjas.keys()].filter((id) => id > HEROES && recruitable.canUse(id) && recruitable.familyOf(id) === id);
@@ -240,6 +241,7 @@ export function buildCatalog({ data, recruitable, icons }) {
     elites: ELITES.map(({ id, name, level }) => ({ id, name, level })),
     maxLevel: MAX_LEVEL,
     skillLimits: SKILL_LIMITS,
+    power: powerCatalog({ data, recruitable, icons, portraits }),
   };
 }
 

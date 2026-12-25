@@ -2,7 +2,7 @@ import * as itemModel from '../models/item.model.js';
 import { CURRENCY } from './currency.js';
 import { ITEM } from './data/tables.js';
 import { EQUIP_SLOTS, resalePrice, rollQuality } from './equipment.js';
-import { BAG_SIZE, STORE_SIZE, idOfGuid } from './item-messages.js';
+import { BAG_SIZE, STORE_SIZE, guidOf, idOfGuid } from './item-messages.js';
 
 const SIZE = { bag: BAG_SIZE, store: STORE_SIZE };
 const SOLD_MAX = 20;
@@ -81,14 +81,15 @@ export class Inventory {
     this.store.update(entry);
   }
 
+  /** Trả về món vừa tạo, null nếu hết chỗ. */
   #create(item, count, extra) {
     const place = ['bag', 'store'].find((p) => this.#freePos(p) >= 0);
-    if (!place) return false;
+    if (!place) return null;
     const entry = { count, place, wearer: 0, pos: this.#freePos(place), level: 0, quality: 0, refined: null, gems: [], ...extra, item };
     entry.id = this.store.insert(this.characterId, { ...entry, itemId: item.id });
     this.#entries.set(entry.id, entry);
     this.session.send(this.msg.added(entry));
-    return true;
+    return entry;
   }
 
   /**
@@ -198,6 +199,12 @@ export class Inventory {
     if (replaced) this.#place(replaced, 'bag');
     return true;
   }
+
+  /** Dành cho trang quản lý: đeo một món trong túi cho một người, theo đúng luật của game. */
+  dress = (entry, wearer) => this.equip({ guid: guidOf(entry), ft: wearer, pos: entry.item.slot });
+
+  /** Tạo một món rồi đeo luôn, món cũ về túi. Người gọi phải chắc là túi còn chỗ. */
+  dressNew = (item, wearer, extra) => this.dress(this.#create(item, 1, extra), wearer);
 
   /** Trả về mã người vừa tháo, 0 nếu không tháo được. */
   unequip({ guid }) {

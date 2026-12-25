@@ -7,7 +7,7 @@ const MAX_ADD = 999_999;
 const MAX_EQUIP = 50;
 
 /** Chọn cường hóa và phẩm chất của trang bị. */
-function equipFields(item, { level, quality }, maxLevel) {
+export function equipFields(item, { level, quality }, maxLevel) {
   const levelInput = numberInput({ value: level, max: maxLevel, label: 'Cường hóa' });
   const qualityInput = h('select', {}, item.qualities.map((q) => h('option', { value: q }, `${QUALITY[q] ?? q}${q ? ` (chỉ số +${q}%)` : ''}`)));
   qualityInput.value = item.qualities.includes(quality) ? quality : item.qualities[0];

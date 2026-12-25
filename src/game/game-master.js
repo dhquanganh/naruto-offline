@@ -11,6 +11,7 @@ import { ITEM } from './data/tables.js';
 import { MAX_LEVEL, expToNext } from './formulas.js';
 import { BAG_SIZE, STORE_SIZE } from './item-messages.js';
 import { offlineSession } from './offline-session.js';
+import { PowerDesk } from './power-desk.js';
 import { QuestLog } from './quest-log.js';
 
 const MAIN_QUESTS = QUESTS.filter((q) => q.main);
@@ -123,30 +124,67 @@ export class GameMaster {
 
   // ---- Vật phẩm ----
 
-  /** Trả về số lượng đã thêm, có thể ít hơn yêu cầu nếu túi và kho hết chỗ. */
-  addItem(userId, { itemId, count, level, quality }) {
+  /** Trả về số lượng đã thêm, có thể ít hơn yêu cầu nếu túi và kho hết chỗ. wearer: mặc luôn cho người này. */
+  addItem(userId, { itemId, count, level, quality, gems, wearer }) {
     const item = this.game.data.items.get(itemId) ?? refuse(404, 'ITEM_NOT_FOUND', 'Không có vật phẩm này');
-    const extra = item.type === ITEM.EQUIP ? { level: level ?? 0, quality: this.#quality(item, quality ?? item.qualities[0]) } : {};
-    const left = this.#open(userId).team.inventory.add(item, count, extra);
+    const extra = item.type === ITEM.EQUIP ? { level: level ?? 0, quality: this.#quality(item, quality ?? item.qualities[0]), gems: this.#gems(item, gems ?? []) } : {};
+    const { team } = this.#open(userId);
+    if (wearer) {
+      this.#mayWear(team, item, wearer);
+      team.inventory.dressNew(item, wearer, extra);
+      team.refresh();
+      return 1;
+    }
+    const left = team.inventory.add(item, count, extra);
     if (left === count) refuse(409, 'BAG_FULL', 'Túi và kho đều đầy, hãy xóa bớt đồ');
     return count - left;
   }
 
   #quality = (item, quality) => (item.qualities.includes(quality) ? quality : refuse(400, 'BAD_QUALITY', 'Trang bị này không có phẩm chất đó'));
 
+  /** Mỗi loại ngọc chỉ đính được một viên trên một món, như trong game. */
+  #gems(item, ids) {
+    const gems = ids.map((id) => this.game.data.items.get(id));
+    if (gems.some((g) => g?.type !== ITEM.GEM)) refuse(404, 'GEM_NOT_FOUND', 'Không có viên ngọc này');
+    if (gems.length > (item.sockets ?? 0)) refuse(400, 'BAD_GEMS', `Món này chỉ có ${item.sockets ?? 0} lỗ ngọc`);
+    if (new Set(gems.map((g) => g.family)).size < gems.length) refuse(400, 'BAD_GEMS', 'Mỗi loại ngọc chỉ đính được một viên trên một món');
+    return ids;
+  }
+
+  #mayWear({ has, inventory }, item, wearer) {
+    if (item.type !== ITEM.EQUIP) refuse(400, 'NOT_EQUIP', 'Món này không phải trang bị');
+    if (!has(wearer)) refuse(404, 'NINJA_NOT_FOUND', 'Nhân vật không có nhẫn giả này');
+    if (item.useLevel > inventory.session.character.level) refuse(409, 'LOW_LEVEL', `Món này cần nhân vật cấp ${item.useLevel}`);
+    if (inventory.bagFull) refuse(409, 'BAG_FULL', 'Túi đang đầy, hãy xóa bớt một món trước');
+  }
+
   #entry(session, entryId) {
     return session.team.inventory.byId(entryId) ?? refuse(404, 'ITEM_NOT_FOUND', 'Vật phẩm này không còn trong túi');
   }
 
-  updateItem(userId, entryId, { count, level, quality }) {
+  /** wearer: cho người này mặc, 0 là tháo ra túi. */
+  updateItem(userId, entryId, { count, level, quality, gems, wearer }) {
     const session = this.#open(userId);
+    const { inventory } = session.team;
     const entry = this.#entry(session, entryId);
+    if (wearer !== undefined && wearer !== entry.wearer) return this.#dress(session, entry, wearer);
     if (entry.item.type === ITEM.EQUIP) {
+      if (gems) entry.gems = this.#gems(entry.item, gems);
       if (level !== undefined) entry.level = level;
       if (quality !== undefined) Object.assign(entry, { quality: this.#quality(entry.item, quality), refined: null });
     } else if (count !== undefined) entry.count = Math.min(count, entry.item.maxStack);
-    session.team.inventory.changed(entry);
+    inventory.changed(entry);
     if (entry.place === 'worn') session.team.refresh();
+    return undefined;
+  }
+
+  #dress(session, entry, wearer) {
+    const { team } = session;
+    if (wearer) this.#mayWear(team, entry.item, wearer);
+    else if (team.inventory.bagFull) refuse(409, 'BAG_FULL', 'Túi đang đầy, hãy xóa bớt một món trước');
+    if (entry.place === 'worn') team.inventory.takeOff(entry);
+    if (wearer && !team.inventory.dress(entry, wearer)) refuse(409, 'IN_STORE', 'Món này đang ở trong kho, hãy chuyển sang túi trước');
+    team.refresh();
   }
 
   removeItem(userId, entryId) {
@@ -175,18 +213,12 @@ export class GameMaster {
 
   /** Đưa cả đội lên bậc cao nhất. Trả về số người được đổi. */
   maxRanks(userId) {
-    const { team } = this.#open(userId);
-    const best = (id) => this.game.recruitable.stepsFrom(id).at(-1);
-    return [...team.owned].filter((id) => best(id) !== id && team.changeRank(id, best(id))).length;
+    const { recruitable } = this.game;
+    return this.#open(userId).team.changeRanks((id) => recruitable.stepsFrom(id).findLast(recruitable.canUse));
   }
 
-  /** Đặt cấp huyết kế cho cả đội, kể cả nhân vật chính, và dùng hết điểm. */
-  setKekkei(userId, level) {
-    const session = this.#open(userId);
-    session.kekkei.setAll(level);
-    session.kekkei.send();
-    session.sendProgress();
-  }
+  /** Huyết kế, bát môn, linh thú... của nhân vật này. */
+  power = (userId) => new PowerDesk(this.#open(userId));
 
   removeNinja(userId, id) {
     const { team } = this.#open(userId);

@@ -19,6 +19,7 @@ const items = [
 const data = {
   items: new Map(items.map((i) => [i.id, i])), ninjas: new Map([[900, { id: 900, name: 'Kiba', appr: 5002 }]]),
   pets: { kinds: new Map([[11_001, [{ name: 'Tiểu Nhất Vĩ(1 sao)', appr: 11_012 }]], [20_001, [{ name: 'Nhất Vĩ(1 sao)', appr: 50_000 }]]]), skills: new Map([[1, { id: 1, icon: 1051, prop: { type: 1103, value: 10 } }]]) },
+  boosts: new Map([[2001, { id: 2001, icon: 72 }]]),
 };
 const portraits = { icon: (appr) => Buffer.from(`mặt ${appr}`) };
 
@@ -62,6 +63,7 @@ describe('icon vật phẩm mà cache không có', () => {
     assert.deepEqual(await get(505), [200, 'image/png', 'no-store']);
     assert.deepEqual(await get(509), [200, 'image/png', 'no-store']);
     assert.equal((await get(77_777))[0], 404);
+    assert.deepEqual(await get(72), [200, 'image/png', 'no-store'], 'phù chú không có hình thì dùng hình bùa chung');
     assert.deepEqual([9004, 505, 509, 500].map((id) => icons.item(data.items.get(id))), [
       { url: '/_app/icons/9004.png', exact: false }, { url: '/admin/portraits/head/5002.svg', exact: false }, { url: '/cdn/Resource/icon/508.png', exact: false }, { url: '/cdn/Resource/icon/500.png', exact: true },
     ]);

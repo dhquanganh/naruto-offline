@@ -3,13 +3,13 @@ import { Bonds } from './bonds.js';
 import { BOT_COUNT, ELITE_BOTS, ELITE_NAMES, FIRST_TITLE, NAME_HEADS, NAME_TAILS, START_POINTS, TITLE_POINTS } from './data/arena.js';
 import { isNewStep } from './data/ladder.js';
 import { ITEM } from './data/tables.js';
-import { ordinaryGem, statsOfProp } from './equipment.js';
+import { ordinaryGem } from './equipment.js';
 import { Features } from './features.js';
 import { MAX_LEVEL, battleScore } from './formulas.js';
 import { Foster, fosterCap } from './foster.js';
 import { Gates, MAX_RANK, gateLimit } from './gates.js';
 import { MAIN_FIGHTER_ID as MAIN } from './messages.js';
-import { Pets } from './pets.js';
+import { Pets, petPower } from './pets.js';
 import { SKILL_LIMITS } from './skill-book.js';
 import { Team } from './team.js';
 import { Transform } from './transform.js';
@@ -32,21 +32,6 @@ export function seeded(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
-}
-
-/** Linh thú này đáng giá bao nhiêu lực chiến, tính cả kỹ năng của nó. */
-function petPower({ props, skills }, table) {
-  const stats = { hp: 0, attack: [0, 0, 0], defense: [0, 0, 0], specialAttack: 0, specialDefense: 0 };
-  let rates = 0;
-  for (const { type, value } of [...props, ...skills.map((id) => table.get(id)?.prop).filter(Boolean)]) {
-    for (const stat of statsOfProp(type)) {
-      const [, group, index] = /^(attack|defense)(\d)$/.exec(stat) ?? [];
-      if (group) stats[group][index] += value;
-      else if (stat in stats) stats[stat] += value;
-      else rates += value;
-    }
-  }
-  return battleScore(stats) + rates / 4;
 }
 
 /** Nhân máu, công và thủ lên might lần; các tỉ lệ (bạo kích, né...) giữ nguyên. */
@@ -223,7 +208,6 @@ export class ArenaBots {
     return { state: { level: reached, exp: 0, points: 0, cards: {}, evolved: [], ownSkills: false }, boost: form && (growth > 0.5 ? form.upgradeBoost : form.boost) };
   }
 
-  /** Mỗi người một linh thú, càng lên cao thì loài càng hiếm, nhiều sao và cao cấp. */
   /** Mọi linh thú có hình, ở mọi số sao và mọi cấp, từ yếu tới mạnh. */
   get #petLadder() {
     this.petLadder ??= [...this.game.data.pets.kinds].filter(([, rows]) => this.game.art.canShowPet(rows[0].appr))

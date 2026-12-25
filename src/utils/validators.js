@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { MAX_LEVEL } from '../game/formulas.js';
+import { GATE_COUNT, MAX_RANK } from '../game/gates.js';
+import { ALL_POINTS, SKILL_COUNT } from '../game/kekkei.js';
+import { GOALS, SYSTEMS } from '../game/power-desk.js';
 import { ROLES } from '../models/user.model.js';
 import { HttpError } from './http-error.js';
 
@@ -52,18 +55,39 @@ export const heroProgressSchema = z.object({
 const itemLevel = z.number().int().min(0).max(MAX_LEVEL, `Cường hóa tối đa ${MAX_LEVEL}`);
 const quality = z.number().int().min(0).max(100);
 const code = z.number().int().min(1).max(100_000_000); // mã bậc nhẫn giả dựng thêm bắt đầu từ 40 triệu, xem data/ladder.js
+const gems = z.array(code).max(10);
 export const addItemSchema = z.object({
-  itemId: code, count: z.number().int().min(1, 'Số lượng ít nhất là 1').max(999_999, 'Mỗi lần thêm tối đa 999.999'), level: itemLevel.optional(), quality: quality.optional(),
+  itemId: code, count: z.number().int().min(1, 'Số lượng ít nhất là 1').max(999_999, 'Mỗi lần thêm tối đa 999.999'), level: itemLevel.optional(), quality: quality.optional(), gems: gems.optional(), wearer: code.optional(),
 });
-export const updateItemSchema = z.object({ count: z.number().int().min(1).max(999_999), level: itemLevel, quality }).partial();
+export const updateItemSchema = z.object({ count: z.number().int().min(1).max(999_999), level: itemLevel, quality, gems, wearer: code.or(z.literal(0)) }).partial();
 export const addNinjasSchema = z.object({ ids: z.array(code).min(1).max(500).optional() });
 export const changeNinjaSchema = z.object({ to: code });
-export const kekkeiSchema = z.object({ level: z.number().int().min(0).max(200) });
 export const formationSchema = z.object({ slots: z.array(z.number().int().min(0)).length(3) });
 const levels = (length) => z.array(z.number().int().min(0).max(20)).length(length).optional();
 export const skillsSchema = z.object({ skills: levels(4), arts: levels(6) });
 export const questSchema = z.object({ quest: code });
 export const elitesSchema = z.object({ last: z.number().int().min(0).max(11) });
+
+// ---- Các hệ thống sức mạnh ----
+
+const upTo = (max) => z.number().int('Phải là số nguyên').min(0, 'Không được âm').max(max, `Tối đa ${max.toLocaleString('vi')}`);
+export const fighterPowerSchema = z.object({
+  kekkei: z.object({ level: upTo(200), skills: z.literal(ALL_POINTS).or(z.array(upTo(200)).length(SKILL_COUNT)) }).partial(),
+  gates: z.array(upTo(MAX_RANK + 1)).length(GATE_COUNT),
+  foster: z.array(upTo(10_000)).length(4),
+  pet: upTo(COIN_MAX),
+  bonds: z.array(z.number().int().min(-1).max(100_000)).length(3),
+}).partial();
+export const sharedPowerSchema = z.object({
+  chakra: amount(COIN_MAX), shards: amount(COIN_MAX), form: upTo(1_000_000), arena: upTo(100_000),
+  transform: z.object({ level: z.number().int().min(1, 'Cấp thấp nhất là 1').max(1000), points: amount(COIN_MAX), evolved: z.array(code).max(500) }).partial(),
+}).partial();
+export const allPowerSchema = z.object({ goal: z.enum(GOALS), systems: z.array(z.enum(SYSTEMS)).min(1).optional(), who: code.optional() });
+const petLevel = z.number().int().min(1).max(100);
+export const addPetSchema = z.object({ kind: code, level: petLevel, wearer: code.optional() });
+export const updatePetSchema = z.object({ kind: code, level: petLevel }).partial();
+export const boostSchema = z.object({ id: code });
+
 /** Mã vật phẩm hoặc nhẫn giả nằm trong địa chỉ. */
 export const entryParamSchema = z.object({ id, entry: z.coerce.number().int().min(1).max(Number.MAX_SAFE_INTEGER) });
 export const portraitParamSchema = z.object({ size: z.enum(['head', 'bust']), file: z.string().regex(/^\d{1,6}\.svg$/) });

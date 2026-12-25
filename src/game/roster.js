@@ -1,12 +1,9 @@
 import * as characterModel from '../models/character.model.js';
 import { offlineSession } from './offline-session.js';
-import { Talents } from './talents.js';
 
 /** Phiên của một nhân vật: phiên thật nếu đang chơi, không thì phiên tạm dựng từ database. */
 export function sessionFor(game, character) {
-  const session = game.players().find((s) => s.character.id === character.id) ?? offlineSession(game, character);
-  session.talents ??= new Talents(session);
-  return session;
+  return game.players().find((s) => s.character.id === character.id) ?? offlineSession(game, character);
 }
 
 /** Sức của mọi nhân vật trên server, kể cả người không ở trong game. Không có bot và tài khoản bị khóa. */

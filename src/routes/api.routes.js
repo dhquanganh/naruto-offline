@@ -45,9 +45,16 @@ export function apiRoutes(limiters) {
 
   router.post('/admin/users/:id/ninjas', admin.addNinjas);
   router.post('/admin/users/:id/ninjas/max', admin.maxRanks);
-  router.put('/admin/users/:id/kekkei', admin.updateKekkei);
   router.route('/admin/users/:id/ninjas/:entry').patch(admin.changeNinja).delete(admin.removeNinja);
   router.put('/admin/users/:id/formation', admin.updateFormation);
+
+  router.route('/admin/users/:id/power').put(admin.updateShared).post(admin.updateAll);
+  router.put('/admin/users/:id/power/:entry', admin.updateFighter);
+  router.post('/admin/users/:id/power/:entry/talents', admin.unlockTalents);
+  router.post('/admin/users/:id/pets', admin.addPet);
+  router.route('/admin/users/:id/pets/:entry').patch(admin.updatePet).delete(admin.removePet);
+  router.post('/admin/users/:id/boosts', admin.addBoost);
+  router.delete('/admin/users/:id/boosts/:entry', admin.removeBoost);
 
   router.use(notFound);
   return router;

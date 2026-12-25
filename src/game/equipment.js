@@ -1,5 +1,6 @@
 import { STAT_FUNCS } from './battle/buffs.js';
 import { combine, suitTrait } from './battle/traits.js';
+import { battleScore } from './formulas.js';
 
 export const EQUIP_SLOTS = 6;
 
@@ -65,6 +66,20 @@ const RATE = 10_000;
 const TRAIT_OF_PROP = { 1101: 'controlHit', 1103: 'resistControl', 1105: 'silenceHit', 1107: 'resistSilence', 1111: 'passiveChance', 1123: 'resistBleed' };
 /** Phần thiên phú trong một danh sách thuộc tính, mỗi dòng một túi. */
 export const traitsOfProps = (props) => props.filter(({ type }) => TRAIT_OF_PROP[type]).map(({ type, value }) => ({ [TRAIT_OF_PROP[type]]: value / RATE }));
+/** Một danh sách thuộc tính đáng giá bao nhiêu lực chiến. Các tỉ lệ (bạo kích, né...) không nằm trong lực chiến nên tính nhẹ hơn. */
+export function propsPower(props) {
+  const stats = { hp: 0, attack: [0, 0, 0], defense: [0, 0, 0], specialAttack: 0, specialDefense: 0 };
+  let rates = 0;
+  for (const { type, value } of props) {
+    for (const stat of statsOfProp(type)) {
+      const [, group, index] = /^(attack|defense)(\d)$/.exec(stat) ?? [];
+      if (group) stats[group][index] += value;
+      else if (stat in stats) stats[stat] += value;
+      else rates += value;
+    }
+  }
+  return battleScore(stats) + rates / 4;
+}
 /** Ngọc đặc biệt: mã -> tỉ lệ được cộng, giá trị trong bảng tính trên 10.000. */
 const GEM_TRAITS = { 101: ['resistControl', 1], 113: ['skillTaken', -1], 114: ['damageTaken', -1], 1111: ['passiveChance', 1] };
 /** Ngọc cộng thẳng chỉ số, không phải ngọc đặc biệt. */

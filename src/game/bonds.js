@@ -96,6 +96,23 @@ export class Bonds {
     this.#changed(fightId);
   }
 
+  // ---- Dành cho trang quản lý ----
+
+  slotsOf = (id) => this.#slots(id);
+  /** Những người còn thiếu để có ràng buộc này. */
+  lacking = (bond) => bond.ninjas.filter((id) => !this.#owns(id));
+  /** Đang gắn cho người khác không. */
+  isFree = (bond) => !this.#isWorn(bond);
+
+  /** slots: mã ràng buộc từng ô, 0 là trống, -1 là chưa mở. Mỗi ràng buộc chỉ một người có, nên gắn cho người này thì gỡ khỏi người kia. */
+  put(id, slots) {
+    const wanted = slots.filter((slot) => slot > 0);
+    for (const own of Object.values(this.state.slots)) own.forEach((slot, i) => { if (wanted.includes(slot)) own[i] = FREE; });
+    this.state.slots[this.#key(id)] = [...slots];
+    this.state.active = [...new Set([...this.state.active, ...wanted])];
+    this.#save();
+  }
+
   /** Mở thêm ô cho một người, lần lượt từng ô. */
   openSlot({ fightId, place }) {
     const { team } = this.session;

@@ -25,6 +25,13 @@ export class Foster {
     return Object.fromEntries(STATS.map((stat, i) => [stat, points[i]]));
   }
 
+  /** Dành cho trang quản lý: đặt thẳng điểm, tối đa theo cấp nhân vật. */
+  put(ids, points) {
+    const cap = fosterCap(this.session.character.level);
+    for (const id of ids) this.state[this.#key(id)] = points.map((p) => Math.min(cap, p));
+    this.features.set(FEATURE, this.state);
+  }
+
   status = () => ({ fosters: this.features.used('foster') });
 
   #info(id) {

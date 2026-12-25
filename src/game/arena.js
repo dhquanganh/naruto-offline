@@ -87,6 +87,13 @@ export class Arena {
     return bonus;
   }
 
+  /** Dành cho trang quản lý: đặt thẳng điểm. Coi như đã từng đánh, vì chưa đánh trận nào thì danh hiệu chưa cộng chỉ số. */
+  put(points) {
+    Object.assign(this.state, { points, fights: Math.max(1, this.state.fights) });
+    this.#save();
+  }
+  get titleName() { return this.#hasJoined ? this.#titleName(this.#titleId) : ''; }
+
   status = () => ({ arenaPoints: this.state.points, arenaRank: this.rank });
 
   /** Tính lại những gì đổi theo thời gian: máu hồi dần, sang ngày mới thì chốt thưởng hạng và mở lại các lượt. */

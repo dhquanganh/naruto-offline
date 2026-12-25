@@ -13,7 +13,7 @@ src/
   routes/       địa chỉ → middleware → controller
   middlewares/  đăng nhập, bảo mật, giới hạn tốc độ, hình thay thế, ghi yêu cầu lạ, xử lý lỗi
   views/        trang EJS: đăng nhập, đăng ký, chơi, nạp, quản lý, lỗi
-  public/       CSS và JavaScript phía trình duyệt; admin/ là trang quản lý: tabs/ cho tài khoản, events/ cho sự kiện
+  public/       CSS và JavaScript phía trình duyệt; admin/ là trang quản lý: tabs/ cho tài khoản, power/ cho mục Sức mạnh, events/ cho sự kiện
   utils/        mật khẩu, kiểm tra dữ liệu, lớp lỗi
   game/         server game qua socket TCP
 scripts/        phần sau các file .bat: play.js, admin.js, pack.js (đóng gói), shell.js (dựng phần vỏ của client), embedded.js (server chạy kèm bản đóng gói), hosts.js (trả launcher gốc về như ban đầu)
@@ -34,7 +34,7 @@ Trong `src/game`, mỗi hệ thống một file cùng tên, gói tin của nó �
 | Sự kiện | `events/` mỗi sự kiện nhỏ một file; `incomes.js` nạp, tiêu, khai mở; `peaks.js` bảng đỉnh cao; `festival.js` sự kiện tuần; `holiday.js`, `lunar.js`, `funds.js`; `settings/` bảng giá và quà sửa được ở trang quản lý |
 | Hằng ngày | `activity.js`, `hokage-road.js`, `login-gifts.js`, `farm.js`, `gestures.js`, `club.js`, `achievements.js`, `wallet.js` và `vip.js` |
 | Nhiều người | `friends.js` bạn bè và chat, `guild/`, `elite-ranking.js` và `roster.js` bảng xếp hạng |
-| Trang quản lý | `game-master.js` sửa nhân vật, `offline-session.js` phiên tạm của người không ở trong game, `catalog.js` danh mục và hình |
+| Trang quản lý | `game-master.js` sửa nhân vật, `power-desk.js` sửa các hệ thống sức mạnh, `power-catalog.js` tên và mức cao nhất của chúng, `best-gear.js` chọn bộ đồ mạnh nhất, `offline-session.js` phiên tạm của người không ở trong game, `catalog.js` danh mục và hình |
 | File của client | `data/tables.js` đọc bảng dữ liệu, `data/maps.js`, `data/art.js`; `dictionary.js` bảng riêng cho từng người chơi; `art/` dựng lại hình còn thiếu |
 
 ## Số nào lấy từ game, số nào tự đặt
@@ -64,7 +64,12 @@ Gốc là `/api/v1`. Gửi token qua header `Authorization: Bearer <token>`, ho�
 | PUT | `/admin/users/:id/identity`, `/skills`, `/formation`, `/quest`, `/elites` | admin |
 | POST | `/admin/users/:id/items`, `/admin/users/:id/ninjas`, `/admin/users/:id/ninjas/max` | admin |
 | PATCH, DELETE | `/admin/users/:id/items/:entry`, `/admin/users/:id/ninjas/:entry` | admin |
-| PUT | `/admin/users/:id/kekkei` | admin |
+| GET | `/admin/users/:id?power` | admin, kèm mọi hệ thống sức mạnh; thêm `?power` vào lệnh sửa nào cũng được |
+| PUT | `/admin/users/:id/power` | admin, phần dùng chung: năng lượng bát môn, mảnh lõi, biến hình, điểm đấu trường |
+| PUT | `/admin/users/:id/power/:nhẫn giả` | admin, `kekkei`, `gates`, `foster`, `pet`, `bonds` của một người |
+| POST | `/admin/users/:id/power` với `{"goal": "max", "systems": ["gates"], "who": 1}` | admin, nâng hết mức (`max`), về 0 (`none`), hoặc mặc bộ mạnh nhất (`best`) |
+| POST | `/admin/users/:id/power/:nhẫn giả/talents` | admin, bật hết thiên phú |
+| POST, PATCH, DELETE | `/admin/users/:id/pets`, `/boosts` | admin |
 | GET | `/admin/events` | admin, mọi sự kiện kèm giá, quà và cách sửa |
 | PUT, DELETE | `/admin/events/:key` | admin, lưu hoặc về mặc định |
 
@@ -101,7 +106,7 @@ Mật khẩu và token được ẩn, nhưng dữ liệu nhị phân và chữ t
 - Trận nào cũng phải gửi gói phần thưởng trước kết quả, kể cả khi thua, nếu không client kẹt ở màn hình K.O.
 - Gói `OPENED_UIS` kèm danh sách hướng dẫn đã xem. Bỏ trống thì màn hướng dẫn của client khóa bảng vừa mở.
 - Bảng phó bản tinh anh chỉ có bốn ô cho mỗi phần thưởng, tính cả tiền lẫn vật phẩm; nhiều hơn thì client lỗi, còn số món thay đổi giữa các phó bản thì ô thừa vẫn hiện hình cũ. Nút *Làm Mới* chỉ hiện khi gói quyền lợi VIP cho phép, nên server gửi gói đó dù không có VIP.
-- Thêm một hệ thống nhỏ: viết một lớp nhận `session`, cất trạng thái bằng `session.features`, tạo nó trong `#startPlaying` của `player-session.js`, thêm mã bảng vào `OPENED_UIS`. Nếu nó cộng chỉ số thì thêm hàm `bonusOf(id)` vào `team.js` và tạo cả trong `game-master.js`, để trang quản lý tính đúng.
+- Thêm một hệ thống nhỏ: viết một lớp nhận `session`, cất trạng thái bằng `session.features`, tạo nó trong `#startPlaying` của `player-session.js`, thêm mã bảng vào `OPENED_UIS`. Nếu nó cộng chỉ số thì thêm hàm `bonusOf(id)` vào `#sourcesOf` trong `team.js` và tạo cả trong `offline-session.js`, để trang quản lý tính đúng. Muốn sửa được từ trang quản lý thì thêm hàm `put` cho nó, gọi trong `power-desk.js`, rồi thêm một thẻ ở `public/admin/power/cards.js`.
 - Bảng nào không có mã trong `OPENED_UIS` thì client không mở, và không báo gì.
 - Phần thưởng gửi bạc là chuỗi: gửi `"0"` thì client vẽ thêm một ô bạc trống.
 - Client tự dời vật phẩm vào ô trống đầu tiên rồi gửi lại vị trí cả túi, nên `inventory.js` chọn ô theo đúng cách đó.

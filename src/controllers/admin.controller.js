@@ -4,8 +4,8 @@ import * as characterService from '../services/character.service.js';
 import * as userService from '../services/user.service.js';
 import { HttpError } from '../utils/http-error.js';
 import {
-  addItemSchema, addNinjasSchema, changeNinjaSchema, elitesSchema, entryParamSchema, formationSchema, heroProgressSchema, idParamSchema, kekkeiSchema,
-  newHeroSchema, pageQuerySchema, parse, questSchema, registerSchema, resetPasswordSchema, skillsSchema, updateItemSchema, updateUserSchema,
+  addItemSchema, addNinjasSchema, addPetSchema, allPowerSchema, boostSchema, changeNinjaSchema, elitesSchema, entryParamSchema, fighterPowerSchema, formationSchema, heroProgressSchema, idParamSchema,
+  newHeroSchema, pageQuerySchema, parse, questSchema, registerSchema, resetPasswordSchema, sharedPowerSchema, skillsSchema, updateItemSchema, updatePetSchema, updateUserSchema,
 } from '../utils/validators.js';
 
 const gameOf = (req) => req.app.get('game');
@@ -18,11 +18,12 @@ function masterOf(req) {
   return game.master;
 }
 
-/** Tài khoản cùng toàn bộ dữ liệu nhân vật. Mọi thao tác sửa đều trả về đúng dạng này để trang vẽ lại. */
+/** Tài khoản cùng toàn bộ dữ liệu nhân vật. Mọi thao tác sửa đều trả về đúng dạng này để trang vẽ lại. Địa chỉ có ?power thì kèm các hệ thống sức mạnh. */
 function detail(req, id) {
   const user = userService.getUser(id);
   const master = gameOf(req)?.master;
-  return { user, status: master?.status(id) ?? 'offline', character: master?.describe(id) ?? null };
+  const character = master?.describe(id) ?? null;
+  return { user, status: master?.status(id) ?? 'offline', character, ...(character && 'power' in req.query && { power: master.power(id).describe() }) };
 }
 
 /** Bọc một thao tác sửa: kiểm tra tài khoản, làm, rồi trả về dữ liệu mới. */
@@ -143,6 +144,21 @@ export const removeItem = edit((req, id) => masterOf(req).removeItem(id, entryOf
 export const addNinjas = edit((req, id) => ({ added: masterOf(req).addNinjas(id, parse(addNinjasSchema, req.body).ids) }));
 export const changeNinja = edit((req, id) => masterOf(req).changeNinja(id, entryOf(req), parse(changeNinjaSchema, req.body).to));
 export const maxRanks = edit((req, id) => ({ changed: masterOf(req).maxRanks(id) }));
-export const updateKekkei = edit((req, id) => masterOf(req).setKekkei(id, parse(kekkeiSchema, req.body).level));
 export const removeNinja = edit((req, id) => masterOf(req).removeNinja(id, entryOf(req)));
 export const updateFormation = edit((req, id) => masterOf(req).setFormation(id, parse(formationSchema, req.body).slots));
+
+// ---- Các hệ thống sức mạnh ----
+
+const powerOf = (req, id) => masterOf(req).power(id);
+
+export const updateShared = edit((req, id) => powerOf(req, id).setShared(parse(sharedPowerSchema, req.body)));
+export const updateAll = edit((req, id) => powerOf(req, id).setAll(parse(allPowerSchema, req.body)));
+export const updateFighter = edit((req, id) => powerOf(req, id).setFighter(entryOf(req), parse(fighterPowerSchema, req.body)));
+export const unlockTalents = edit((req, id) => powerOf(req, id).unlockTalents(entryOf(req)));
+
+export const addPet = edit((req, id) => powerOf(req, id).addPet(parse(addPetSchema, req.body)));
+export const updatePet = edit((req, id) => powerOf(req, id).setPet(entryOf(req), parse(updatePetSchema, req.body)));
+export const removePet = edit((req, id) => powerOf(req, id).removePet(entryOf(req)));
+
+export const addBoost = edit((req, id) => powerOf(req, id).addBoost(parse(boostSchema, req.body).id));
+export const removeBoost = edit((req, id) => powerOf(req, id).removeBoost(entryOf(req)));

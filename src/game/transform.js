@@ -156,4 +156,29 @@ export class Transform {
     this.state.ownSkills = !useskill;
     this.#save();
   }
+
+  // ---- Dành cho trang quản lý ----
+
+  get maxLevel() { return this.data.levels.length; }
+
+  put({ level, points, evolved }) {
+    const { state } = this;
+    if (level !== undefined && level !== state.level) Object.assign(state, { level: Math.min(this.maxLevel, level), exp: 0 });
+    if (points !== undefined) state.points = points;
+    if (evolved) state.evolved = evolved.filter((appr) => this.data.forms.has(appr));
+    this.#save();
+    this.#sendBase();
+    this.sendBonus();
+  }
+
+  /** Đổi hình ngay, không xét cấp hay thẻ. appr 0 là trở về hình của mình. */
+  become(appr) {
+    const { boosts } = this.session.team;
+    const form = this.data.forms.get(appr);
+    if (form) this.#wear(this.state.evolved.includes(appr) ? form.upgradeBoost : form.boost);
+    else {
+      for (const { id } of boosts.active.filter((b) => boosts.data.get(b.id).effects.some((e) => e.type === LOOK))) boosts.clear(id);
+      this.session.lookChanged();
+    }
+  }
 }

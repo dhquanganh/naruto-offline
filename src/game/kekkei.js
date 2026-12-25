@@ -25,7 +25,8 @@ const EFFECTS = {
   7: { traits: ([v]) => ({ silenceHit: v / RATE, resistSilence: v / RATE }) },
   8: { pvp: true, traits: ([v]) => ({ skillTaken: -v }) },
 };
-const SKILL_COUNT = 1 + Object.keys(EFFECTS).length;
+export const SKILL_COUNT = 1 + Object.keys(EFFECTS).length;
+export const ALL_POINTS = 'all';
 
 /**
  * Huyết kế giới hạn của từng nhẫn giả: trả kinh nghiệm và bí kỹ để lên cấp, mỗi cấp được một điểm để nâng kỹ năng.
@@ -149,20 +150,32 @@ export class Kekkei {
     this.session.talents?.check();
   }
 
-  /** Dành cho trang quản lý: đặt cấp cho cả đội và dùng hết điểm, kỹ năng chính trước. */
-  setAll(level) {
-    const wanted = Math.min(this.maxLevel, level);
-    const entry = { level: wanted, skills: Array(SKILL_COUNT).fill(0) };
-    for (let left = wanted, moved = true; left > 0 && moved;) {
+  // ---- Dành cho trang quản lý ----
+
+  describe = (id) => this.#entry(id);
+
+  /** Chia điểm cho các kỹ năng tới mức mong muốn, kỹ năng chính trước. Vượt số điểm hay chưa đủ điều kiện thì dừng ở mức cao nhất được phép. */
+  #spread(level, wanted) {
+    const entry = { level, skills: Array(SKILL_COUNT).fill(0) };
+    for (let left = level, moved = true; left > 0 && moved;) {
       moved = false;
       for (let type = LIFE; type < SKILL_COUNT && left > 0; type += 1) {
-        if (!this.#nextSkill(entry, type)) continue;
+        if (entry.skills[type] >= wanted[type] || !this.#nextSkill(entry, type)) continue;
         entry.skills[type] += 1;
         left -= 1;
         moved = true;
       }
     }
-    for (const id of this.#everyone) this.state[this.#key(id)] = structuredClone(entry);
+    return entry;
+  }
+
+  /** skills: cấp từng kỹ năng; ALL_POINTS là dùng hết điểm; bỏ trống là giữ như cũ. */
+  put(ids, { level, skills }) {
+    for (const id of ids) {
+      const old = this.#entry(id);
+      const wanted = skills === ALL_POINTS ? Array(SKILL_COUNT).fill(Infinity) : skills ?? old.skills;
+      this.state[this.#key(id)] = this.#spread(Math.min(this.maxLevel, level ?? old.level), wanted);
+    }
     this.#save();
   }
 }

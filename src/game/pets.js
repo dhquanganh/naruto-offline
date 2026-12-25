@@ -1,5 +1,5 @@
 import { DID } from './activity.js';
-import { statsOfProp, traitsOfProps } from './equipment.js';
+import { propsPower, statsOfProp, traitsOfProps } from './equipment.js';
 import { NEWS } from './herald.js';
 import * as sceneMsg from './messages.js';
 import * as msg from './pet-messages.js';
@@ -253,4 +253,50 @@ export class Pets {
     this.session.send(msg.starKept(this.#view(pet)));
     this.#changed();
   }
+
+  // ---- Dành cho trang quản lý ----
+
+  get isFull() { return this.state.list.length >= MAX_PETS; }
+  list = () => this.state.list.map((pet) => ({ id: pet.uid, kind: pet.kind, level: pet.level, wearer: this.#wearer(pet) }));
+  ofFighter = (id) => this.#of(id)?.uid ?? 0;
+
+  /** Thêm một con vào chuồng. Người gọi phải chắc là chuồng còn chỗ. Trả về mã của nó. */
+  adopt({ kind, level }) {
+    this.state.serial += 1;
+    this.state.list.push({ uid: this.state.serial, kind, level, exp: 0, fed: 0, owner: 0 });
+    this.#save();
+    return this.state.serial;
+  }
+
+  /** Đổi số sao hoặc cấp. Trả về false nếu không có con này. */
+  alter(uid, { kind, level }) {
+    const pet = this.state.list.find((p) => p.uid === uid);
+    if (!pet) return false;
+    if (kind) pet.kind = kind;
+    if (level) Object.assign(pet, { level, exp: 0 });
+    pet.level = Math.min(this.#maxLevel(pet), pet.level);
+    this.#save();
+    return true;
+  }
+
+  release(uid) {
+    const before = this.state.list.length;
+    this.state.list = this.state.list.filter((p) => p.uid !== uid);
+    this.#save();
+    return this.state.list.length < before;
+  }
+
+  /** Cho một người mang con này, uid 0 là không mang con nào. Trả về false nếu không có con đó. */
+  give(uid, fighterId) {
+    const pet = this.state.list.find((p) => p.uid === uid);
+    if (uid && !pet) return false;
+    const old = this.#of(fighterId);
+    if (old) old.owner = 0;
+    if (pet) pet.owner = this.#ownerKey(fighterId);
+    this.#save();
+    return true;
+  }
 }
+
+/** Linh thú này đáng giá bao nhiêu lực chiến, tính cả kỹ năng của nó. */
+export const petPower = (row, skills) => propsPower([...row.props, ...row.skills.map((id) => skills.get(id)?.prop).filter(Boolean)]);
