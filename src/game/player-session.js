@@ -60,6 +60,7 @@ import { GroupBuy } from './events/group-buy.js';
 import { Bookmark, HolidayLogin } from './events/login.js';
 import { SecretRealm } from './events/realm.js';
 import { ART_SCROLL } from './skill-book.js';
+import { Smith } from './smith.js';
 import { Slot } from './events/slot.js';
 import { VipThanks } from './events/thanks.js';
 import { GuildDesk } from './guild/desk.js';
@@ -413,6 +414,7 @@ export class PlayerSession {
     this.escort = null;
     this.achievements = null;
     this.battleTest = null;
+    this.smith = null;
     this.tower = null;
     this.farm = null;
     this.features = null;
@@ -632,6 +634,7 @@ export class PlayerSession {
     this.farm = new Farm(this);
     this.achievements = new Achievements(this);
     this.battleTest = new BattleTest(this);
+    this.smith = new Smith(this);
     const clock = { now: () => this.game.clock() };
     this.slot = new Slot(this);
     this.realm = new SecretRealm(this, clock);
@@ -1044,6 +1047,7 @@ export class PlayerSession {
       this.notify('Chưa dùng được', `Vật phẩm này cần cấp ${item.useLevel}.`);
       return;
     }
+    if (this.smith.handles(item)) return void this.smith.use(item);
     if (item.type === ITEM.RECIPE) {
       this.workshop.openRecipe(entry);
       return;

@@ -9,7 +9,8 @@ import { NPC } from './npcs.js';
  *   ui       loại bản đồ theo client, xem MAP_UI
  *   sparring vị trí các đối thủ luyện tập, chọn theo cấp người chơi
  *   worldAt  chỗ trên bản đồ thế giới, tính bằng px
- *   npcs     options: các dòng để chọn, go là nơi dẫn tới, call là hệ thống nói chuyện tiếp (tên thuộc tính của PlayerSession);
+ *   npcs     options: các dòng để chọn, go là nơi dẫn tới, call là hệ thống nói chuyện tiếp (tên thuộc tính của PlayerSession),
+ *            topic là chuyện muốn nói khi một hệ thống có nhiều dòng;
  *            after, until: chỉ xuất hiện sau khi xong, hoặc biến mất khi xong một nhiệm vụ
  */
 
@@ -50,6 +51,14 @@ export const PLACES = {
       { id: NPC.ICHIRAKU, name: 'Chú Ichiraku', appr: 20008, at: [54, 9], idle: 'Ramen Ichiraku đây! Ăn no rồi hãy làm nhiệm vụ.' },
       { id: NPC.NARUTO, name: 'Naruto', appr: 5006, at: [50, 28], idle: 'Ramen Ichiraku là ngon nhất! Rồi có ngày tớ sẽ trở thành Hokage, tin tớ đi!' },
       { id: NPC.SAKURA, name: 'Sakura', appr: 5009, at: [24, 27], idle: 'Cậu có thấy Sasuke ở đâu không?' },
+      {
+        id: NPC.SMITH,
+        name: 'Thợ rèn',
+        appr: 20020,
+        at: [20, 25],
+        idle: 'Sắt phải đập lúc còn nóng! Có cuộn thăng cấp nhẫn giả thì đưa đây, ta gộp lên hạng trên hoặc tách xuống hạng dưới cho.',
+        options: [{ label: 'Gộp cuộn lên hạng trên', call: 'smith', topic: 'up' }, { label: 'Tách cuộn xuống hạng dưới', call: 'smith', topic: 'down' }],
+      },
     ],
   },
   road: { no: 1019, name: 'Đường về Làng Lá', res: 19, ui: MAP_UI.SCENE, spawn: [8, 10] },

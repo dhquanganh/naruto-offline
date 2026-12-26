@@ -54,7 +54,7 @@ export class Story {
     const { session } = this;
     const quest = this.#talkQuest(npc.id);
     if (command === MAIN) {
-      const options = (npc.options ?? []).map((o) => ({ label: o.label, command: o.call ? CALL + o.call : GO + o.go }));
+      const options = (npc.options ?? []).map((o) => ({ label: o.label, command: o.topic ? `@${o.call}_${o.topic}` : o.call ? CALL + o.call : GO + o.go }));
       if (quest) options.unshift({ label: quest.objective.answer, command: TALK + quest.id });
       session.send(msg.npcDialog(npc, quest?.objective.say ?? npc.idle, [...options, { label: 'Tạm biệt', command: CLOSE }]));
       return;

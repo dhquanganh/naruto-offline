@@ -3,7 +3,7 @@ import path from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import jpeg from 'jpeg-js';
 import { sameHero } from './substitutes.js';
-import { TAG, parseSwf } from './swf.js';
+import { TAG, buildSwf, parseSwf, symbolsOf } from './swf.js';
 
 /*
  * Chân dung nhân vật nằm trong file SWF, trình duyệt thường không mở được. Mỗi file chỉ chứa một ảnh, ở đây lấy ảnh đó ra
@@ -114,6 +114,63 @@ function toIcon({ width, height, data }) {
   return encodePng(ICON, ICON, RGBA, out);
 }
 
+// ---- NPC chỉ có hình trên bản đồ ----
+
+const BUST = 250; // cỡ ảnh nửa người trong hội thoại
+const BUST_SHARE = 0.75; // lấy chừng này chiều cao của dáng đứng, tính từ đầu
+const BUST_MODEL = 20_001; // mượn khung file của Hokage Đệ Tam
+const FACING_US = ['c01401.png', 'c01301.png']; // dáng nhìn thẳng, rồi dáng nhìn chếch
+
+/** Dáng đứng nhìn về phía người xem: { width, height, data, opacity }, màu RGBA và độ đục từng điểm. */
+function frontOf(sheet) {
+  const { tags } = parseSwf(sheet);
+  const symbols = symbolsOf(tags);
+  const images = tags.filter((t) => t.code === TAG.JPEG3);
+  const { body } = FACING_US.map((name) => images.find((t) => t.body.readUInt16LE(0) === symbols.get(name))).find(Boolean) ?? images[0];
+  const end = 6 + body.readUInt32LE(2);
+  return { ...jpeg.decode(body.subarray(6, end), { useTArray: true }), opacity: inflateSync(body.subarray(end)) };
+}
+
+/** Phóng phần thân trên thành ảnh nửa người. model: một file 99003.swf bất kỳ để mượn khung; sheet: 01.swf của nhân vật. */
+export function buildBust(model, sheet) {
+  const { width, height, data, opacity } = frontOf(sheet);
+  let [left, right, top, bottom] = [width, -1, height, -1];
+  for (let i = 0; i < opacity.length; i += 1) {
+    if (opacity[i] < 0x80) continue; // bỏ qua bóng đổ dưới chân
+    const [x, y] = [i % width, Math.floor(i / width)];
+    [left, right, top, bottom] = [Math.min(left, x), Math.max(right, x), Math.min(top, y), Math.max(bottom, y)];
+  }
+  const side = Math.max(right - left + 1, (bottom - top + 1) * BUST_SHARE);
+  const startX = (left + right + 1 - side) / 2;
+  /** Một điểm nằm giữa bốn điểm ảnh gốc: trộn theo khoảng cách. Màu nhân sẵn với độ đục, đúng kiểu thẻ LOSSLESS2 cần. */
+  const sample = (x, y) => {
+    const [x0, y0] = [Math.floor(x), Math.floor(y)];
+    const sum = [0, 0, 0, 0];
+    for (const [px, py, part] of [[x0, y0, (x0 + 1 - x) * (y0 + 1 - y)], [x0 + 1, y0, (x - x0) * (y0 + 1 - y)], [x0, y0 + 1, (x0 + 1 - x) * (y - y0)], [x0 + 1, y0 + 1, (x - x0) * (y - y0)]]) {
+      if (px < 0 || py < 0 || px >= width || py >= height) continue;
+      const at = py * width + px;
+      const alpha = opacity[at] * part;
+      sum[0] += alpha;
+      for (let c = 0; c < 3; c += 1) sum[c + 1] += (data[at * 4 + c] * alpha) / 255;
+    }
+    return sum;
+  };
+  const pixels = Buffer.alloc(BUST * BUST * 4);
+  for (let y = 0; y < BUST; y += 1) for (let x = 0; x < BUST; x += 1) pixels.set(sample(startX + ((x + 0.5) * side) / BUST - 0.5, top + ((y + 0.5) * side) / BUST - 0.5).map(Math.round), (y * BUST + x) * 4);
+
+  const swf = parseSwf(model);
+  const tags = swf.tags.map((tag) => {
+    if (tag.code !== TAG.JPEG3 && tag.code !== TAG.LOSSLESS2) return tag;
+    const head = Buffer.alloc(7);
+    tag.body.copy(head, 0, 0, 2); // giữ mã của ảnh cũ
+    head[2] = ARGB32;
+    head.writeUInt16LE(BUST, 3);
+    head.writeUInt16LE(BUST, 5);
+    return { code: TAG.LOSSLESS2, body: Buffer.concat([head, deflateSync(pixels)]) };
+  });
+  return buildSwf({ ...swf, tags });
+}
+
 export class Portraits {
   #cache = new Map();
 
@@ -133,6 +190,22 @@ export class Portraits {
   icon(appr) {
     const key = `${appr}/icon`;
     if (!this.#cache.has(key)) this.#cache.set(key, this.#icon(appr));
+    return this.#cache.get(key);
+  }
+
+  /** Ảnh nửa người dựng từ hình trên bản đồ, để ô chân dung trong hội thoại không hiện dấu hỏi. null nếu không dựng được. */
+  bustFile(appr) {
+    const key = `${appr}/bust.swf`;
+    const read = (id, file) => readFileSync(path.join(this.dir, String(id), file));
+    if (!this.#cache.has(key)) {
+      let built = null;
+      try {
+        built = buildBust(read(BUST_MODEL, '99003.swf'), read(appr, '01.swf'));
+      } catch {
+        /* thiếu hình bản đồ thì thôi */
+      }
+      this.#cache.set(key, built);
+    }
     return this.#cache.get(key);
   }
 

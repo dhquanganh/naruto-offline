@@ -6,7 +6,7 @@ import { after, before, describe, it } from 'node:test';
 import { deflateSync, inflateSync } from 'node:zlib';
 import jpegJs from 'jpeg-js';
 import { Portraits, encodePng, jpegSize } from '../src/game/art/portraits.js';
-import { TAG, buildSwf } from '../src/game/art/swf.js';
+import { TAG, buildSwf, parseSwf } from '../src/game/art/swf.js';
 
 const u16 = (v) => Buffer.from([v & 0xff, v >> 8]);
 const u32 = (v) => Buffer.concat([u16(v & 0xffff), u16(v >>> 16)]);
@@ -85,5 +85,30 @@ describe('tách chân dung từ file SWF', () => {
     assert.ok(at(10, 20)[0] > 200 && at(10, 20)[2] < 60 && at(30, 20)[2] > 200 && at(30, 20)[0] < 60);
     assert.deepEqual(at(0, 0), [32, 32, 32], 'viền tối');
     assert.equal(portraits.icon(701), null);
+  });
+
+  it('NPC chỉ có hình bản đồ: phóng nửa trên của dáng đứng thành ảnh nửa người, bỏ bóng đổ, giữ khung file mẫu', async () => {
+    const [width, height] = [20, 40];
+    const body = (id, color) => {
+      const picture = jpegJs.encode({ width, height, data: Buffer.concat(Array(width * height).fill(Buffer.from([...color, 255]))) }, 95).data;
+      // Người đứng ở cột 5-14, hàng 4-33; hàng cuối là bóng mờ.
+      const opacity = Buffer.from(Array.from({ length: width * height }, (_, n) => (n % width >= 5 && n % width < 15 && n >= 4 * width && n < 34 * width ? 255 : n >= 38 * width ? 60 : 0)));
+      return { code: TAG.JPEG3, body: Buffer.concat([u16(id), u32(picture.length), picture, deflateSync(opacity)]) };
+    };
+    const names = Buffer.concat([u16(2), ...[[1, 'c01101.png'], [2, 'c01401.png']].map(([id, name]) => Buffer.concat([u16(id), Buffer.from(`${name}\0`)]))]);
+    const file = (tags) => buildSwf({ version: 10, head: Buffer.from([0, 0, 60, 1, 0]), tags: [...tags, { code: TAG.END, body: Buffer.alloc(0) }] });
+    await put(20_020, { '01': file([body(1, [0, 0, 250]), body(2, [250, 0, 0]), { code: TAG.SYMBOL_CLASS, body: names }]) });
+    assert.equal(portraits.bustFile(20_020), null, 'chưa có file mẫu');
+    await put(20_001, { 99003: file([{ code: TAG.JPEG3, body: Buffer.concat([u16(7), u32(jpeg(250, 250).length), jpeg(250, 250), deflateSync(Buffer.alloc(62_500))]) }, { code: TAG.SYMBOL_CLASS, body: Buffer.concat([u16(1), u16(7), Buffer.from('icon\0')]) }]) });
+    const { tags } = parseSwf(new Portraits(dir).bustFile(20_020));
+    assert.deepEqual(tags.map((t) => t.code), [TAG.LOSSLESS2, TAG.SYMBOL_CLASS, TAG.END]);
+    const [{ body: bust }] = tags;
+    assert.deepEqual([bust.readUInt16LE(0), bust[2], bust.readUInt16LE(3), bust.readUInt16LE(5)], [7, 5, 250, 250]);
+    const argb = inflateSync(bust.subarray(7));
+    const at = (x, y) => [...argb.subarray((y * 250 + x) * 4, (y * 250 + x) * 4 + 4)];
+    const [alpha, red, , blue] = at(125, 200);
+    assert.ok(alpha === 255 && red > 200 && blue < 40, 'dùng dáng nhìn thẳng');
+    assert.deepEqual([at(5, 125), at(245, 125)], [[0, 0, 0, 0], [0, 0, 0, 0]], 'người đứng giữa khung, hai bên trong suốt');
+    assert.equal(portraits.bustFile(12_345), null);
   });
 });

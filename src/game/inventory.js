@@ -52,6 +52,9 @@ export class Inventory {
     return ['bag', 'store'].reduce((sum, place) => sum + SIZE[place] - this.in(place).length, 0);
   }
 
+  /** Còn chứa được bao nhiêu món này, kể cả vào những chồng đang có. */
+  spaceFor = (item) => this.room * item.maxStack + this.#stacks(item.id).reduce((sum, e) => sum + Math.max(0, item.maxStack - e.count), 0);
+
   count = (itemId) => this.#stacks(itemId).reduce((sum, e) => sum + e.count, 0);
 
   #freePos(place) {

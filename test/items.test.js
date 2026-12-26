@@ -45,6 +45,8 @@ async function ignored(c, cmd, data, allowed = []) {
   assert.deepEqual(c.history.map((m) => m.cmd), [...allowed, S2C.OBJECT_ADJUST]);
 }
 
+const FRUIT = 250_018; // trái cây nuôi thú, không bấm đúp được
+
 describe('túi và kho', () => {
   it('nhân vật mới có Gói Ninja, mở ra bạc và gói kế tiếp', async () => {
     const c = await newPlayer('naruto');
@@ -59,12 +61,12 @@ describe('túi và kho', () => {
   });
 
   it('vật phẩm không dùng được hoặc chưa đủ cấp thì báo và giữ nguyên', async () => {
-    const c = await playerWith({ items: [[SCROLL, 3], [250_801]] });
-    for (const id of [SCROLL, 250_801]) {
+    const c = await playerWith({ items: [[FRUIT, 3], [250_801]] });
+    for (const id of [FRUIT, 250_801]) {
       c.send(C2S.USE_ITEM, { guid: inBag(c, id).guid });
       assert.equal((await c.json(S2C.MESSAGE_BOX)).title, 'Chưa dùng được');
     }
-    assert.equal(rows('naruto', SCROLL)[0].count, 3);
+    assert.equal(rows('naruto', FRUIT)[0].count, 3);
     await ignored(c, C2S.USE_ITEM, { guid: 'item-999999' });
     await ignored(c, C2S.USE_ITEM, { guid: { $gt: '' } });
   });

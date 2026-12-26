@@ -5,6 +5,7 @@ import { constants, deflateRaw, deflateRawSync, inflate } from 'node:zlib';
 import { EVENT_RATE } from './data/escort.js';
 import { LADDER_END, RANKS, TOP_RANK, colored, isNewStep } from './data/ladder.js';
 import { TABLES_FILE, fieldsOf, recordsOf, splitTables } from './data/tables.js';
+import { SCROLLS } from './loot.js';
 
 /*
  * Client lấy tên, chỉ số, điều kiện thăng cấp của từng bậc nhẫn giả trong CompressXML.swf chứ không hỏi server, nên các bậc dựng thêm
@@ -115,6 +116,10 @@ function withTalentTexts(xml) {
   return TALENT_TEXTS.reduce((text, [talent, rows, from, to]) => rows.reduce((t, row) => change(t, 'Buff', '编号', row, from, to), talent ? change(text, 'talent', 'index', talent, from, to) : text), xml);
 }
 
+/** Mô tả của cuộn thăng cấp: thêm chỗ gộp nhiều và tách, xem smith.js. */
+const SMITH_NOTE = '<br><font face="Tahoma" color="#666666">Gặp Thợ rèn ở Làng Lá để gộp nhiều cuộn một lúc, hoặc tách thành cuộn hạng dưới.</font>';
+const withSmithNotes = (xml) => SCROLLS.reduce((text, { id }) => text.replace(new RegExp(`(<编号>${id}</编号>(?:(?!<编号>)[\\s\\S])*?<Tips>[^<]*)`), (head) => head + escape(SMITH_NOTE)), xml);
+
 const closing = (xml) => xml.lastIndexOf('</');
 const append = (xml, rows) => xml.slice(0, closing(xml)) + rows + xml.slice(closing(xml));
 
@@ -171,7 +176,7 @@ export class Dictionary {
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     const { buffs } = this.game;
     if (tables.has('skill')) tables.set('skill', append(withTalentTexts(tables.get('skill')), buffs.all.map((b) => buffRow(buffs.boostOf(b), buffs.noteOf(b))).join('')));
-    if (tables.has('item')) tables.set('item', append(withIcons(tables.get('item'), this.game.pictures.icons), buffs.all.map((b) => itemRow(buffs.itemOf(b))).join('')));
+    if (tables.has('item')) tables.set('item', append(withIcons(withSmithNotes(tables.get('item')), this.game.pictures.icons), buffs.all.map((b) => itemRow(buffs.itemOf(b))).join('')));
     const text = [...tables].map(([name, xml]) => `${xml}${name}@`).join('') + others.slice(0, closing(others)) + known.join('');
     const buffer = Buffer.from(text);
     return {

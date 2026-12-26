@@ -19,6 +19,7 @@ const ITEM_ICON = /^(\/[\w-]+\/Resource\/icon)\/(\d{1,7})\.png$/;
 const BATTLE_ART = /^\/[\w-]+\/Resource\/creature\/(\d{1,6})\/(fight|d04)\.swf$/;
 const PET_ART = /^\/[\w-]+\/Resource\/creature\/(\d{1,6})\/(01|02|d04)\.swf$/;
 const PORTRAIT = /^(\/[\w-]+\/Resource\/creature)\/(\d{1,6})\/(99\d{3})\.swf$/;
+const BUST = '99003'; // ảnh nửa người trong hội thoại
 /** Ảnh đầu của một nhân vật có ba cỡ cùng định dạng; cache thường chỉ có một hai cỡ. Thiếu cỡ nào thì thử lần lượt các cỡ kia. */
 const HEAD_SIZES = { 99000: [99005, 99004], 99002: [99004], 99004: [99005, 99000], 99005: [99000, 99004] };
 
@@ -79,6 +80,9 @@ export function missingArt(gameFilesDir, { art, icons, portraits, data, buffs, p
     if (source?.icon && source.icon !== Number(wanted)) return fresh(res).sendFile(`${itemDir}/${source.icon}.png`, { root: gameFilesDir });
     const found = substitutes(req.path).find((file) => existsSync(path.join(gameFilesDir, file)));
     if (found) return fresh(res).sendFile(found, { root: gameFilesDir });
+    const [, , npc, size] = PORTRAIT.exec(req.path) ?? [];
+    const bust = size === BUST && portraits?.bustFile(Number(npc));
+    if (bust) return fresh(res).type('swf').send(bust);
     const petSkill = petSkills.get(Number(PET_SKILL_ICON.exec(req.path)?.[2]));
     if (petSkill) return fresh(res).sendFile(`${petSkill}.png`, { root: DRAWN_ICONS });
     return BOOST_ICON.test(wanted) || boosts.has(wanted) ? fresh(res).sendFile('boost.png', { root: DRAWN_ICONS }) : next();
