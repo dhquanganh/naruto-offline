@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
-import { Battle } from '../src/game/battle/battle.js';
+import { BattleEffects } from '../src/game/art/battle-effects.js';
+import { Battle, HEAL_EFFECT } from '../src/game/battle/battle.js';
 import { combine, traitsOf } from '../src/game/battle/traits.js';
 
 const FUNCS = { 26: 29, 30: 33, 80: 10_101, 101: 1103, 10_001: 10_001, 10_002: 10_003, 10_011: 14, 10_038: 46, 10_048: 10_001, 10_051: 10_100, 10_060: 1002, 30_000: 10_104, 30_001: 10_103, 100_028: 31 };
@@ -288,5 +292,59 @@ describe('máy dùng cấm thuật', () => {
     assert.equal(uses([GUARD], false), 0);
     assert.ok(uses([GUARD], true) > 0);
     assert.equal(uses(null, true), 0);
+  });
+});
+
+describe('hoạt ảnh trong trận', () => {
+  const withRow = (id, effectId, run) => {
+    const row = buffs.get(id);
+    row.effectId = effectId;
+    try { run(); } finally { row.effectId = 0; }
+  };
+
+  it('Izanagi: đòn bị hấp thụ thì hiện hiệu ứng thay cho cú trúng đòn, lúc thi triển thì không', () => withRow(30_000, -20_001, () => {
+    const izanagi = { id: 1, name: 'Izanagi', icon: 1, tips: '', cooldown: 7, effectId: 30, effects: [effect(3, { buff: 30_000, value: 0.5, rounds: 5, proc: 10_000 })] };
+    const b = duel({ hp: HP }, {}, { arts: [izanagi] });
+    b.queueArt(0);
+    const cast = b.nextTurn();
+    assert.deepEqual([cast.art.art.effectId, cast.art.feedback.map((f) => [f.kind, f.buff.effectId])], [30, [['buffAdd', 0]]]);
+    b.red.hp = HP / 2;
+    const [hit] = b.nextTurn().action.suites[0];
+    assert.deepEqual(hit, { red: true, kind: 'absorb', value: 500, effectId: -20_001 });
+    assert.equal(b.red.hp, HP / 2 + 500);
+  }));
+
+  it('hồi sinh bằng buff có hiệu ứng riêng, bằng kỹ năng bị động thì dùng hiệu ứng hồi máu', () => withRow(30_001, -20_002, () => {
+    const revive = (blue, prepare = () => {}) => { const b = duel({}, { hp: 10, ...blue }); prepare(b); return b.nextTurn().end.find((f) => f.kind === 'revive').effectId; };
+    assert.equal(revive({}, (b) => b.blue.addBuff(buffs.get(30_001), { value: 0.5, rounds: 5, chance: 10_000 })), -20_002);
+    assert.equal(revive({ loadout: [{ passive: { id: 1, name: 'Bất tử', kind: 4, chance: 10_000, cooldown: 2, effects: [], action: 0, distance: 0 } }] }), HEAL_EFFECT);
+  }));
+
+  it('hiệu ứng bám theo người chỉ đi với buff, máu và chakra chỉ dùng loại diễn một lần', () => {
+    const b = duel({ loadout: [skill([effect(1, { value: 0.1, effectId: 10_004 }), effect(2, { value: 5, effectId: -10_180 }), effect(3, { buff: 20, value: 0.1, effectId: 10_105 })], { power: 0 })] });
+    buffs.set(20, { id: 20, name: 'Bạo kích', tips: '', icon: 1, location: 0, effectId: 0, func: 23, stacks: false });
+    b.red.hp = HP / 2;
+    const { end } = cast(b);
+    const of = (kind) => end.find((f) => f.kind === kind);
+    assert.deepEqual([of('hp').effectId, of('energy').effectId, of('buffAdd').buff.effectId], [HEAL_EFFECT, -10_180, 10_105]);
+  });
+
+  it('gói mở trận chỉ kể những hoạt ảnh của trận đó và có file', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'naruto-effects-'));
+    try {
+      for (const id of ['buff/18', 'buff/10105', 'buff/20001', 'hit/-10', 'hit/-10001', 'hit/-20001']) {
+        await mkdir(path.join(dir, 'effects', id), { recursive: true });
+        await writeFile(path.join(dir, 'effects', id, `${path.basename(id)}.swf`), 'x');
+      }
+      await mkdir(path.join(dir, 'effects/buff/10003'), { recursive: true }); // thư mục trống
+      const art = { id: 1, effects: [effect(3, { buff: 30_000 })] };
+      withRow(30_000, -20_001, () => {
+        const b = duel({ hitEffect: -10_001, loadout: [skill([effect(3, { buff: 10_051, effectId: 18 }), effect(3, { buff: 10_002, effectId: 10_003 })])] }, {}, { arts: [art] });
+        assert.deepEqual(new BattleEffects(dir).of(b).sort((x, y) => x - y), [-20_001, -10_001, -10, 18]);
+      });
+      assert.deepEqual(new BattleEffects(path.join(dir, 'không có')).of(duel()), []);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

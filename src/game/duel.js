@@ -22,7 +22,7 @@ export class Duel {
     this.ready = new Set();
     const rivals = blue.team.battleSpecs({ pvp: true }).map((spec) => ({ ...spec, battleId: ENEMY_BATTLE_ID + spec.battleId }));
     this.battle = new Battle({ red: red.team.battleSpecs({ pvp: true }), blue: rivals, arts: red.team.battleArts(), rivalArts: blue.team.battleArts(), data: red.game.data });
-    const start = encodeStart(this.battle, { player: playerOf(red), rival: playerOf(blue), live: true, background: red.place.map.background });
+    const start = encodeStart(this.battle, { player: playerOf(red), rival: playerOf(blue), live: true, effects: red.game.battleEffects.of(this.battle), background: red.place.map.background });
     for (const session of this.#players) {
       Object.assign(session, { battle: this.battle, duel: this });
       session.send([S2C.BATTLE_DATA, start]);

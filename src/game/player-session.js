@@ -1229,7 +1229,7 @@ export class PlayerSession {
     const { id, name, level } = this.character;
     this.send([
       S2C.BATTLE_DATA,
-      encodeStart(this.battle, { player: { guid: id, name, level, appr: this.look, boosts: this.team.boosts.list() }, rival, background }),
+      encodeStart(this.battle, { player: { guid: id, name, level, appr: this.look, boosts: this.team.boosts.list() }, rival, effects: this.game.battleEffects.of(this.battle), background }),
     ]);
   }
 

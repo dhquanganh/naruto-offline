@@ -50,9 +50,9 @@ function writeBoost(w, { boost: b, left }) {
 /**
  * player: người chơi bên đỏ { guid, name, appr, level, boosts }. rival: chủ của đội bên xanh, nếu có; client nhận ra bên của mình theo guid.
  * live: hai bên cùng ngồi bấm; nếu không thì đội bên xanh do máy cầm.
- * boosts: bùa { boost, left }, left là số giây còn lại.
+ * boosts: bùa { boost, left }, left là số giây còn lại. effects: mã những hoạt ảnh cần nạp trước, xem BattleEffects.
  */
-export function encodeStart(battle, { player, rival = null, live = false, background }) {
+export function encodeStart(battle, { player, rival = null, live = false, effects = [], background }) {
   const { red, blue } = battle.teams;
   const w = new BinaryWriter().int(2).int(START);
   w.list(red, (_, f) => writeFighter(w, f, player.guid));
@@ -62,7 +62,7 @@ export function encodeStart(battle, { player, rival = null, live = false, backgr
     w.list(boosts, (__, b) => writeBoost(w, b));
     w.list(battle.controls[side]?.arts ?? [], (__, { art }) => w.int(art.id).str(art.name).int(art.icon).str(art.tips).int(art.cooldown));
   });
-  w.int(0).int(background); // hiệu ứng nền, ảnh nền
+  w.list(effects, (_, id) => w.int(id)).int(background);
   w.bool(!live).bool(false).bool(live).ushort(0).bool(false).bool(false); // PVE, trận đầu, PVP, chờ, bỏ chạy, boss
   w.bool(false).int(0).str('').bool(false); // liên server, chế độ, mã trận, hướng dẫn
   writeChange(w, battle);
@@ -77,10 +77,11 @@ const FEEDBACK = {
     w.ints(0, f.damage, skill?.hurtAction || ACTION_INJURE, skill?.hurtEffect || attacker.spec.hitEffect).bool(f.crit).bool(f.blocked),
   avoid: (w) => w.int(1),
   hp: (w, f) => w.ints(2, f.effectId, f.value),
-  energy: (w, f) => w.ints(3, 0, f.value),
+  energy: (w, f) => w.ints(3, f.effectId ?? 0, f.value),
   buffAdd: (w, { buff: b }) => w.ints(4, b.id, b.icon, b.location, b.rounds, b.chance).float(b.value).int(b.effectId),
   buffRemove: (w, f) => w.ints(5, f.id),
   passive: (w, { passive: p }) => w.ints(6, p.id).str(p.name).ints(p.action, p.distance),
+  absorb: (w, f) => w.ints(7, f.value, f.effectId),
   reflect: (w, f) => w.ints(8, f.value, 0),
   revive: (w, f) => w.ints(9, f.value, f.effectId),
   suck: (w, f) => w.ints(10, f.value, 0),

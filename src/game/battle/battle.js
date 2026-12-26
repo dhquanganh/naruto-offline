@@ -44,7 +44,9 @@ const CURSES = [{ buff: 10_051, value: 0 }, { buff: 10_038, value: 0.3 }, { buff
 const SEAL = 10_048; // phong ấn: không hành động được
 const effectOf = (buff, value, rounds) => ({ type: EFFECT.BUFF, buff, value, rounds, onEnemy: true, chance: 10_000, effectId: 0, cap: 0, proc: 0 });
 
-const HEAL_EFFECT = 10_004;
+export const HEAL_EFFECT = -10; // hiệu ứng hồi máu của bảng kỹ năng, diễn một lần
+/** Máu và chakra đổi thì chỉ dùng được hiệu ứng diễn một lần (mã âm). Loại lặp là của buff, không có gì gỡ nó xuống. */
+const onceOnly = (effectId) => Math.min(0, effectId);
 const BASE_HIT = 10_000;
 const TINY = 1e-9; // sai số khi cộng trừ số lẻ
 const HP_LOW = 0.5;
@@ -491,9 +493,10 @@ export class Battle {
         continue;
       }
       plan.landed += 1;
-      const dealt = -enemy.changeHp(-this.#absorb(turn, enemy, self, amount));
+      const soaked = this.#absorb(enemy, self, amount);
+      const dealt = soaked ? 0 : -enemy.changeHp(-amount);
       plan.total += dealt;
-      suite.push({ red: enemy.isRed, kind: 'injured', damage: dealt, crit: roll.crit, blocked: roll.blocked });
+      suite.push(soaked ?? { red: enemy.isRed, kind: 'injured', damage: dealt, crit: roll.crit, blocked: roll.blocked });
       this.#afterHit(turn, suite, self, enemy, plan, dealt);
     }
   }
@@ -552,12 +555,14 @@ export class Battle {
     return Math.max(1, Math.round(amount));
   }
 
-  /** Buff Izanagi: có tỉ lệ không mất máu mà còn hồi. Trả về sát thương còn lại. */
-  #absorb(turn, enemy, self, amount) {
+  /** Hiệu ứng lúc một buff phát huy tác dụng, như chữ "hấp thụ sát thương" của Izanagi. Hiệu ứng lúc dính buff thì ghi ở kỹ năng. */
+  #triggerEffect = (buff) => this.data.buffs.get(buff.id)?.effectId ?? 0;
+
+  /** Buff Izanagi: có tỉ lệ không mất máu mà còn hồi. Trả về phản hồi thay cho cú trúng đòn, null nếu không kích hoạt. */
+  #absorb(enemy, self, amount) {
     const buff = enemy.all(FUNC.ABSORB)[0];
-    if (!buff || !chance(buff.chance + (enemy.traits.izanagiChance ?? 0) * 10_000, this.random)) return amount;
-    this.#changeHp(turn, enemy, this.#healing(enemy, self, amount * buff.value));
-    return 0;
+    if (!buff || !chance(buff.chance + (enemy.traits.izanagiChance ?? 0) * 10_000, this.random)) return null;
+    return { red: enemy.isRed, kind: 'absorb', value: enemy.changeHp(this.#healing(enemy, self, amount * buff.value)), effectId: this.#triggerEffect(buff) };
   }
 
   /** Kỹ năng bị động có kích hoạt không; ngọc đặc biệt làm tăng tỉ lệ này. */
@@ -623,18 +628,18 @@ export class Battle {
     else if (e.type === EFFECT.HP && e.value && chance(e.chance, this.random)) {
       const amount = applyRate(e.value < 0 ? target.rateHp : target.maxHp, e.value);
       const size = cut(Math.abs(amount), e.cap);
-      this.#changeHp(turn, target, amount > 0 ? this.#healing(self, enemy, size) : -size);
+      this.#changeHp(turn, target, amount > 0 ? this.#healing(self, enemy, size) : -size, onceOnly(e.effectId) || undefined);
     } else if (e.type === EFFECT.CHAKRA && chance(e.chance, this.random)) {
       const changed = target.changeEnergy(applyRate(target.energy, e.value));
-      if (changed) turn.end.push({ red: target.isRed, kind: 'energy', value: changed });
+      if (changed) turn.end.push({ red: target.isRed, kind: 'energy', value: changed, effectId: onceOnly(e.effectId) });
     } else if (e.type === EFFECT.HP_FROM_CHAKRA) {
       this.#changeHp(turn, target, this.#healing(self, enemy, cut(target.energy * e.value, e.cap)));
     }
   }
 
-  #changeHp(turn, target, amount) {
+  #changeHp(turn, target, amount, effectId = amount > 0 ? HEAL_EFFECT : 0) {
     const changed = target.changeHp(amount);
-    if (changed) turn.end.push({ red: target.isRed, kind: 'hp', value: changed, effectId: changed > 0 ? HEAL_EFFECT : 0 });
+    if (changed) turn.end.push({ red: target.isRed, kind: 'hp', value: changed, effectId });
   }
 
   /** other: người đứng đối diện target. atOnce: có hiệu lực từ trước đòn đánh của lượt này, nên lượt này đã tính vào thời hạn. */
@@ -656,7 +661,7 @@ export class Battle {
     // Buff thường ghi 0 lượt thì chỉ có hiệu lực một lượt; buff cộng dồn thì cả trận, và cho cả đội của người nhận.
     const rounds = e.rounds || (info.stacks ? 0 : 1);
     for (const fighter of info.stacks ? this.#teamOf(target).filter((f) => f.alive) : [target]) {
-      const buff = fighter.addBuff(info, { ...e, rounds, chance: e.proc || e.chance, effectId: e.effectId || info.effectId });
+      const buff = fighter.addBuff(info, { ...e, rounds, chance: e.proc || e.chance, effectId: e.effectId });
       buff.fromEnemy = e.onEnemy;
       if (atOnce) buff.fresh = false;
       if (fighter === target) turn.end.push({ red: target.isRed, kind: 'buffAdd', buff });
@@ -775,10 +780,12 @@ export class Battle {
   #revive(turn, fighter, killer, isNormalKill) {
     const { traits } = fighter;
     let hp = 0;
+    let effectId = HEAL_EFFECT;
     const buff = fighter.all(FUNC.REVIVE)[0];
     if ((isNormalKill && traits.surviveNormal) || (traits.lastStand && this.random() < traits.lastStand)) hp = 1;
     else if (buff && chance(buff.chance + (traits.rebirthChance ?? 0) * 10_000, this.random)) {
       hp = applyRate(fighter.maxHp, buff.value) + fighter.maxHp * (traits.rebirthBonus ?? 0);
+      effectId = this.#triggerEffect(buff) || effectId;
       fighter.removeBuff(buff.id);
       turn.end.push({ red: fighter.isRed, kind: 'buffRemove', id: buff.id });
     } else if (!this.#during(killer, 'sealPassives')) {
@@ -790,7 +797,7 @@ export class Battle {
       }
     }
     if (!hp) return false;
-    turn.end.push({ red: fighter.isRed, kind: 'revive', value: fighter.changeHp(Math.max(1, hp * (1 + (traits.healRate ?? 0)))), effectId: HEAL_EFFECT });
+    turn.end.push({ red: fighter.isRed, kind: 'revive', value: fighter.changeHp(Math.max(1, hp * (1 + (traits.healRate ?? 0)))), effectId });
     return true;
   }
 

@@ -346,6 +346,7 @@ const readFeedback = (r) => {
   else if (f.type === 2) Object.assign(f, { effect: r.int(), hp: r.int() });
   else if (f.type === 5) f.buff = r.int();
   else if (f.type === 6) Object.assign(f, { skill: r.int(), name: r.str(), action: r.int(), after: r.int() });
+  else if (f.type === 7) Object.assign(f, { absorbed: r.int(), effect: r.int() });
   else if (f.type === 8 || f.type === 9 || f.type === 10) Object.assign(f, { hp: r.int(), effect: r.int() });
   else if (f.type === 12) f.skill = r.int();
   else if (f.type !== 1) throw new Error(`phản hồi lạ ${f.type}`);
