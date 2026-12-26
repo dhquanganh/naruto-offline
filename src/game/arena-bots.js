@@ -1,19 +1,20 @@
 import { ENEMY_BATTLE_ID } from './battle/battle.js';
 import { Bonds } from './bonds.js';
 import { LOOK, boostWorks } from './boosts.js';
-import { BOT_COUNT, ELITE_BOTS, ELITE_NAMES, FIRST_TITLE, NAME_HEADS, NAME_TAILS, START_POINTS, TITLE_POINTS } from './data/arena.js';
+import { BOT_COUNT, ELITE_BOTS, ELITE_NAMES, FIRST_TITLE, META_BOTS, META_NINJAS, META_TEAMS, NAME_HEADS, NAME_TAILS, START_POINTS, TITLE_POINTS } from './data/arena.js';
 import { isNewStep } from './data/ladder.js';
 import { ITEM } from './data/tables.js';
 import { ordinaryGem } from './equipment.js';
 import { Features } from './features.js';
-import { MAX_LEVEL, battleScore } from './formulas.js';
+import { MAX_LEVEL, battleScore, ninjaStats } from './formulas.js';
 import { Foster, fosterCap } from './foster.js';
 import { Gates, MAX_RANK, gateLimit } from './gates.js';
 import { Kekkei } from './kekkei.js';
 import { MAIN_FIGHTER_ID as MAIN } from './messages.js';
 import { Pets, petPower } from './pets.js';
 import { PowerDesk } from './power-desk.js';
-import { SKILL_LIMITS } from './skill-book.js';
+import { sideOf } from './rivals.js';
+import { ART_SLOT_LEVELS, SKILL_LIMITS, UNLOCKED } from './skill-book.js';
 import { Team } from './team.js';
 import { Transform } from './transform.js';
 
@@ -23,6 +24,9 @@ const LEAD = 5; // người đứng cuối vẫn hơn người mới chừng nà
 const EQUIP_SLOTS = 6;
 const PET_CHOICES = 6; // chọn ngẫu nhiên trong mấy loài ngang sức, để các bot cùng cấp không giống hệt nhau
 const FOREVER = Number.MAX_SAFE_INTEGER;
+const MATES = 2;
+const THIRD_ART_FROM = 40; // từ cấp này bot đã mở ô cấm thuật thứ ba
+const RANKS_BELOW = 2; // đồng đội có thể kém người giỏi nhất chiêu mộ được chừng này hạng, rồi nâng lên cho bằng sức
 /** Tên một bot luôn nằm trong giới hạn này, mã thì có dạng bot-<hạng>. */
 const guidOf = (rank) => `bot-${rank}`;
 
@@ -119,17 +123,17 @@ export class ArenaBots {
     const heroId = 1 + Math.floor(random() * HEROES);
     const points = pointsOf(rank);
     const isElite = rank <= ELITE_BOTS;
-    const mates = this.#mates(profile, random);
+    const mates = this.#mates(profile, random, isElite ? META_TEAMS[seed - 1] : rank <= META_BOTS ? [META_NINJAS[Math.floor(random() * META_NINJAS.length)]] : []);
     const members = [MAIN, ...mates];
     const character = { id: guidOf(rank), name: this.#nameOf(rank), heroId, sex: (heroId - 1) % 2, level, exp: 0, vipExp: 0, silver: 0, gold: 0, gift: 0, fame: 0, arcana: 0, cards: 0, points: 0, tribute: 0, vigour: 0 };
     const transform = this.#transform(profile, random);
     const stores = memoryStores({
       ninjas: mates,
       formation: [MAIN, ...mates, 0, 0].slice(0, 3),
-      skills: this.#skills(profile),
+      skills: this.#skills(profile, random),
       items: (isElite ? [] : members.flatMap((id) => this.#gear(id, profile, random))).map((e, i) => ({ ...e, id: i + 1, count: 1, place: 'worn', refined: null })),
       boosts: [titleOf(points), ...(isElite ? this.#shopBoosts : []), transform.boost].filter((id) => data.boosts.has(id)).map((id) => ({ id, endsAt: FOREVER })),
-      features: { transform: transform.state, gates: this.#gates(members, profile), foster: this.#foster(members, profile), pets: this.#pets(members, profile, random), bonds: this.#bonds(members, profile, random) },
+      features: { [UNLOCKED]: level >= THIRD_ART_FROM, transform: transform.state, gates: this.#gates(members, profile), foster: this.#foster(members, profile), pets: this.#pets(members, profile, random), bonds: this.#bonds(members, profile, random) },
     });
     const session = { character, game: this.game, stores, story: null, activity: null, send() {}, notify() {}, sendProgress() {}, appearanceMayChange() {} };
     session.features = new Features(character.id, { store: stores.features });
@@ -160,24 +164,42 @@ export class ArenaBots {
   /** Các bậc của một nhẫn giả trong bảng gốc: sức của bot đã cân theo thang này, không tính các bậc dựng thêm. */
   #stepsOf = (root) => this.game.recruitable.stepsFrom(root).filter((id) => !isNewStep(id) && this.game.recruitable.canUse(id));
 
-  /** Hai đồng đội, chọn trong những người mạnh nhất mà cấp này chiêu mộ được. */
-  #mates({ level, growth }, random) {
+  /**
+   * Hai đồng đội. first: những người chắc chắn có mặt, nếu bảng của game có họ. Còn lại chọn đều trong mọi người mà cấp này chiêu mộ được, trừ những
+   * người kém quá xa. Ai cũng được nâng tới bậc có sức ngang nhau, nên đội hình khác nhau mà bot cùng hạng vẫn ngang sức.
+   */
+  #mates({ level, growth }, random, first) {
     const { ninjas, recruits } = this.game.data;
     const known = this.partners.filter((id) => (recruits.get(id)?.level ?? 0) <= level);
     known.sort((a, b) => ninjas.get(b).rank - ninjas.get(a).rank || (recruits.get(b).level - recruits.get(a).level));
-    const pool = known.slice(0, Math.round(6 + 10 * (1 - growth)));
-    const mates = [];
-    while (mates.length < 2 && pool.length) {
-      const steps = this.#stepsOf(pool.splice(Math.floor(random() * pool.length), 1)[0]);
-      mates.push(steps[Math.round(growth * (steps.length - 1))]);
+    const powerOf = (id) => battleScore(ninjaStats(ninjas.get(id), level));
+    // Mức sức cần có: người đứng giữa trong nhóm mạnh nhất, nâng tới bậc hợp với mức nâng cấp.
+    const best = known.slice(0, Math.round(6 + 10 * (1 - growth))).map((id) => { const steps = this.#stepsOf(id); return powerOf(steps[Math.round(growth * (steps.length - 1))]); }).sort((a, b) => a - b);
+    const target = best[Math.floor(best.length / 2)];
+    const nearest = (id) => this.game.recruitable.stepsFrom(id).filter((step) => this.game.recruitable.canUse(step) && (recruits.get(step)?.level ?? 0) <= level)
+      .map((step) => ({ step, gap: Math.abs(powerOf(step) - target) })).reduce((a, b) => (b.gap < a.gap ? b : a)).step;
+    const top = ninjas.get(known[0])?.rank ?? 0;
+    const near = known.filter((id) => ninjas.get(this.#stepsOf(id).at(-1)).rank >= top - RANKS_BELOW);
+    const pool = near.length < MATES ? [...known] : near;
+    const mates = first.filter((id) => known.includes(id));
+    while (mates.length < MATES && pool.length) {
+      const [id] = pool.splice(Math.floor(random() * pool.length), 1);
+      if (!mates.includes(id)) mates.push(id);
     }
-    return mates;
+    return mates.map(nearest);
   }
 
-  #skills = ({ level, growth }) => ['skill', 'art'].flatMap((kind) => SKILL_LIMITS[kind].map(({ min, max }, slot) => {
-    const wanted = Math.round(max * Math.max(growth, Math.min(1, level / (MAX_LEVEL * 1.6))));
-    return { kind, slot, level: kind === 'art' && level < 15 + slot * 5 ? 0 : Math.max(min, wanted), nodes: 0, equipped: -1 };
-  }));
+  /** Kỹ năng và cấm thuật. Mỗi bot mang những cấm thuật khác nhau, đủ số ô mà cấp đó mở được. */
+  #skills({ level, growth }, random) {
+    const entries = ['skill', 'art'].flatMap((kind) => SKILL_LIMITS[kind].map(({ min, max }, slot) => {
+      const wanted = Math.round(max * Math.max(growth, Math.min(1, level / (MAX_LEVEL * 1.6))));
+      return { kind, slot, level: kind === 'art' && level < 15 + slot * 5 ? 0 : Math.max(min, wanted), nodes: 0, equipped: -1 };
+    }));
+    const arts = entries.filter((e) => e.kind === 'art' && e.level > 0);
+    const slots = ART_SLOT_LEVELS.filter((from) => level >= from).length + Number(level >= THIRD_ART_FROM);
+    for (let slot = 0; slot < slots && arts.length; slot += 1) arts.splice(Math.floor(random() * arts.length), 1)[0].equipped = slot;
+    return entries;
+  }
 
   /** Sáu món đồ tốt nhất hợp với cấp và mức nâng cấp. */
   #gear(wearer, { level, growth }, random) {
@@ -273,6 +295,12 @@ export class ArenaBots {
   fighters(rank) {
     return this.get(rank).session.team.battleSpecs({ pvp: true }).map((spec) => ({ ...spec, battleId: ENEMY_BATTLE_ID + spec.battleId }));
   }
+
+  /** Cấm thuật bot mang vào trận. */
+  artsOf = (rank) => this.get(rank).session.team.battleArts();
+
+  /** Đội của một bot cho PlayerSession.fight, xem sideOf trong rivals.js. */
+  side = (rank) => sideOf(this.get(rank).session);
 
   /** Cả đội của một bot, để xem thông tin. */
   members = (rank) => this.get(rank).session.team.members;

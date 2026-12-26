@@ -1,7 +1,7 @@
 import * as characterModel from '../models/character.model.js';
 import * as worldModel from '../models/world.model.js';
 import { profileOf } from './arena-bots.js';
-import { Battle, BLUE_WIN, ENEMY_BATTLE_ID } from './battle/battle.js';
+import { Battle, BLUE_WIN } from './battle/battle.js';
 import { BOT_COUNT, ELITE_BOTS } from './data/arena.js';
 import { HOLD_HOURS, HOUR, PROTECT_MS, TOKEN_MAX, WAR_VILLAGES } from './data/ninja-war.js';
 import { Features } from './features.js';
@@ -9,6 +9,7 @@ import { festivalAt } from './festival.js';
 import { fighterOf } from './fighters.js';
 import { expectedStrength, stageStats } from './formulas.js';
 import { thingsOf } from './rewards.js';
+import { sideOf } from './rivals.js';
 import { sessionFor } from './roster.js';
 
 const STORE = 'ninjaWar';
@@ -157,21 +158,20 @@ export class WarMap {
     return { key: `bot:${turn}`, guid, name, since: this.#turnStart(point, turn), peace: 0, hp: seen?.hp ?? 100, rank };
   }
 
-  /** Đội phòng thủ của một mỏ. strength: sức đội tấn công, chỉ dùng khi gặp người trấn giữ ban đầu. */
+  /** Đội phòng thủ của một mỏ, xem sideOf trong rivals.js. strength: sức đội tấn công, chỉ dùng khi gặp người trấn giữ ban đầu. */
   defenders(point, occupant, strength) {
-    const start = (spec) => ({ data: { ...spec, startHp: Math.max(1, Math.round((spec.hp * occupant.hp) / 100)) }, ready: true });
-    if (occupant?.rank) return this.game.arenaBots.fighters(occupant.rank).map(start);
-    const specs = occupant ? this.#garrison(occupant.hold) : [];
-    if (!specs.length) return this.guards(point, strength);
-    return specs.map((spec) => start({ ...spec, battleId: ENEMY_BATTLE_ID + spec.battleId }));
+    const side = occupant?.rank ? this.game.arenaBots.side(occupant.rank) : this.#garrison(occupant?.hold);
+    if (!side) return { foes: this.guards(point, strength) };
+    return { ...side, foes: side.foes.map(({ data }) => ({ data: { ...data, startHp: Math.max(1, Math.round((data.hp * occupant.hp) / 100)) }, ready: true })) };
   }
 
-  /** Chỉ số của những nhẫn giả mà người chơi cử tới giữ mỏ. */
+  /** Đội của những nhẫn giả mà người chơi cử tới giữ mỏ, null nếu không có ai. */
   #garrison(hold) {
-    const character = characterModel.findById(hold.id);
-    if (!character) return [];
-    const { team } = sessionFor(this.game, character);
-    return team.battleSpecs({ pvp: true, ids: hold.garrison.filter((id) => team.owned.has(id)) });
+    const character = hold && characterModel.findById(hold.id);
+    if (!character) return null;
+    const session = sessionFor(this.game, character);
+    const ids = hold.garrison.filter((id) => session.team.owned.has(id));
+    return ids.length ? sideOf(session, ids) : null;
   }
 
   // ---- Đổi chủ ----
@@ -294,9 +294,9 @@ export class WarMap {
     const bot = this.game.arenaBots.get(this.#botFor(point, this.#turnOf(point, time) + hold.step));
     const garrison = this.#garrison(hold);
     const ledger = this.ledgerOf(hold.id);
-    if (garrison.length) {
-      const red = garrison.map((spec) => ({ ...spec, startHp: Math.max(1, Math.round((spec.hp * ledger.state.defence) / 100)) }));
-      const battle = new Battle({ red, blue: this.game.arenaBots.fighters(bot.rank), data: this.game.data, random: this.random });
+    if (garrison) {
+      const red = garrison.foes.map(({ data }) => ({ ...data, startHp: Math.max(1, Math.round((data.hp * ledger.state.defence) / 100)) }));
+      const battle = new Battle({ red, blue: this.game.arenaBots.fighters(bot.rank), arts: garrison.foeArts, foeArts: this.game.arenaBots.artsOf(bot.rank), data: this.game.data, random: this.random });
       if (battle.finish() !== BLUE_WIN) {
         ledger.state.defence = Math.max(1, Math.round((1 - battle.redLoss) * 100));
         ledger.save();
@@ -305,6 +305,6 @@ export class WarMap {
       }
     }
     this.#empty(state, point, time);
-    this.#report(hold.id, `${bot.name} đã cướp mỏ của ${this.placeName(point)}${garrison.length ? '' : ' vì không có thủ quân'}.`);
+    this.#report(hold.id, `${bot.name} đã cướp mỏ của ${this.placeName(point)}${garrison ? '' : ' vì không có thủ quân'}.`);
   }
 }

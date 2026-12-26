@@ -35,9 +35,9 @@ const KINDS = {
 /** Cấp thấp nhất và cao nhất của từng kỹ năng và cấm thuật. */
 export const SKILL_LIMITS = Object.fromEntries(Object.entries(KINDS).map(([kind, k]) => [kind, k.startLevels.map((min) => ({ min, max: k.maxLevel }))]));
 const ART_FAMILIES = [200_001, 200_101, 200_201, 200_301, 200_401, 200_501];
-const ART_SLOT_LEVELS = [15, 25]; // cấp nhân vật để mở hai ô đầu mang cấm thuật vào trận
+export const ART_SLOT_LEVELS = [15, 25]; // cấp nhân vật để mở hai ô đầu mang cấm thuật vào trận
 const LOCKED_SLOT = ART_SLOT_LEVELS.length; // ô thứ ba mở bằng Cuộn Phong ấn Kinjutsu
-const UNLOCKED = 'artSlot';
+export const UNLOCKED = 'artSlot';
 export const ART_SCROLL = 250_019;
 
 export class SkillBook {

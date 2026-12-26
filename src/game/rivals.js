@@ -20,8 +20,14 @@ export function rivalOf(game, id) {
   return character && sessionFor(game, character);
 }
 
-/** Đội hình ra trận của một phiên, để đứng bên xanh. */
-export const teamOf = ({ team }) => team.battleSpecs({ pvp: true }).map((spec) => ({ data: { ...spec, battleId: ENEMY_BATTLE_ID + spec.battleId }, ready: true }));
+/** Chủ của một đội, để client hiện bùa và cấm thuật của họ trong trận. */
+export const playerOf = ({ character: { id, name, level, heroId }, game, team, transform }) => ({ guid: id, name, level, appr: transform.form?.appr ?? game.data.ninjas.get(heroId).appr, boosts: team.boosts.list() });
+
+/** Một đội do máy cầm, đứng bên xanh, đưa thẳng vào PlayerSession.fight. session: phiên thật, phiên tạm, hoặc phiên của bot; ids: chỉ những người này ra trận. */
+export const sideOf = (session, ids) => ({
+  foes: session.team.battleSpecs({ pvp: true, ids }).map((spec) => ({ data: { ...spec, battleId: ENEMY_BATTLE_ID + spec.battleId }, ready: true })),
+  rival: playerOf(session), foeArts: session.team.battleArts(),
+});
 
 /** Sửa trạng thái một hệ thống của người không ở trong game. */
 export function editAway(id, feature, change) {

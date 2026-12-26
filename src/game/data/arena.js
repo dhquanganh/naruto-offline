@@ -34,6 +34,22 @@ export const RANK_PRIZES = [
   { to: Infinity, fame: 15, silver: 2000, gift: 5, items: [] },
 ];
 
+/**
+ * Đội hình của mười người đứng đầu, mỗi đội hai đồng đội (mã nhẫn giả) đứng sau nhân vật chính. Xếp theo thứ tự dựng, còn hạng thì theo lực chiến.
+ * Chọn bằng cách cho các đội mạnh nhất đấu thử với nhau nhiều nghìn trận, sao cho ai lực chiến cao hơn cũng thắng nhiều hơn mà vẫn đủ mặt các tướng mạnh.
+ */
+const M = {
+  ITACHI: 12, HIDAN: 17, PAIN: 21, OBITO: 27, TEN_TAILS_OBITO: 28, CHAKRA_NARUTO: 29, SASUKE: 30, MINATO: 31, HASHIRAMA: 35, YUGITO: 43, UTAKATA: 47, HAN: 46, FUU: 48,
+  KILLER_BEE: 49, NINE_TAILS_NARUTO: 50, SAGE_KABUTO: 51, MADARA: 52, SIX_PATHS_MADARA: 53,
+};
+export const META_TEAMS = [
+  [M.NINE_TAILS_NARUTO, M.SIX_PATHS_MADARA], [M.MINATO, M.HASHIRAMA], [M.TEN_TAILS_OBITO, M.SAGE_KABUTO], [M.SIX_PATHS_MADARA, M.HASHIRAMA], [M.SAGE_KABUTO, M.MADARA],
+  [M.HIDAN, M.KILLER_BEE], [M.OBITO, M.KILLER_BEE], [M.NINE_TAILS_NARUTO, M.UTAKATA], [M.SASUKE, M.ITACHI], [M.HIDAN, M.MADARA],
+];
+/** Nhóm bám sát mười người đầu: mỗi đội có ít nhất một người trong danh sách này. */
+export const META_BOTS = 50;
+export const META_NINJAS = Object.values(M);
+
 /** Mười người đứng đầu có tên riêng, từ hạng 1. */
 export const ELITE_NAMES = ['Thiên Đế', 'Huyết Nguyệt', 'Vô Ảnh', 'Lôi Thần', 'Tử Thần', 'Băng Vương', 'Hỏa Long', 'Kiếm Thánh', 'Ma Tôn', 'Phong Ảnh'];
 /** Tên bot còn lại ghép từ hai phần. */

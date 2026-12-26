@@ -12,7 +12,7 @@ import { expUnit, monsterReward } from './formulas.js';
 import { NEWS } from './herald.js';
 import { awardHint, fightRefused, letter } from './messages.js';
 import { thingsOf } from './rewards.js';
-import { characterNamed, characterOf, editAway, playing, rivalOf, teamOf } from './rivals.js';
+import { characterNamed, characterOf, editAway, playing, rivalOf, sideOf } from './rivals.js';
 import { sessionFor } from './roster.js';
 import { plainName } from './text.js';
 import { PERK } from './vip.js';
@@ -302,7 +302,7 @@ export class Arena {
     if (!rival) return this.#refuse();
     const delta = { won: this.#pointsFor(rival.points), lost: pointsLost(state.points, rival.points) };
     return session.fight({
-      foes: target.rank ? this.bots.fighters(target.rank).map((data) => ({ data, ready: true })) : teamOf(rivalOf(session.game, target.player)),
+      ...(target.rank ? this.bots.side(target.rank) : sideOf(rivalOf(session.game, target.player))),
       background: String(BACKGROUND),
       red: (spec) => this.#hpOf(spec.battleId) > 0 && { ...spec, startHp: Math.max(1, Math.round((spec.hp * this.#hpOf(spec.battleId)) / FULL)) },
       always: true,
@@ -420,7 +420,7 @@ export class Arena {
       const { rank } = this;
       const attacker = clamp(rank * (1.02 + this.random() * 0.12) + 1, 1, BOT_COUNT);
       const bot = this.bots.get(attacker);
-      const battle = new Battle({ red: session.team.battleSpecs({ pvp: true }), blue: this.bots.fighters(attacker), arts: session.team.battleArts(), data: session.game.data });
+      const battle = new Battle({ red: session.team.battleSpecs({ pvp: true }), blue: this.bots.fighters(attacker), arts: session.team.battleArts(), foeArts: this.bots.artsOf(attacker), data: session.game.data });
       battle.finish();
       const won = battle.result === RED_WIN;
       const change = changeFor(state.points, { held: won, points: bot.points });

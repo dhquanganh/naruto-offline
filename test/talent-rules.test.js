@@ -233,3 +233,60 @@ describe('luật của kỹ năng', () => {
     assert.equal(energy(true) - energy(false), 10);
   });
 });
+
+describe('máy dùng cấm thuật', () => {
+  const art = (id, effects, cooldown = 5) => ({ id, name: `Cấm thuật ${id}`, icon: 1, tips: '', cooldown, effectId: 0, effects });
+  const REVIVE = art(1, [effect(3, { buff: 30_001, value: 0.3, rounds: 5, proc: 10_000 })]);
+  const HEAL = art(2, [effect(9, { value: 1000, cap: 400_000 })]);
+  const CHAKRA = art(3, [effect(2, { value: 200 })]);
+  const RAGE = art(4, [effect(3, { buff: 10_055, value: 0.4, onEnemy: true })]);
+  const GUARD = art(5, [effect(3, { buff: 30, value: 500, rounds: 1 })], 8);
+  buffs.set(10_055, { id: 10_055, name: 'Dính đòn mạnh hơn', tips: '', icon: 1, location: 0, effectId: 0, func: 1003, stacks: false });
+  const versus = (foeArts, blue = {}, arts = []) => new Battle({ red: [{ ...BASE, battleId: 1, speed: 200, attack: [0, 0, 0] }], blue: [{ ...BASE, battleId: 1001, ...blue }], data, arts, foeArts, random: () => 0.5 });
+  /** Cấm thuật bên xanh dùng ở lượt kế tiếp của họ. */
+  const used = (b) => { let t; do t = b.nextTurn(); while (t.isRed); return t.art?.art.id ?? 0; };
+
+  it('sắp chết thì hồi máu trước, mất ít máu thì đặt sẵn hồi sinh, khỏe thì để dành', () => {
+    const b = versus([REVIVE, HEAL], { chakra: 300 });
+    assert.equal(used(b), 0, 'đầy máu thì chưa cần');
+    b.blue.hp = HP * 0.6;
+    assert.equal(used(b), 1);
+    b.blue.hp = HP * 0.3;
+    const before = b.blue.hp;
+    assert.equal(used(b), 2);
+    assert.ok(b.blue.hp - before >= 300_000);
+    assert.equal(used(b), 0, 'đang hồi chiêu và đang có sẵn hồi sinh');
+  });
+
+  it('hồi chakra khi thiếu cho kỹ năng, tăng sát thương khi sắp ra chiêu, mỗi lượt một cấm thuật', () => {
+    const b = versus([CHAKRA, RAGE], { loadout: [skill([], { cost: 50, cooldown: 9 })] });
+    assert.equal(used(b), 3, 'chưa đủ chakra');
+    assert.equal(used(b), 0, 'chiêu đang hồi thì thôi');
+    const ready = versus([CHAKRA, RAGE], { chakra: 50, loadout: [skill([], { cost: 50, cooldown: 9 })] });
+    assert.equal(used(ready), 4);
+    assert.equal(ready.blue.skills[0].readyIn > 0, true, 'dùng cùng lượt với chiêu');
+  });
+
+  it('chờ hồi chiêu rồi mới dùng lại, bị phong ấn cấm thuật thì không dùng được', () => {
+    const b = versus([GUARD]);
+    assert.deepEqual(Array.from({ length: 10 }, () => used(b)).map((id, i) => (id ? i : null)).filter((i) => i !== null), [0, 8]);
+    const sealed = new Battle({ red: [{ ...BASE, battleId: 1, speed: 200, ...self({ sealArts: 99 }) }], blue: [{ ...BASE, battleId: 1001 }], data, foeArts: [GUARD], random: () => 0.5 });
+    assert.equal(used(sealed), 0);
+  });
+
+  it('người chơi tự bấm cấm thuật của mình; bỏ qua phần xem thì máy bấm giúp, trừ khi đối thủ là quái', () => {
+    const uses = (foeArts, finish) => {
+      const b = versus(foeArts, {}, [GUARD]);
+      let count = 0;
+      const queue = b.queueArt;
+      b.queueArt = (index, side) => { if (side === 'red') count += 1; return queue.call(b, index, side); };
+      b.maxTurns = 12;
+      if (finish) b.finish();
+      else for (b.auto = true; b.result === null;) b.nextTurn();
+      return count;
+    };
+    assert.equal(uses([GUARD], false), 0);
+    assert.ok(uses([GUARD], true) > 0);
+    assert.equal(uses(null, true), 0);
+  });
+});

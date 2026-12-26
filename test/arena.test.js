@@ -220,3 +220,54 @@ describe('đấu trường', () => {
     assert.ok(arena.state.prize > 0 && arena.state.day === today());
   });
 });
+
+describe('đội hình và cấm thuật của bot', () => {
+  const all = Array.from({ length: BOT_COUNT }, (_, i) => i + 1);
+
+  it('đội hình đa dạng: nhẫn giả nào cũng có bot dùng, trong đội không trùng người, ai cũng ở bậc mà cấp đó lên được', () => {
+    const { arenaBots, data, recruitable } = server.game;
+    const used = new Map();
+    for (const rank of all) {
+      const { level, session: { team } } = arenaBots.get(rank);
+      const mates = team.formation.slice(1).filter(Boolean);
+      assert.equal(new Set(mates.map(recruitable.familyOf)).size, mates.length, 'không trùng người');
+      for (const id of mates) {
+        used.set(recruitable.familyOf(id), (used.get(recruitable.familyOf(id)) ?? 0) + 1);
+        assert.ok((data.recruits.get(id)?.level ?? 0) <= level, `hạng ${rank}`);
+      }
+    }
+    assert.equal(used.size, arenaBots.partners.length, 'nhẫn giả nào cũng có bot dùng');
+  });
+
+  it('bot mang đủ cấm thuật theo số ô đã mở, mỗi con một khác', () => {
+    const { arenaBots } = server.game;
+    const slots = (level) => (level < 15 ? 0 : level < 25 ? 1 : level < 40 ? 2 : 3);
+    for (const rank of all) {
+      const arts = arenaBots.artsOf(rank);
+      assert.ok(arts.every(Boolean) && arts.length === Math.min(slots(arenaBots.get(rank).level), new Set(arts.map((a) => a.id)).size), `hạng ${rank}`);
+      assert.ok(arts.length > 0);
+    }
+    assert.ok(new Set(all.map((rank) => arenaBots.artsOf(rank).map((a) => a.id).join())).size > 20);
+  });
+
+  it('vào trận: client nhận bùa và cấm thuật của bot; bot tự dùng cấm thuật và báo trước', async () => {
+    const c = await player({ level: 120 });
+    const { opponents } = await open(c);
+    c.send(C2S.ARENA_CHALLENGE, { guid: opponents[0].guid, iswanted: false });
+    const { start } = readBattle(await c.expect(S2C.BATTLE_DATA));
+    const [me, bot] = start.players;
+    assert.deepEqual([start.players.length, bot.guid, bot.name], [2, opponents[0].guid, opponents[0].name]);
+    assert.ok(bot.arts.length > 0 && me.guid !== bot.guid);
+    assert.ok(start.blue.every((f) => f.guid === bot.guid) && start.red.every((f) => f.guid === me.guid));
+    assert.deepEqual([start.pve, start.pvp], [true, false], 'không phải trận hai người cùng bấm');
+    const seen = [];
+    for (let i = 0; i < 80; i += 1) {
+      c.send(C2S.BATTLE_NEXT_ROUND);
+      const turn = readBattle(await c.expect(S2C.BATTLE_DATA));
+      if (turn.launchArt) seen.push([turn.launchArt.isRed, turn.launchArt.art, turn.round[0].art?.id]);
+      if (turn.result) break;
+    }
+    assert.ok(seen.length > 0, 'bot có dùng cấm thuật');
+    for (const [isRed, id, used] of seen) assert.deepEqual([isRed, bot.arts.some((a) => a.id === id), used], [false, true, id]);
+  });
+});

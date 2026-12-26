@@ -5,7 +5,7 @@ import { RED_WIN } from './battle/battle.js';
 import { LEAF_WAR, POWER_UP } from './data/leaf-war.js';
 import { fightRefused, writeAward } from './messages.js';
 import { thingsOf } from './rewards.js';
-import { characterOf, editAway, playing, rivalOf, teamOf } from './rivals.js';
+import { characterOf, editAway, playing, rivalOf, sideOf } from './rivals.js';
 
 const FEATURE = 'leafWar';
 const FULL = 10_000;
@@ -239,7 +239,7 @@ export class LeafWarDesk {
     const bonus = { attack: POWER_UP.attack * state.power, special: POWER_UP.specialAttack * state.power };
     let prize = null;
     return session.fight({
-      foes: person ? teamOf(person) : session.game.arenaBots.fighters(rival.rank).map((data) => ({ data, ready: true })),
+      ...(person ? sideOf(person) : session.game.arenaBots.side(rival.rank)),
       background: BACKGROUND,
       red: (spec) => hpOf(spec.battleId) > 0 && {
         ...spec, startHp: Math.max(1, Math.round((spec.hp * hpOf(spec.battleId)) / FULL)), attack: spec.attack.map((v) => v + bonus.attack), specialAttack: spec.specialAttack + bonus.special,

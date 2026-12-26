@@ -186,10 +186,11 @@ export class NinjaWar {
     return this.#hasCleared(point) ? this.#seize(point) : this.#clear(point);
   }
 
-  #fight(point, foes, done, pvp = false) {
+  /** side: đội đối thủ, xem sideOf trong rivals.js. */
+  #fight(point, side, done, pvp = false) {
     const { session } = this;
     session.fight({
-      foes, pvp, background: BACKGROUNDS[point.village - 1],
+      ...side, pvp, background: BACKGROUNDS[point.village - 1],
       spoils: () => ({ reward: session.battleSpoils({ level: point.level }), items: [] }),
       won: (battle) => { done(battle, true); this.#update(point); },
       lost: (battle) => { done(battle, false); this.#update(point); },
@@ -200,7 +201,7 @@ export class NinjaWar {
   #clear(point) {
     const { state, session, map } = this;
     if (this.#life <= 0) return session.notify('Hết máu thách đấu', 'Bấm dấu + cạnh ống máu để hồi 30%, hoặc đợi tới ngày mai.');
-    return this.#fight(point, map.guards(point, session.team.strength, state.hostHp[point.id]), (battle, won) => {
+    return this.#fight(point, { foes: map.guards(point, session.team.strength, state.hostHp[point.id]) }, (battle, won) => {
       state.life = Math.max(0, Math.round(this.#life - (won ? battle.redLoss * FIGHT_LIFE : LOSS_LIFE)));
       if (won) {
         state.cleared.push(point.id);

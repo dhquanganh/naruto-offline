@@ -10,7 +10,7 @@ import * as escortMsg from './escort-messages.js';
 import { monsterReward } from './formulas.js';
 import { Features } from './features.js';
 import { awardHint, letter } from './messages.js';
-import { characterNamed, characterOf, editAway, playing, rivalOf, teamOf } from './rivals.js';
+import { characterNamed, characterOf, editAway, playing, rivalOf, sideOf } from './rivals.js';
 import { PERK } from './vip.js';
 
 const FEATURE = 'escort';
@@ -276,8 +276,7 @@ export class Escort {
     const { session } = this;
     const { arenaBots, data } = session.game;
     const bot = arenaBots.get(raider);
-    const battle = new Battle({ red: session.team.battleSpecs({ pvp: true }), blue: arenaBots.fighters(raider), arts: session.team.battleArts(), data });
-    battle.auto = true;
+    const battle = new Battle({ red: session.team.battleSpecs({ pvp: true }), blue: arenaBots.fighters(raider), arts: session.team.battleArts(), foeArts: arenaBots.artsOf(raider), data });
     battle.finish();
     const lost = battle.result !== RED_WIN;
     if (lost) voyage.robbed += 1;
@@ -365,7 +364,7 @@ export class Escort {
       this.send();
     };
     session.fight({
-      foes: owner ? teamOf(owner) : game.arenaBots.fighters(target.rank).map((data) => ({ data, ready: true })), background: BACKGROUND, pvp: true,
+      ...(owner ? sideOf(owner) : game.arenaBots.side(target.rank)), background: BACKGROUND, pvp: true,
       spoils: () => ({ reward: cargo, items: session.festival?.coins(COINS.ROB) ?? [] }), won: after(true), lost: after(false),
     });
   }

@@ -3,6 +3,7 @@ import { encodeArtAck, encodeSkillAck, encodeStart, encodeTurn } from './battle/
 import { BinaryWriter } from './codec.js';
 import { S2C } from './commands.js';
 import { award, warning } from './messages.js';
+import { playerOf } from './rivals.js';
 
 const TITLE = 'Khiêu chiến';
 const OPEN_LEVEL = 20; // client hiện dòng Đấu tập từ cấp này
@@ -13,7 +14,6 @@ const [NOT_HERE, BUSY, REFUSED] = [664, 665, 667];
 const STATUS = { ASKING: 1, ASKED: 2, CLOSE: 3 };
 
 const invitation = (status, name = '') => [S2C.DUEL_STATUS, new BinaryWriter().int(status).str(name).end()];
-const playerOf = ({ character: { id, name, level }, look, team }) => ({ guid: id, name, level, appr: look, boosts: team.boosts.list() });
 
 /** Trận đấu tập giữa hai người chơi. Mỗi bên bấm kỹ năng của đội mình; server tính lượt kế tiếp khi cả hai client đã diễn xong lượt trước. */
 export class Duel {
@@ -22,7 +22,7 @@ export class Duel {
     this.ready = new Set();
     const rivals = blue.team.battleSpecs({ pvp: true }).map((spec) => ({ ...spec, battleId: ENEMY_BATTLE_ID + spec.battleId }));
     this.battle = new Battle({ red: red.team.battleSpecs({ pvp: true }), blue: rivals, arts: red.team.battleArts(), rivalArts: blue.team.battleArts(), data: red.game.data });
-    const start = encodeStart(this.battle, { player: playerOf(red), rival: playerOf(blue), background: red.place.map.background });
+    const start = encodeStart(this.battle, { player: playerOf(red), rival: playerOf(blue), live: true, background: red.place.map.background });
     for (const session of this.#players) {
       Object.assign(session, { battle: this.battle, duel: this });
       session.send([S2C.BATTLE_DATA, start]);

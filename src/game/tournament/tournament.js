@@ -110,7 +110,7 @@ export class Tournament {
       const character = characterModel.findById(player.guid);
       if (character) {
         const { team } = sessionFor(this.game, character);
-        const battle = new Battle({ red: team.battleSpecs({ pvp: true }), blue: this.game.arenaBots.fighters(rankOf(other.guid)), arts: team.battleArts(), data: this.game.data });
+        const battle = new Battle({ red: team.battleSpecs({ pvp: true }), blue: this.game.arenaBots.fighters(rankOf(other.guid)), arts: team.battleArts(), foeArts: this.game.arenaBots.artsOf(rankOf(other.guid)), data: this.game.data });
         return (battle.finish() === RED_WIN) === human;
       }
     }
