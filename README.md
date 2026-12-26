@@ -20,13 +20,15 @@ Game mở trong **client riêng** (*Naruto Offline*), không dùng cửa sổ c�
 - **File game:** cần **cả hai nguồn**. Phần lấy từ cache của launcher là tự động. Phần còn lại, gồm bản đồ làng và màn hình tạo nhân vật, thì bạn kéo thư mục `cdn_rus` (trong `swf_cache`) thả vào.
 - **Client riêng:** tự tải Electron (75 MB) rồi dựng vào `build/client`, khoảng 210 MB.
 
+**Máy mới, đã có một máy chơi được:** chép hai thư mục `game-files` và `build` sang thư mục vừa clone rồi bấm `play.bat`. Không cần launcher hay cache. Muốn giữ nhân vật thì tắt game rồi chép thêm thư mục `data`.
+
 Từ lần sau chỉ cần bấm đúp. Giữ cửa sổ lệnh mở khi chơi, nó tự đóng khi bạn thoát game. Đăng nhập được client nhớ lại; tài khoản và nhân vật vẫn nằm trong `data/game.db`.
 
 **Launcher gốc vào thẳng server thật như lúc mới cài.** Bản cũ của `play.bat` từng thêm dòng `127.0.0.1 www.narutoinfinity.online` vào file hosts của Windows để launcher vào server trên máy này. Bản mới thấy dòng đó thì gỡ đi, Windows sẽ hỏi quyền quản trị một lần. Muốn tự gỡ thì mở `C:\Windows\System32\drivers\etc\hosts` bằng Notepad quyền quản trị rồi xóa dòng đó.
 
 Mật khẩu ở đây nên khác mật khẩu ở server thật.
 
-Cache chỉ có những gì bạn từng mở trong game. Nhân vật, bản đồ hay kỹ năng chưa từng xem sẽ thiếu hình. Quái không có hình ở đâu cả thì hiện thành quả trứng, chạm vào vẫn đánh được.
+Cache chỉ có những gì bạn từng mở trong game. Nhân vật, bản đồ hay kỹ năng chưa từng xem sẽ thiếu hình. Muốn bù thì mở chúng trong launcher gốc, đóng launcher rồi chạy lại `play.bat` hoặc `dong-goi.bat`: hình mới tự được thêm vào. Đừng chọn *Clear cache* trong launcher, mục đó xóa cả những hình chưa kịp lấy. Quái không có hình ở đâu cả thì hiện thành quả trứng, chạm vào vẫn đánh được.
 Không đưa file game lên GitHub: chúng có bản quyền, và cache có thể chứa thông tin đăng nhập.
 
 ### Chạy từng bước bằng tay

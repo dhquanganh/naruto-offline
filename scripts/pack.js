@@ -15,7 +15,8 @@ import { ROOT } from '../src/config/env.js';
 import { StartError } from '../src/start-server.js';
 import { copyDatabase } from './accounts.js';
 import { missingFiles } from './game-files.js';
-import { ask, getLauncher } from './launcher.js';
+import { addFromLauncher } from './import-cache.js';
+import { ask, findLauncher, getLauncher } from './launcher.js';
 import { prepareConfig } from './running.js';
 import { BUILD, EXE, PACKAGE, downloadElectron, placeShell } from './shell.js';
 
@@ -86,6 +87,8 @@ async function main() {
   const { bavail, bsize } = await statfs(ROOT);
   if (bavail * bsize < SPACE_NEEDED) throw new StartError(`Ổ đĩa chỉ còn ${megabytes(bavail * bsize)}, cần trống khoảng ${megabytes(SPACE_NEEDED)}.`);
 
+  const launcher = findLauncher();
+  if (launcher) await addFromLauncher(path.dirname(launcher), config);
   const exe = await pack({
     out: PACKAGE, config, launcherDir: async () => path.dirname(await getLauncher()), electronZip: downloadElectron, nodeExe: process.execPath,
     wantsAccounts: async () => !/^(k|n)/i.test(await ask('\nChép cả tài khoản và nhân vật đang có sang bản đóng gói? Đưa cho người khác thì nên chọn không.\n(Enter = có, k = không)\n> ')),

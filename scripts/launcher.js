@@ -27,9 +27,14 @@ function detectLauncher() {
   return [ROOT, parent, ...siblings].map((d) => path.join(d, LAUNCHER_EXE)).find(isFile);
 }
 
+const savedLauncher = () => (isFile(LAUNCHER_FILE) && launcherIn(readFileSync(LAUNCHER_FILE, 'utf8').trim())) || null;
+
+/** Launcher ở chỗ đã nhớ hoặc quanh đây, không hỏi. Không thấy thì trả về null. */
+export const findLauncher = () => savedLauncher() ?? detectLauncher() ?? null;
+
 /** File .exe của launcher: chỗ đã nhớ, tự tìm quanh đây, không thấy thì hỏi. */
 export async function getLauncher() {
-  const saved = isFile(LAUNCHER_FILE) && launcherIn(readFileSync(LAUNCHER_FILE, 'utf8').trim());
+  const saved = savedLauncher();
   if (saved) return saved;
   let found = detectLauncher();
   while (!found) {

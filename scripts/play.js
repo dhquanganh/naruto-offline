@@ -8,8 +8,8 @@ import { StartError, startServer, stopOnExit } from '../src/start-server.js';
 import { chooseAccounts } from './accounts.js';
 import { copyGameFolder, findGameFolder, missingFiles } from './game-files.js';
 import { restoreLauncher } from './hosts.js';
-import { importCache } from './import-cache.js';
-import { ask, getLauncher } from './launcher.js';
+import { addFromLauncher } from './import-cache.js';
+import { ask, findLauncher, getLauncher } from './launcher.js';
 import { alreadyRunning, prepareConfig } from './running.js';
 import { BUILD, EXE, PACKAGE, downloadElectron, hasShell, placeShell } from './shell.js';
 
@@ -22,7 +22,12 @@ const isDir = (p) => statSync(p, { throwIfNoEntry: false })?.isDirectory() ?? fa
 
 async function prepareGameFiles(config, launcherDirOf) {
   const gameDir = path.join(config.gameFilesDir, config.gameRoot);
-  if (!missingFiles(gameDir).length) return;
+  if (!missingFiles(gameDir).length) {
+    // Chơi thêm bằng launcher gốc thì hình mới tự được bổ sung.
+    const launcher = findLauncher();
+    if (launcher) await addFromLauncher(path.dirname(launcher), config);
+    return;
+  }
   console.log('\nLần đầu chạy: chuẩn bị file game.');
 
   const copyFrom = async (folder) => {
@@ -37,18 +42,7 @@ async function prepareGameFiles(config, launcherDirOf) {
     if (folder && folder !== gameDir && missingFiles(gameDir).length) await copyFrom(folder);
   }
 
-  const cacheDir = path.join(launcherDir, 'cache', 'global_cache', 'Cache');
-  const addFromCache = async () => {
-    if (!isDir(cacheDir)) return;
-    console.log('Đang lấy thêm file từ cache của launcher ...');
-    try {
-      const { added } = await importCache(cacheDir, config);
-      console.log(`Thêm ${added} file.`);
-    } catch (err) {
-      console.warn(`Không đọc được cache (${err.code ?? err.message}). Hãy đóng launcher rồi chạy lại nếu game thiếu hình.`);
-    }
-  };
-  await addFromCache();
+  await addFromLauncher(launcherDir, config);
 
   while (missingFiles(gameDir).length) {
     console.log(`\nCòn thiếu:\n${missingFiles(gameDir).map((f) => `  - ${f}`).join('\n')}`);
