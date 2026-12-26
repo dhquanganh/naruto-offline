@@ -103,7 +103,7 @@ const text = (max, name) => z.string().trim().normalize('NFC').max(max, `${name}
 /** Hình cho buff hoặc vật phẩm, xem game/pictures.js. */
 export const pictureSchema = z.union([z.object({ icon: z.number().int().min(1).max(9_999_999) }), z.object({ drawing: z.string().regex(/^[\w-]{1,40}$/) }), z.object({ png: z.base64().max(60_000, 'Ảnh quá nặng') })], { error: 'Hình không hợp lệ' });
 /** group: nhóm cài đặt cần xem, bỏ trống là các sự kiện. */
-export const eventsQuerySchema = z.object({ group: z.enum(['war']).optional() });
+export const eventsQuerySchema = z.object({ group: z.enum(['war', 'dummy']).optional() });
 export const itemParamSchema = z.object({ item: z.coerce.number().int().min(1) });
 export const buffSchema = z.object({
   name: text(40, 'Tên').min(1, 'Chưa đặt tên cho buff').refine((s) => !s.includes('\n'), 'Tên chỉ có một dòng'),

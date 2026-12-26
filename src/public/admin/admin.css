@@ -78,6 +78,7 @@ main:focus { outline: none; }
 .side-list { flex: 1; overflow-y: auto; padding: 0 8px; }
 .modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--well); }
 .modes a { padding: 5px 6px; white-space: nowrap; border-radius: 4px; color: var(--soft); font-weight: 600; text-align: center; text-decoration: none; }
+.modes a:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .modes a:hover { color: var(--ink); }
 .modes a[aria-current="true"] { background: var(--raised); color: var(--ink); }
 .user-tools { display: grid; gap: 10px; }

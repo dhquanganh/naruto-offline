@@ -1223,8 +1223,8 @@ export class PlayerSession {
         ...data,
         battleId: ENEMY_BATTLE_ID + (uid ?? i),
         loadout: loadoutOf(data, this.game, Array(4).fill(skillLevel)),
-        traits: traitsOf(data.talents, this.game.data.talents),
-        badges: talentBadges(data.talents, this.game.data),
+        traits: traitsOf(data.talents, this.game.data.talents, pvp),
+        badges: talentBadges(data.talents, this.game.data, pvp),
       };
     });
     this.battle = new Battle({ red: this.team.battleSpecs({ pvp }).map(red).filter(Boolean), blue, arts: this.team.battleArts(), foeArts, drains: { red: drains, blue: drains || !rival }, data: this.game.data, maxTurns, timeUp });

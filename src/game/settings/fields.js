@@ -22,6 +22,8 @@ export const number = (label, { min = 0, max = MOST, unit, hint, share = false, 
 /** Lưu dạng phần của một, trang quản lý hiện dạng phần trăm. */
 export const percent = (label, { min = 0, max = 1, hint } = {}) => ({ kind: 'percent', label, min, max, hint });
 export const toggle = (label, { hint } = {}) => ({ kind: 'toggle', label, hint });
+/** Một cái tên ngắn, hiện trong hội thoại và trên thanh máu nên không nhận các dấu mà client hiểu là lệnh. */
+export const text = (label, { min = 1, max = 40, hint } = {}) => ({ kind: 'text', label, min, max, hint });
 export const choice = (label, options, { hint } = {}) => ({ kind: 'choice', label, options, hint });
 /** Danh sách vật phẩm kèm số lượng. slots: tên từng ô, khi số ô là cố định. */
 export const things = (label, { min = 1, max = 10, slots, hint } = {}) => ({ kind: 'things', label, min: slots?.length ?? min, max: slots?.length ?? max, slots, hint });
@@ -40,7 +42,7 @@ export const serial = () => ({ kind: 'serial', label: 'Số riêng', min: 1, max
 /**
  * Nhiều dòng cùng dạng. names: tên từng dòng khi số dòng cố định; name: tên chung khi thêm bớt được; rising: cột phải tăng dần;
  * notes: lời giải thích riêng của từng dòng, chỉ hiện khi paged; loose: bỏ được dòng bất kỳ, không thì chỉ bỏ được dòng cuối (người chơi đã nhận mốc nào được nhớ theo số thứ tự); paged: mỗi dòng một trang;
- * titled: đường dẫn tới ô có tên để ghi lên nút của trang; preview: mỗi trang có một câu do server tính từ các ô, xem preview trong events.js.
+ * titled: đường dẫn tới ô có tên để ghi lên nút của trang, hoặc nhiều đường dẫn thì lấy ô đầu tiên không trống; preview: mỗi trang có một câu do server tính từ các ô, xem preview trong events.js.
  */
 export const rows = (label, fields, { names, name = 'Dòng', min = 1, max = 20, rising, loose = false, paged = false, notes, titled, preview = false, hint } = {}) => ({
   kind: 'rows', label, fields, names, name, min: names?.length ?? min, max: names?.length ?? max, rising, loose, paged, notes, titled, preview, hint,
@@ -62,6 +64,10 @@ const SCHEMAS = {
   },
   toggle: ({ label }) => z.boolean({ error: `${label}: chỉ có bật hoặc tắt` }),
   choice: ({ label, options }) => z.enum(Object.keys(options), { error: `${label}: hãy chọn một mục trong danh sách` }),
+  text: ({ label, min, max }) => {
+    const message = `${label}: hãy nhập từ ${min} tới ${max} ký tự`;
+    return z.string({ error: message }).trim().normalize('NFC').min(min, message).max(max, message).regex(/^[^<>/@|\p{Cc}]*$/u, `${label}: không dùng được các dấu < > / @ |`);
+  },
   good: ({ label }, data) => z.number({ error: `${label}: hãy chọn một vật phẩm` }).refine((id) => data.items.has(id), `${label}: game không có vật phẩm này`),
   ninja: ({ label }, data) => z.number({ error: `${label}: hãy chọn một nhẫn giả` }).refine((id) => id === 0 || data.recruits.has(id), `${label}: không chiêu mộ được nhẫn giả này`),
   fighter: ({ label }, data) => z.string({ error: `${label}: hãy chọn một quái` }).refine((key) => fighterOf(key, data), `${label}: game không có quái này`),

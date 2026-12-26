@@ -3,13 +3,14 @@ import * as worldModel from '../../models/world.model.js';
 import { HttpError } from '../../utils/http-error.js';
 import { parse } from '../../utils/validators.js';
 import { BOSS_SETTINGS } from './boss.js';
+import { DUMMY_SETTINGS } from './dummy.js';
 import { EVENTS } from './events.js';
 import { schemaOf } from './fields.js';
 import { WAR_SETTINGS } from './war.js';
 
 const storeOf = (key) => `event:${key}`;
 const [SHOP, ...OTHERS] = EVENTS;
-const ALL = [SHOP, BOSS_SETTINGS, ...OTHERS, ...WAR_SETTINGS];
+const ALL = [SHOP, BOSS_SETTINGS, ...OTHERS, ...WAR_SETTINGS, DUMMY_SETTINGS];
 const fieldsOf = (event) => Object.assign({}, ...event.sections.map((s) => s.fields));
 
 /**

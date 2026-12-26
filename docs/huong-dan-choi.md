@@ -16,7 +16,7 @@ Các hệ thống trong game, mở ở đâu và khác bản gốc chỗ nào. C
 - **Sao:** ít hiệp và mất ít máu thì được nhiều sao, tối đa 5. Gom sao để nhận thưởng ở bảng xếp hạng, góc trên bên trái bản đồ thế giới. Qua trọn chương thì nhận thêm một phần thưởng ở đó.
 - **Càn quét:** từ cấp 19, ải đã qua có nút càn quét để lấy thưởng mà không cần đánh lại.
 - **Đồ rơi:** bảng chương liệt kê những món rơi ở đó. Lần đầu qua ải chắc chắn có món riêng của ải.
-- **Thử trận** (nói chuyện với Gai ở Làng Lá): đánh một bao cát hình Shukaku có 250 triệu máu. Nó chỉ đánh thường và rất nhẹ, để bạn thoải mái xem chiêu, buff và đồ đỏ. Không tốn thể lực, không có thưởng, bỏ qua cũng miễn phí. Xong trận thì báo tổng sát thương và trung bình mỗi hiệp. Máu và độ nặng tay chỉnh ở đầu `src/game/battle-test.js`.
+- **Thử trận** (nói chuyện với Gai ở Làng Lá): đánh một bao cát hình Shukaku có 250 triệu máu. Nó chỉ đánh thường và rất nhẹ, để bạn thoải mái xem chiêu, buff và đồ đỏ. Không tốn thể lực, không có thưởng, bỏ qua cũng miễn phí. Xong trận thì báo nó mất bao nhiêu máu và trung bình mỗi hiệp. Đổi nhân vật, chỉ số hay thêm đối thủ khác thì vào trang quản lý, mục *Bao cát*; có từ hai con trở lên thì Gai hỏi muốn đánh con nào.
 - **Bãi luyện tập** (nói chuyện với Kakashi) là chỗ kiếm thêm thẻ, cuộn thăng cấp và nguyên liệu.
 - Nhiệm vụ phụ, và nhiệm vụ đã xong từ lần chơi trước, nhận thưởng bằng cách bấm dòng chữ xanh.
 

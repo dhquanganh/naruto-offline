@@ -13,5 +13,11 @@ export const roster = (game) => characterModel.listActive().map((character) => {
   return { id, name, level, school: game.data.ninjas.get(heroId)?.school ?? 0, score: team.score, strength: team.strength, points: arena?.fights ? arena.points : 0 };
 });
 
+/** Phiên của người mạnh nhất server, null nếu chưa có ai. */
+export const strongestSession = (game) => {
+  const best = strongestOf(game);
+  return best && sessionFor(game, characterModel.listActive().find((c) => c.id === best.id));
+};
+
 /** Người có lực chiến đội cao nhất trong mọi nhân vật của server, null nếu chưa có ai. */
 export const strongestOf = (game) => roster(game).sort((a, b) => b.score - a.score)[0] ?? null;

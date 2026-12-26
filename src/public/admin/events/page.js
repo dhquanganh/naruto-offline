@@ -156,7 +156,7 @@ export class EventsPage {
   }
 
   #reset(event) {
-    confirmDanger(`Đưa ${event.name} về mặc định?`, 'Mọi giá, tỉ lệ và phần thưởng đã chỉnh của sự kiện này sẽ mất.', 'Về mặc định', async () => {
+    confirmDanger(`Đưa ${event.name} về mặc định?`, 'Mọi thứ đã chỉnh trong mục này sẽ mất.', 'Về mặc định', async () => {
       const { event: fresh } = await api('DELETE', `/events/${event.key}`);
       this.#replace(fresh);
       toast(`${fresh.name} đã về mặc định`);
