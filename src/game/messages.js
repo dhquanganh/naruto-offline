@@ -198,13 +198,13 @@ export const npcDialog = (npc, tell, options) => [
   { id: npc.uid, tell, options: options.map((row) => [row].flat().map((o) => `<${o.label}/${o.command}>`).join('   ')).join('<br>') },
 ];
 
-/** Danh hiệu hay huy chương đang hiện trên đầu, giống SceneObjectAppearSrvPtl của client. */
-const writeInsignia = (w, { boost: b, left, effect }) =>
-  w.ints(b.id, b.kind, b.icon, b.location, effect, b.level, b.timing, left, b.clearing).bool(false).ints(b.scope, 0).str('').list([], () => {}).bool(true);
+/** Một bùa của người chơi trên bản đồ, giống SceneObjectAppearSrvPtl của client: bấm vào người đó thì hiện icon và chỉ số. effect, shown: hình trên đầu và có đang hiện không. mine: của chính mình, bấm đúp thì hủy được. */
+const writeWorn = (mine) => (w, { boost: b, left, effect = 0, shown = false }) =>
+  w.ints(b.id, b.kind, b.icon, b.location, effect, b.level, b.timing, left, b.clearing).bool(mine).ints(b.scope, 0).str('').list(b.effects, (_, e) => w.int(e.type).float(e.value)).bool(shown);
 
-/** Một người chơi trên bản đồ. player: { name, level, appr, pet, busy, insignia }. */
-function playerObject(uid, { name, level, appr, pet, busy = false, insignia = [] }, at) {
-  const w = sceneObject(uid, name, TYPE_PLAYER, at, appr, Number(busy)).bool(false).list(insignia, writeInsignia).int(level).bool(Boolean(pet));
+/** Một người chơi trên bản đồ. player: { name, level, appr, pet, busy, boosts, mine }. */
+function playerObject(uid, { name, level, appr, pet, busy = false, boosts = [], mine = false }, at) {
+  const w = sceneObject(uid, name, TYPE_PLAYER, at, appr, Number(busy)).bool(false).list(boosts, writeWorn(mine)).int(level).bool(Boolean(pet));
   if (pet) w.str(pet.name).ints(pet.appr, pet.id ?? 0, pet.level ?? 0);
   return w.str('').int(0).end();
 }
@@ -212,8 +212,9 @@ function playerObject(uid, { name, level, appr, pet, busy = false, insignia = []
 /** Đổi hình. Với nhân vật chính, gói này xóa danh sách bùa trên màn hình nên phải gửi lại ngay sau đó. */
 export const playerChanged = (uid, player, at) => [S2C.OBJECT_CHANGE, playerObject(uid, player, at)];
 export const playerAppear = (uid, player, at) => [S2C.OBJECT_APPEAR, playerObject(uid, player, at)];
-/** Client đi thẳng một mạch tới chỗ mới, không dùng giờ tới nơi. */
-export const playerMove = (uid, { x, y }) => [S2C.OBJECT_MOVE, new BinaryWriter().int(uid).byte(TYPE_PLAYER).byte(FACING.FRONT).ints(x, y, 0).end()];
+/** Client không dùng giờ tới nơi để tính tốc độ, nhưng thấy số 0 thì cho là không phải đi: nhân vật bật dáng chạy rồi đứng yên. */
+const ARRIVES = 1;
+export const playerMove = (uid, { x, y }) => [S2C.OBJECT_MOVE, new BinaryWriter().int(uid).byte(TYPE_PLAYER).byte(FACING.FRONT).ints(x, y, ARRIVES).end()];
 
 const disappear = (type) => (uid) => [S2C.OBJECT_DISAPPEAR, new BinaryWriter().byte(type).ints(uid, 0).end()];
 export const monsterDisappear = disappear(TYPE_MONSTER);

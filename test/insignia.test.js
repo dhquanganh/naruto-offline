@@ -62,7 +62,7 @@ describe('danh hiệu và huy chương', () => {
     session().team.boosts.clear(TITLE);
     session().boostsChanged();
     await settle(c);
-    assert.deepEqual([shown(c), session().insignia.shown.length], [[], 0]);
+    assert.deepEqual([shown(c), session().insignia.list().filter((r) => r.shown).length], [[], 0]);
   });
 
   it('danh hiệu Đấu trường chọn được, lên bậc thì vẫn hiện bậc mới', async () => {
@@ -81,13 +81,24 @@ describe('danh hiệu và huy chương', () => {
     assert.deepEqual(shown(c), [3003]);
   });
 
-  it('người đứng gần cũng thấy', async () => {
+  it('người đứng gần thấy mọi bùa kèm chỉ số, chỉ cái được chọn mới hiện trên đầu', async () => {
     const a = await newPlayer('naruto');
     const b = await wearing(await newPlayer('sasuke'), 'sasuke');
     await choose(b, MEDAL, true);
     await settle(a);
     const seen = a.history.filter((m) => [S2C.OBJECT_APPEAR, S2C.OBJECT_CHANGE].includes(m.cmd)).map((m) => readObject(m.body)).findLast((o) => o.name === 'sasuke');
-    assert.deepEqual(seen.buffs.map((x) => [x.id, x.m, x.shown]), [[MEDAL, 31_207, true]]);
+    assert.deepEqual(seen.buffs.map((x) => [x.id, x.m, x.shown]).sort(([p], [q]) => p - q), [[TITLE, 9112, false], [OTHER_TITLE, 9114, false], [MEDAL, 31_207, true], [PLAIN, 0, false]]);
+    for (const buff of seen.buffs) {
+      const { effects } = server.game.data.boosts.get(buff.id);
+      assert.ok(effects.length > 0);
+      assert.deepEqual(buff.effects, effects.map((e) => [e.type, Math.fround(e.value)]));
+    }
+    const before = a.history.length;
+    session('sasuke').team.boosts.clear(PLAIN);
+    session('sasuke').boostsChanged();
+    await settle(a);
+    const after = a.history.slice(before).filter((m) => m.cmd === S2C.OBJECT_CHANGE).map((m) => readObject(m.body));
+    assert.deepEqual([after.length, after[0].buffs.length], [1, 3], 'bùa không có hình đổi thì cũng báo, và chỉ báo một lần');
   });
 
   it('huy chương thiếu hình thì dựng đồng xu từ icon của bùa', async () => {

@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { selfId } from '../self.js';
 import { confirmDanger, field, h, number, numberInput, toast } from '../dom.js';
-import { pickPicture, uploadButton } from '../picture.js';
+import { lookPicture, pickLook, pickPicture, uploadButton } from '../picture.js';
 
 const NEW = 'moi';
 const COLOR_NAMES = { 1: 'Trắng', 2: 'Xanh lá', 3: 'Xanh dương', 4: 'Tím', 5: 'Vàng', 6: 'Đỏ' };
@@ -18,7 +18,7 @@ export const durationText = ({ forever, seconds }) => {
   const [size, name] = unitOf(seconds);
   return `${number(seconds / size)} ${name}`;
 };
-const blank = () => ({ name: '', note: '', color: 5, forever: false, seconds: 7 * 86_400, effects: [{ type: 3, percent: true, value: 10 }], picture: null, url: null, itemName: '', itemLevel: 1, shop: null });
+const blank = () => ({ name: '', note: '', color: 5, forever: false, seconds: 7 * 86_400, effects: [{ type: 3, percent: true, value: 10 }], picture: null, url: null, look: 0, itemName: '', itemLevel: 1, shop: null });
 
 /** Phần tạo và quản lý buff: danh sách bên trái, mỗi buff một trang. */
 export class BuffsPage {
@@ -63,7 +63,7 @@ export class BuffsPage {
     this.gift = null;
     const save = h('button', { type: 'submit', className: 'primary' }, saved ? 'Lưu thay đổi' : 'Tạo buff');
     const form = h('form', { className: 'section buff-form', noValidate: true, onsubmit: (e) => { e.preventDefault(); this.#save(save); } },
-      this.#pictureField(), this.#nameField(), this.#effectsField(), this.#durationField(), this.#noteField(), this.#itemField(saved),
+      this.#pictureField(), this.#nameField(), this.#lookField(), this.#effectsField(), this.#durationField(), this.#noteField(), this.#itemField(saved),
       h('div', { className: 'save' }, save, saved && h('button', { type: 'button', className: 'danger', onclick: () => this.#remove(saved) }, 'Xóa buff'), this.problem));
     this.main.replaceChildren(h('header', { className: 'buff-head' }, h('h2', {}, saved ? saved.name : 'Tạo buff mới'),
       h('p', { className: 'hint' }, 'Buff cộng chỉ số cho cả đội, và hiện thành một hình nhỏ cạnh ảnh đại diện trong game. Các buff tự tạo dùng chung được với nhau.')),
@@ -100,6 +100,28 @@ export class BuffsPage {
     const swatches = h('div', { className: 'swatches', role: 'radiogroup', 'aria-label': 'Màu tên' }, Object.entries(colors).map(([color, hex]) => h('label', { title: COLOR_NAMES[color] },
       h('input', { type: 'radio', name: 'buff-color', checked: Number(color) === this.draft.color, 'aria-label': COLOR_NAMES[color], onchange: () => this.#edit({ color: Number(color) }) }), h('i', { style: `background:${hex}` }))));
     return h('div', { className: 'name-line' }, field('Tên', name), h('div', { className: 'field' }, h('span', {}, 'Màu tên'), swatches));
+  }
+
+  /** Hiệu ứng có sẵn của game, hiện trên người ai đang có buff. */
+  #lookField() {
+    const { looks } = this.data;
+    const shown = h('div', { className: 'fx-chosen' });
+    const pick = (look) => {
+      this.#edit({ look });
+      draw();
+    };
+    const choose = h('button', { type: 'button', onclick: () => pickLook({ looks, chosen: this.draft.look, onpick: pick }) });
+    const drop = h('button', { type: 'button', className: 'quiet', onclick: () => pick(0) }, 'Bỏ hiệu ứng');
+    const draw = () => {
+      const now = looks.list.find((l) => l.id === this.draft.look);
+      shown.replaceChildren(...(now ? [lookPicture(now), h('span', { className: 'good-text' }, h('b', {}, now.name), h('small', {}, looks.groups[now.group]))] : []));
+      shown.hidden = !now;
+      choose.textContent = now ? 'Đổi hiệu ứng' : 'Chọn hiệu ứng có sẵn';
+      drop.hidden = !now;
+    };
+    draw();
+    return h('div', { className: 'field' }, h('span', {}, 'Hiệu ứng trên người'), shown, h('div', { className: 'row' }, choose, drop),
+      h('p', { className: 'hint' }, 'Không bắt buộc. Ai có buff thì hiệu ứng tự hiện, người khác cũng thấy; đổi hoặc tắt ở bảng Cài đặt trong game. Để trống thì buff chỉ có huy chương nhỏ lấy từ hình của nó.'));
   }
 
   #effectsField() {
@@ -212,11 +234,11 @@ export class BuffsPage {
   // ---- Lưu và xóa ----
 
   async #save(button) {
-    const { name, note, color, forever, seconds, effects, picture, itemName = '', itemLevel = 1, shop } = this.draft;
+    const { name, note, color, forever, seconds, effects, picture, look = 0, itemName = '', itemLevel = 1, shop } = this.draft;
     const saved = this.#saved;
     button.disabled = true;
     try {
-      const { buff } = await api(saved ? 'PUT' : 'POST', saved ? `/buffs/${saved.id}` : '/buffs', { name, note, color, forever, seconds, effects, itemName, itemLevel, shop, ...(picture && { picture }) });
+      const { buff } = await api(saved ? 'PUT' : 'POST', saved ? `/buffs/${saved.id}` : '/buffs', { name, note, color, forever, seconds, effects, look, itemName, itemLevel, shop, ...(picture && { picture }) });
       toast(saved ? `Đã lưu ${buff.name}` : `Đã tạo ${buff.name} và món đồ để dùng nó`);
       if (!saved && this.gift.who.value !== NOBODY) await this.#give(buff, { asItem: true, to: this.gift.who.value, count: this.gift.count.value }).catch((err) => toast(err.message, true));
       this.onchange();

@@ -44,6 +44,7 @@ const refuse = (status, code, message) => { throw new HttpError(status, code, me
 export class CustomBuffs {
   #changes = 0;
   #changedAt = new Map(); // mã buff -> lần thay đổi thứ mấy từ lúc mở server
+  #createdAt = new Map(); // mã buff -> lần thay đổi đã tạo ra nó, không có nếu buff có từ trước khi mở server
   #servedAt = new Map(); // tài khoản -> client của họ đang giữ bảng của lần thay đổi thứ mấy
 
   constructor(game) {
@@ -61,7 +62,9 @@ export class CustomBuffs {
 
   #iconOf = ({ id, picture }) => picture.icon ?? id;
   boostOf = (buff) => ({
-    id: buff.id, name: `<font color="${COLORS[buff.color]}">${escapeHtml(buff.name)}</font>`, icon: this.#iconOf(buff), location: 0, effect: FIRST_MEDAL + ((buff.id - FIRST_BUFF) % MEDALS), kind: buff.id, level: 1,
+    id: buff.id, name: `<font color="${COLORS[buff.color]}">${escapeHtml(buff.name)}</font>`, icon: this.#iconOf(buff), location: 0, kind: buff.id, level: 1,
+    // Không chọn hiệu ứng nào thì buff làm được huy chương, dựng từ chính hình của nó.
+    effect: buff.look || FIRST_MEDAL + ((buff.id - FIRST_BUFF) % MEDALS), showsItself: Boolean(buff.look), custom: true,
     timing: buff.forever ? PERMANENT : TEMPORARY, seconds: buff.forever ? LONGEST : buff.seconds, clearing: 0, scope: 0,
     effects: buff.effects.map(({ type, percent, value }) => ({ type, value: percent ? value / 100 : value })), retired: Boolean(buff.retired),
   });
@@ -92,6 +95,8 @@ export class CustomBuffs {
   /** Vừa gửi bảng dữ liệu cho client của tài khoản này. */
   served = (userId) => this.#servedAt.set(userId, this.#changes);
   isKnownBy = (userId, id) => (this.#changedAt.get(id) ?? 0) <= (this.#servedAt.get(userId) ?? -1);
+  /** Client của tài khoản này có tên của buff chưa, dù có thể là tên cũ. Bùa gốc của game thì luôn có. */
+  isNamedFor = (userId, id) => !this.has(id) || (this.#createdAt.get(id) ?? 0) <= (this.#servedAt.get(userId) ?? -1);
   has = (id) => this.state.list.some((b) => b.id === id);
 
   // ---- Hình ----
@@ -101,12 +106,16 @@ export class CustomBuffs {
 
   // ---- Sửa ----
 
+  #checkLook = (look) => { if (look && !this.game.effects.has(look)) refuse(400, 'BAD_EFFECT', 'Bộ file game không có hiệu ứng này'); };
+
   create({ picture, shop = null, ...input }) {
+    this.#checkLook(input.look);
     if (!picture) refuse(400, 'BAD_PICTURE', 'Hãy chọn hình cho buff');
     if (this.list.length >= MOST_BUFFS) refuse(409, 'TOO_MANY', `Tối đa ${MOST_BUFFS} buff, hãy xóa bớt`);
     const buff = { id: FIRST_BUFF + this.state.serial, ...input, picture: checkPicture(picture) };
     this.state.serial += 1;
     this.state.list.push(buff);
+    this.#createdAt.set(buff.id, this.#changes + 1);
     this.#changed(buff);
     this.#sell(buff.id, shop);
     return buff;
@@ -128,6 +137,7 @@ export class CustomBuffs {
   /** Người đang dùng buff này nhận chỉ số mới ngay. picture bỏ trống thì giữ hình cũ. */
   update(id, { picture, shop, ...input }) {
     const buff = this.#find(id);
+    if (input.look !== buff.look) this.#checkLook(input.look);
     Object.assign(buff, input, picture && { picture: checkPicture(picture) });
     this.#changed(buff);
     if (shop !== undefined) this.#sell(id, shop);

@@ -114,6 +114,7 @@ export const buffSchema = z.object({
   forever: z.boolean(),
   seconds: z.number({ error: 'Chưa nhập thời hạn' }).int().min(60, 'Thời hạn ít nhất một phút').max(LONGEST, 'Thời hạn dài nhất là mười năm, lâu hơn thì chọn vĩnh viễn'),
   effects: z.array(buffEffect).min(1, 'Hãy thêm ít nhất một chỉ số').max(MOST_EFFECTS, `Tối đa ${MOST_EFFECTS} dòng chỉ số`),
+  look: z.number({ error: 'Hiệu ứng không hợp lệ' }).int().min(0).max(999_999).default(0), // hiệu ứng có sẵn của game, 0 là không chọn
   shop: z.object({ price: z.number({ error: 'Chưa nhập giá bán' }).int().min(1, 'Giá bán ít nhất là 1').max(COIN_MAX), currency: z.enum(Object.keys(SHOP_MONEY), 'Không trả bằng loại tiền này được') }).nullable().optional(),
   picture: pictureSchema.optional(),
 });
@@ -122,6 +123,7 @@ export const buffParamSchema = z.object({ buff: z.coerce.number().int().min(1) }
 
 /** Mã vật phẩm hoặc nhẫn giả nằm trong địa chỉ. */
 export const entryParamSchema = z.object({ id, entry: z.coerce.number().int().min(1).max(Number.MAX_SAFE_INTEGER) });
+export const effectParamSchema = z.object({ file: z.string().regex(/^\d{1,6}\.svg$/) });
 export const portraitParamSchema = z.object({ size: z.enum(['head', 'bust']), file: z.string().regex(/^\d{1,6}\.svg$/) });
 export const topUpSchema = z.object({ amount: z.coerce.number().int('Phải là số nguyên').min(10, 'Nạp ít nhất 10').max(1_000_000, 'Mỗi lần tối đa 1.000.000') });
 export const enterKeySchema = z.object({ key: z.string().regex(/^[\w-]{20,100}$/) });

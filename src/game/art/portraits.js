@@ -46,37 +46,57 @@ export function jpegSize(jpeg) {
   throw new Error('không đọc được kích thước ảnh JPEG');
 }
 
-/** Ảnh trong thẻ LOSSLESS2: ARGB, màu đã nhân sẵn với độ trong suốt. */
+const [INDEXED, ARGB32] = [3, 5];
+/** Ảnh trong thẻ LOSSLESS2: từng điểm ARGB, hoặc bảng màu RGBA rồi tới số thứ tự màu của từng điểm. Màu đã nhân sẵn với độ trong suốt. */
 function losslessPng(body) {
-  const [width, height] = [body.readUInt16LE(3), body.readUInt16LE(5)];
-  const argb = inflateSync(body.subarray(7));
-  const rgba = Buffer.alloc(argb.length);
-  for (let i = 0; i < argb.length; i += 4) {
-    const alpha = argb[i];
-    for (let c = 0; c < 3; c += 1) rgba[i + c] = alpha ? Math.min(255, Math.round((argb[i + 1 + c] * 255) / alpha)) : 0;
+  const [format, width, height] = [body[2], body.readUInt16LE(3), body.readUInt16LE(5)];
+  const indexed = format === INDEXED;
+  const raw = inflateSync(body.subarray(indexed ? 8 : 7));
+  const colors = indexed ? (body[7] + 1) * 4 : 0;
+  const stride = Math.ceil(width / 4) * 4; // mỗi dòng số thứ tự được đệm cho chẵn bốn byte
+  const rgba = Buffer.alloc(width * height * 4);
+  for (let i = 0; i < rgba.length; i += 4) {
+    const [x, y] = [(i / 4) % width, Math.floor(i / 4 / width)];
+    const at = indexed ? raw[colors + y * stride + x] * 4 : i + 1;
+    const alpha = raw[indexed ? at + 3 : i];
+    for (let c = 0; c < 3; c += 1) rgba[i + c] = alpha ? Math.min(255, Math.round((raw[at + c] * 255) / alpha)) : 0;
     rgba[i + 3] = alpha;
   }
   return { width, height, rgba, png: encodePng(width, height, RGBA, rgba) };
 }
 
-const ARGB32 = 5;
-/** Ảnh đầu tiên trong file: { width, height, jpeg, alpha } hoặc { width, height, png }. */
+const PNG_START = 0x89;
+/** Ảnh trong một thẻ: { width, height, jpeg, alpha } hoặc { width, height, png }, null nếu thẻ này không chứa ảnh. */
+function imageOf({ code, body }) {
+  if (code === TAG.LOSSLESS2 && [INDEXED, ARGB32].includes(body[2])) return losslessPng(body);
+  if (code === TAG.JPEG || code === TAG.JPEG2) {
+    const picture = body.subarray(2);
+    if (picture[0] === PNG_START) return { width: picture.readUInt32BE(16), height: picture.readUInt32BE(20), png: picture };
+    return { ...jpegSize(picture), jpeg: picture };
+  }
+  if (code !== TAG.JPEG3) return null;
+  const end = 6 + body.readUInt32LE(2);
+  const picture = body.subarray(6, end);
+  const { width, height } = jpegSize(picture);
+  const opacity = inflateSync(body.subarray(end));
+  return { width, height, jpeg: picture, opacity, alpha: encodePng(width, height, GRAY, opacity) };
+}
+
+/** Mọi ảnh trong file, theo thứ tự ghi. */
+export const readImages = (file) => parseSwf(file).tags.map(imageOf).filter(Boolean);
+
+/** Ảnh đầu tiên trong file. */
 function readImage(file) {
-  for (const { code, body } of parseSwf(file).tags) {
-    if (code === TAG.LOSSLESS2 && body[2] === ARGB32) return losslessPng(body);
-    if (code === TAG.JPEG) return { ...jpegSize(body.subarray(2)), jpeg: body.subarray(2) };
-    if (code === TAG.JPEG3) {
-      const end = 6 + body.readUInt32LE(2);
-      const jpeg = body.subarray(6, end);
-      const { width, height } = jpegSize(jpeg);
-      const opacity = inflateSync(body.subarray(end));
-      return { width, height, jpeg, opacity, alpha: encodePng(width, height, GRAY, opacity) };
-    }
+  for (const tag of parseSwf(file).tags) {
+    const image = imageOf(tag);
+    if (image) return image;
   }
   throw new Error('file không có ảnh');
 }
 
 const dataUri = (type, bytes) => `data:image/${type};base64,${bytes.toString('base64')}`;
+/** Địa chỉ data: của một ảnh, chưa kể phần trong suốt của ảnh JPEG. */
+export const imageUri = ({ png, jpeg }) => (png ? dataUri('png', png) : dataUri('jpeg', jpeg));
 
 function toSvg({ width, height, jpeg, alpha, png }) {
   const size = `width="${width}" height="${height}"`;

@@ -44,6 +44,36 @@ export function pickPicture({ catalog, onpick }) {
   ], async () => {}, { wide: true });
 }
 
+/** Mở hộp chọn hiệu ứng có sẵn của game. looks: { groups, list }. onpick(mã), 0 là không chọn. */
+export function pickLook({ looks, chosen, onpick }) {
+  const shelf = h('div', { className: 'fx-shelf' });
+  const result = h('p', { className: 'hint', role: 'status' });
+  const search = h('input', { type: 'search', placeholder: 'Tìm theo tên hoặc mã, ví dụ: sharingan', 'aria-label': 'Tìm hiệu ứng' });
+  const group = h('select', { 'aria-label': 'Loại hiệu ứng' }, h('option', { value: '' }, 'Mọi loại'), Object.entries(looks.groups).map(([key, name]) => h('option', { value: key }, name)));
+  const choose = (id) => {
+    dialog.close();
+    onpick(id);
+  };
+  const draw = () => {
+    const words = fold(search.value).split(/\s+/).filter(Boolean);
+    const found = looks.list.filter((l) => (!group.value || l.group === group.value) && words.every((w) => fold(`${l.name} ${l.id}`).includes(w)));
+    result.textContent = found.length ? `${found.length} hiệu ứng. Bấm vào để chọn.` : 'Không có hiệu ứng nào khớp.';
+    shelf.replaceChildren(...found.map((l) => h('button', { type: 'button', className: 'fx', 'aria-pressed': String(l.id === chosen), onclick: () => choose(l.id) },
+      lookPicture(l), h('b', {}, l.name), h('small', {}, `${looks.groups[l.group]} · ${l.id}`))));
+  };
+  search.addEventListener('input', draw);
+  group.addEventListener('change', draw);
+  draw();
+  const dialog = openDialog((close) => [
+    h('h2', {}, 'Chọn hiệu ứng'),
+    h('div', { className: 'filters' }, search, group),
+    result, shelf, h('div', { className: 'row end' }, h('button', { type: 'button', onclick: close }, 'Đóng')),
+  ], async () => {}, { wide: true });
+}
+
+/** Ảnh xem trước của một hiệu ứng; có hiệu ứng vẽ bằng nét nên không có ảnh. */
+export const lookPicture = ({ url }) => h('span', { className: 'fx-picture' }, url ? h('img', { src: url, alt: '', loading: 'lazy' }) : h('small', {}, 'Vẽ bằng nét, chỉ xem được trong game'));
+
 /** Thu ảnh người dùng chọn về đúng cỡ của game, cắt phần thừa ở hai bên. Trả về { picture, url }. */
 async function shrink(file) {
   const image = await createImageBitmap(file);

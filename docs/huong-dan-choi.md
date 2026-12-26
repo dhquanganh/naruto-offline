@@ -68,7 +68,7 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 | Nông trại | *Social* > *Farm* |
 | Ngọc, cường hóa, kỹ năng, linh thú, bát môn, ràng buộc | hàng dưới cùng; từ cấp 80 gom vào nút *Ability* |
 
-**Danh hiệu và huy chương trên đầu nhân vật:** bấm nút bánh răng cạnh bản đồ nhỏ. *Name set* chọn danh hiệu (hàng chữ trên đầu), *Badge set* chọn huy chương (đồng xu cạnh tên), rồi bấm nút **bên phải** để lưu; nút bên trái trả mọi thứ về mặc định, tức là không hiện gì. Danh sách gồm những bùa đang dùng có hình, danh hiệu Đấu trường, và mọi buff tự tạo ở trang quản lý (hiện thành huy chương). Người khác trong làng cũng thấy. Mười bốn danh hiệu chưa có hình trong cache nên không hiện trong danh sách, bù hình xong thì tự có.
+**Danh hiệu và huy chương trên đầu nhân vật:** bấm nút bánh răng cạnh bản đồ nhỏ. *Name set* chọn danh hiệu (hàng chữ trên đầu), *Badge set* chọn huy chương (đồng xu cạnh tên), rồi bấm nút **bên phải** để lưu; nút bên trái trả mọi thứ về mặc định, tức là không hiện gì. Danh sách gồm những bùa đang dùng có hình, danh hiệu Đấu trường, và mọi buff tự tạo ở trang quản lý. Buff nào được gắn hiệu ứng thì tự hiện cho tới khi bạn chọn thứ khác hoặc tắt đi, không gắn thì làm huy chương. Người khác trong làng cũng thấy. Mười bốn danh hiệu chưa có hình trong cache nên không hiện trong danh sách, bù hình xong thì tự có.
 
 **Icon trong trận:** hàng trên cùng là bùa đang dùng. Các hàng dưới là thiên phú đang bật, đồ đỏ, huyết kế, và buff hay debuff do kỹ năng gây ra. Rê chuột để xem tên, tác dụng và số hiệp; con số trên icon là số lần cộng dồn. Thiên phú chỉ cộng chỉ số và vài thanh kiếm (Kubikiribocho, Kabutowari, Kiba, Hiramekarei) không có icon vì bảng của game không có dòng nào cho chúng.
 
@@ -110,7 +110,7 @@ Tên, luật và cách tính là của client; mức quà và đối thủ là p
 ## Bạn bè, bang hội và xếp hạng
 
 - **Bạn bè và chat:** nút *Social > Friend*. Kết bạn được với cả bot (gõ đúng tên trong bảng xếp hạng). Chat thế giới, chat bang, loa và tin riêng; người vắng mặt đọc tin sau.
-- **Gặp nhau trong làng:** những người chơi cùng server nhìn thấy nhau ở Làng Lá, tổng đàn bang và bản đồ boss. Bấm vào một người để xem thông tin, nhắn tin, kết bạn hoặc *Khiêu chiến*. Muốn vắng thì bấm nút ẩn người chơi cạnh bản đồ nhỏ.
+- **Gặp nhau trong làng:** những người chơi cùng server nhìn thấy nhau ở Làng Lá, tổng đàn bang và bản đồ boss. Bấm vào một người để thấy cấp và mọi buff của họ (trỏ vào từng cái để xem chỉ số), xem thông tin, nhắn tin, kết bạn hoặc *Khiêu chiến*. Buff người quản lý vừa tạo thì vào lại game mới thấy trong bảng này. Muốn vắng thì bấm nút ẩn người chơi cạnh bản đồ nhỏ.
 - **Đấu tập** (*Khiêu chiến*, cấp 20): người kia có 30 giây để nhận lời. Hai người thật đánh chung một trận, mỗi người bấm chiêu của đội mình. Không có thưởng, không mất gì. Một bên thoát giữa chừng thì máy đánh nốt.
 - **Loa thông báo:** chuyện đáng chú ý chạy chữ trên đầu màn hình và hiện trong khung chat của cả server: có đồng đội từ hạng A, lên mốc 10 cấp, rèn được đồ tím trở lên, chuỗi thắng ở Đấu trường, boss sắp mở, vừa bỏ chạy hay bị hạ.
 - **Hộp thư thưởng** (túi đỏ ở góc trên bên phải): chứa quà hạ boss thế giới, tài nguyên mỏ, quà khu cấm địa, bảng danh dự, giải đấu và bảng hoa. Bấm nhận thì có thông báo ghi tên và số lượng từng món.

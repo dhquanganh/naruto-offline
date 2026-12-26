@@ -1,3 +1,4 @@
+import { GROUPS } from '../game/art/effect-gallery.js';
 import { BUFF_STATS, COLORS, MOST_EFFECTS } from '../game/custom-buffs.js';
 import { MONEY, MOST_THINGS, SHOP_MONEY } from '../game/settings/fields.js';
 import { register, setPassword } from '../services/auth.service.js';
@@ -119,11 +120,16 @@ const buffsOf = (req) => {
   masterOf(req);
   return gameOf(req).buffs;
 };
+/** Hiệu ứng có sẵn để gắn cho buff. url: ảnh xem trước, null nếu không có. */
+const looksOf = (req) => {
+  const { effects } = gameOf(req);
+  return { groups: GROUPS, list: effects.list.map((e) => ({ ...e, url: effects.preview(e.id) ? `/admin/effects/${e.id}.svg` : null })) };
+};
 const buffIdOf = (req) => parse(buffParamSchema, req.params).buff;
 
 export const listBuffs = (req, res) => {
   const buffs = buffsOf(req);
-  res.json({ buffs: buffs.list.map(buffs.describe), stats: BUFF_STATS, colors: COLORS, mostEffects: MOST_EFFECTS, shopMoney: SHOP_MONEY, events: settingsOf(req).list().map(({ key, name }) => ({ key, name })) });
+  res.json({ buffs: buffs.list.map(buffs.describe), stats: BUFF_STATS, colors: COLORS, mostEffects: MOST_EFFECTS, looks: looksOf(req), shopMoney: SHOP_MONEY, events: settingsOf(req).list().map(({ key, name }) => ({ key, name })) });
 };
 export const createBuff = (req, res) => {
   const buffs = buffsOf(req);

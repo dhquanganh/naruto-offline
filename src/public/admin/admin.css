@@ -309,6 +309,18 @@ textarea { font: inherit; color: inherit; padding: 7px 10px; border: 1px solid v
 .game-tip ul { display: grid; gap: 6px; margin: 10px 0; padding: 0; list-style: none; color: #00ff00; }
 .tip-time { color: #00ff00; }
 
+.fx-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+.fx { display: grid; grid-template-rows: 96px auto auto; gap: 4px; padding: 6px 8px 8px; background: var(--ground); font-weight: 400; text-align: left; white-space: normal; }
+.fx b { overflow-wrap: anywhere; }
+.fx small { color: var(--soft); }
+.fx[aria-pressed="true"] { border-color: var(--accent); }
+.fx-picture { display: grid; place-items: center; height: 96px; border-radius: 4px; background: #14181b; color: #9aa4a8; overflow: hidden; }
+.fx-picture small { padding: 0 12px; text-align: center; }
+.fx-picture img { max-width: 100%; max-height: 96px; object-fit: contain; }
+.fx-chosen { display: flex; align-items: center; gap: 12px; }
+.fx-chosen[hidden] { display: none; }
+.fx-chosen .fx-picture { width: 168px; }
+
 /* ---- Sự kiện ---- */
 h4 { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; color: var(--soft); }
 .slot.plain { width: 44px; height: 44px; border: 0; }

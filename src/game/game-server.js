@@ -4,6 +4,7 @@ import * as teamModel from '../models/team.model.js';
 import * as characterService from '../services/character.service.js';
 import { FrameReader, encodeFrame } from './codec.js';
 import { BattleEffects } from './art/battle-effects.js';
+import { EffectGallery } from './art/effect-gallery.js';
 import { InsigniaArt } from './art/insignia-art.js';
 import { Portraits } from './art/portraits.js';
 import { RecruitCards } from './art/recruit-cards.js';
@@ -90,6 +91,7 @@ export class GameServer {
     this.data = data;
     this.clock = clock;
     this.insigniaArt = new InsigniaArt(resourceDir);
+    this.effects = new EffectGallery(resourceDir, data);
     this.battleEffects = new BattleEffects(resourceDir);
     this.art = new ArtLibrary(resourceDir, [...data.pets.kinds.values()].map(([row]) => row.appr));
     this.portraits = new Portraits(resourceDir);

@@ -30,6 +30,7 @@ describe('nhìn thấy nhau', () => {
     await settle(a);
     const move = last(a, S2C.OBJECT_MOVE);
     assert.deepEqual([move.int(), move.byte(), move.byte(), move.int(), move.int()], [seen.uid, 1, 4, spot.x, spot.y]);
+    assert.notEqual(move.int(), 0, 'giờ tới nơi bằng 0 thì client để người đó chạy tại chỗ');
     const before = a.history.length;
     await toTraining(b);
     await settle(a);
@@ -45,6 +46,30 @@ describe('nhìn thấy nhau', () => {
     await wait(30);
     await settle(a);
     assert.equal(gone(a, last2).length, 1);
+  });
+
+  it('đang đi thì người khác chỉ nhận các ô sắp tới, dừng giữa chừng thì nhận chỗ dừng', async () => {
+    const [a, b] = await pair();
+    const { map } = server.game.places.get(TOWN);
+    const steps = [[12, 9], [13, 9], [14, 9]].map((at) => cell(...map.nearest(at)));
+    const goals = (from) => a.history.slice(from).filter((m) => m.cmd === S2C.OBJECT_MOVE).map((m) => new Reader(m.body)).map((r) => { r.int(); r.byte(); r.byte(); return [r.int(), r.int()]; });
+    const before = a.history.length;
+    for (const [i, step] of steps.entries()) {
+      if (i) b.send(C2S.MOVE_END, { x: steps[i - 1].x - 7, y: steps[i - 1].y }); // client báo chỗ đang đứng rồi mới báo ô kế
+      b.send(C2S.MOVE, step);
+    }
+    b.send(C2S.MOVE_END, steps[2]);
+    await settle(b);
+    await wait(800);
+    await settle(a);
+    assert.deepEqual(goals(before), steps.map(({ x, y }) => [x, y]), 'không giật lùi, tới nơi rồi thì không báo lại');
+    const later = a.history.length;
+    const middle = { x: steps[2].x - 20, y: steps[2].y };
+    b.send(C2S.MOVE_END, middle);
+    await settle(b);
+    await wait(800);
+    await settle(a);
+    assert.deepEqual(goals(later), [[middle.x, middle.y]]);
   });
 
   it('ẩn người khác thì thôi nhận tin, hiện lại thì thấy đủ; lựa chọn được nhớ', async () => {

@@ -101,6 +101,10 @@ const withTreasureRate = (xml) => xml.replace(new RegExp(`<Sheet1>\\s*<index>${T
 const OK_LABEL = 32_000;
 const withOkLabel = (notice) => notice.replace(new RegExp(`(<index>${OK_LABEL}</index>\\s*<notice>)[^<]*(</notice>)`), '$1Đồng ý$2');
 
+/** Hai nút trên bảng của người chơi khác (xem thông tin, nhắn tin riêng) bị dịch nhầm thành "Loại" và "Lực chiến". */
+const PLAYER_BUTTONS = { 32_028: 'Thông tin', 32_029: 'Nhắn tin' };
+const withPlayerButtons = (notice) => Object.entries(PLAYER_BUTTONS).reduce((text, [index, label]) => text.replace(new RegExp(`(<UiTips>\\s*<index>${index}</index>\\s*<notice>)[^<]*`), `$1${label}`), notice);
+
 /** Tên vài chỉ số bị dịch lẫn: 45 và 47 là công, thủ của cả ba hệ mà ghi là "đặc biệt", 43 là kỹ năng mà ghi trùng với nhẫn thuật. */
 const STAT_LABELS = { 43: 'Kỹ năng', 45: 'Công', 47: 'Thủ' };
 const withStatLabels = (notice) => Object.entries(STAT_LABELS).reduce((text, [index, label]) => text.replace(new RegExp(`(<attribute>\\s*<index>${index}</index>(?:(?!</attribute>)[\\s\\S])*?<notice>)[^<]*(</notice>)`), `$1${escape(`<font face="Tahoma" color="#00FF00">${label}</font>+`)}$2`), notice);
@@ -194,7 +198,7 @@ export class Dictionary {
     tables.delete('zhaomu');
     // Bài dạy xếp Ebisu vào đội gắn với một nhiệm vụ của server gốc, bỏ đi thì client mới chịu diễn.
     if (tables.has('xinshou')) tables.set('xinshou', tables.get('xinshou').replace('task="4022"', ''));
-    if (tables.has('notice')) tables.set('notice', this.#withEventNumbers(withOkLabel(withRankLabel(withStatLabels(withDiceRules(this.#withReloadText(tables.get('notice'))))))));
+    if (tables.has('notice')) tables.set('notice', [this.#withReloadText, withDiceRules, withStatLabels, withRankLabel, withPlayerButtons, withOkLabel, this.#withEventNumbers].reduce((text, patch) => patch(text), tables.get('notice')));
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     if (tables.has('restricted')) tables.set('restricted', withLords(tables.get('restricted'), this.game));
     const { buffs } = this.game;

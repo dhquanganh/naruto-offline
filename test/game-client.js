@@ -135,11 +135,11 @@ export const readObject = whole((r) => {
   if (o.type === 1) {
     r.bool();
     o.buffs = r.list(() => {
-      const [id, kind, icon, , m] = r.ints(9);
+      const [id, kind, icon, location, m] = r.ints(9);
       r.bool();
       r.ints(2);
       r.str();
-      return { id, kind, icon, m, effects: r.list(() => [r.int(), r.float()]), shown: r.bool() };
+      return { id, kind, icon, location, m, effects: r.list(() => [r.int(), r.float()]), shown: r.bool() };
     });
     Object.assign(o, { busy: status === 1, level: r.int(), pet: r.bool() ? { name: r.str(), ids: r.ints(3) } : null });
     r.str();

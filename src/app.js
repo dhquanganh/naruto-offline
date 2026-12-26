@@ -6,6 +6,7 @@ import { ROOT } from './config/env.js';
 import { loadSession } from './middlewares/auth.js';
 import { captureUnknown } from './middlewares/capture-unknown.js';
 import { errorHandler, notFound } from './middlewares/errors.js';
+import { fixedFiles } from './middlewares/fixed-files.js';
 import { missingArt } from './middlewares/missing-art.js';
 import { personalFiles } from './middlewares/personal-files.js';
 import { createLimiters } from './middlewares/rate-limit.js';
@@ -29,6 +30,7 @@ export function createApp(config, game = null) {
   // File tĩnh đứng trước phần đăng nhập và giới hạn tốc độ, vì game tải hàng trăm file một lúc.
   app.use('/_app', express.static(path.join(ROOT, 'src/public')));
   app.use(personalFiles(game));
+  app.use(fixedFiles(config.gameFilesDir));
   app.use(express.static(config.gameFilesDir, { index: false }));
   app.use(missingArt(config.gameFilesDir, game ?? undefined));
 

@@ -24,6 +24,7 @@ export function webRoutes(limiters) {
   router.post('/admin/login', form, limiters.login, adminPage.login);
   router.get('/admin/enter', limiters.general, adminPage.enter);
   router.get('/admin/portraits/:size/:file', adminPage.portrait);
+  router.get('/admin/effects/:file', adminPage.effect);
 
   router.get(['/', '/startpage.php'], (req, res) => res.redirect('/launcher/login.php'));
   return router;

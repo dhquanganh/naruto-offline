@@ -1,7 +1,7 @@
 import * as authService from '../services/auth.service.js';
 import * as sessionService from '../services/session.service.js';
 import { HttpError } from '../utils/http-error.js';
-import { enterKeySchema, loginSchema, parse, portraitParamSchema } from '../utils/validators.js';
+import { enterKeySchema, loginSchema, parse, effectParamSchema, portraitParamSchema } from '../utils/validators.js';
 import { startSession } from './launcher.controller.js';
 
 const VIEW = { title: 'Đăng nhập quản lý', action: '/admin/login', admin: true };
@@ -42,6 +42,14 @@ export function page(req, res) {
 export function portrait(req, res, next) {
   const { size, file } = parse(portraitParamSchema, req.params);
   const svg = req.app.get('game')?.portraits.get(Number.parseInt(file, 10), size);
+  if (!svg) return next();
+  return res.type('svg').set('Cache-Control', 'public, max-age=86400').send(svg);
+}
+
+/** Ảnh động xem trước của một hiệu ứng có sẵn. */
+export function effect(req, res, next) {
+  const { file } = parse(effectParamSchema, req.params);
+  const svg = req.app.get('game')?.effects.preview(Number.parseInt(file, 10));
   if (!svg) return next();
   return res.type('svg').set('Cache-Control', 'public, max-age=86400').send(svg);
 }

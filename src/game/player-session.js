@@ -99,8 +99,8 @@ export class PlayerSession {
     [C2S.SELECT_SEX]: this.#selectSex,
     [C2S.ENTER_GAME]: this.#enterGame,
     [C2S.CREATE_ROLE]: this.#createRole,
-    [C2S.MOVE]: this.#move,
-    [C2S.MOVE_END]: this.#move,
+    [C2S.MOVE]: (data) => this.#move(data) && this.game.crowd.walks(this),
+    [C2S.MOVE_END]: (data) => this.#move(data) && this.game.crowd.stands(this),
     [C2S.LEAVE_SCENE]: this.#leaveScene,
     [C2S.GO_TO_MAP]: this.#goToMap,
     [C2S.ENTER_STAGE]: this.#enterStage,
@@ -859,20 +859,21 @@ export class PlayerSession {
     if (!this.battle) this.story?.campaign.sweep(data);
   }
 
+  /** Ghi chỗ đứng mới, trả về false nếu không nhận. */
   #move({ x, y, pet }) {
-    if (pet || this.battle || !this.position) return;
+    if (pet || this.battle || !this.position) return false;
     if (this.leftFrom) {
       const from = ({ x: a, y: b }) => Math.hypot(a - x, b - y);
-      if (from(this.leftFrom) < from(this.position)) return; // client báo trễ chỗ đứng trước khi dịch chuyển
+      if (from(this.leftFrom) < from(this.position)) return false; // client báo trễ chỗ đứng trước khi dịch chuyển
       this.leftFrom = null;
     }
     if (!Number.isFinite(x) || !Number.isFinite(y) || !this.place.map.canStand(x, y)) {
       this.send(msg.adjustPlayer(PLAYER_UID, this.position));
-      return;
+      return false;
     }
     this.position = { x: Math.round(x), y: Math.round(y) };
     if (this.place.key === TOWN) this.townPosition = this.position;
-    this.game.crowd.moved(this);
+    return true;
   }
 
   #savePosition() {
@@ -1012,7 +1013,7 @@ export class PlayerSession {
 
   #boostsChanged() {
     this.team.boosts.send();
-    this.appearanceMayChange();
+    if (!this.appearanceMayChange()) this.game.crowd.changed(this); // người khác bấm vào thì thấy đủ bùa mới
     this.team.refresh();
   }
 
@@ -1023,24 +1024,26 @@ export class PlayerSession {
 
   /** Những gì người khác thấy trên bản đồ. */
   get appearance() {
-    return { appr: this.look, pet: this.pets?.follower ?? this.team?.boosts.pet, insignia: this.insignia?.shown ?? [] };
+    return { appr: this.look, pet: this.pets?.follower ?? this.team?.boosts.pet, boosts: this.insignia?.list() ?? [] };
   }
 
-  /** Báo hình mới nếu hình biến thân hoặc thú đi theo vừa đổi. */
+  /** Báo hình mới nếu hình biến thân, thú đi theo hoặc danh hiệu vừa đổi. Trả về true nếu có. */
   appearanceMayChange() {
-    if (this.#lookKey !== this.shownLook) this.lookChanged();
+    if (this.#lookKey === this.shownLook) return false;
+    this.lookChanged();
+    return true;
   }
 
-  /** Thời gian còn lại của bùa trôi liên tục, nên không tính vào. */
+  /** Chỉ những thứ nhìn thấy được: bùa thì chỉ tính cái đang hiện hình. */
   get #lookKey() {
-    const { insignia, ...rest } = this.appearance;
-    return JSON.stringify({ ...rest, insignia: insignia.map((i) => i.effect) });
+    const { boosts, ...rest } = this.appearance;
+    return JSON.stringify({ ...rest, shown: boosts.filter((b) => b.shown).map((b) => b.effect) });
   }
 
   lookChanged() {
     this.shownLook = this.#lookKey;
     const { name, level } = this.character;
-    this.send(msg.playerChanged(PLAYER_UID, { name, level, ...this.appearance }, this.position));
+    this.send(msg.playerChanged(PLAYER_UID, { name, level, ...this.appearance, mine: true }, this.position));
     this.game.crowd.changed(this);
     this.team.boosts.send();
     this.team.refresh();
