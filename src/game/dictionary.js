@@ -5,6 +5,9 @@ import { constants, deflateRaw, deflateRawSync, inflate } from 'node:zlib';
 import { EVENT_RATE } from './data/escort.js';
 import { LADDER_END, RANKS, TOP_RANK, colored, isNewStep } from './data/ladder.js';
 import { TABLES_FILE, fieldsOf, recordsOf, splitTables } from './data/tables.js';
+import { DRAIN_NOTE, traitDrains } from './battle/drains.js';
+import { suitTrait, traitsOf } from './battle/traits.js';
+import { talentsOf } from './equipment.js';
 import { SCROLLS } from './loot.js';
 
 /*
@@ -120,6 +123,13 @@ function withTalentTexts(xml) {
 const SMITH_NOTE = '<br><font face="Tahoma" color="#666666">Gặp Thợ rèn ở Làng Lá để gộp nhiều cuộn một lúc, hoặc tách thành cuộn hạng dưới.</font>';
 const withSmithNotes = (xml) => SCROLLS.reduce((text, { id }) => text.replace(new RegExp(`(<编号>${id}</编号>(?:(?!<编号>)[\\s\\S])*?<Tips>[^<]*)`), (head) => head + escape(SMITH_NOTE)), xml);
 
+/** Thêm câu "chỉ có tác dụng trong PvP" vào mô tả của mọi thứ rút phần trăm máu: chiêu, thiên phú, đồ đỏ. Xem battle/drains.js. */
+const withDrainNote = (xml, key, tips, drains) => xml.replace(new RegExp(`(<${key}>(\\d+)</${key}>(?:(?!<${key}>)[\\s\\S])*?<${tips}>)([^<]*)`, 'g'), (row, head, id, text) => (drains(Number(id)) ? head + text + escape(DRAIN_NOTE) : row));
+const withSkillDrainNotes = (xml, { skills, talents }) =>
+  withDrainNote(withDrainNote(xml, '技能编号', 'tips', (id) => skills.get(id)?.drains), 'index', 'tips', (id) => talents.has(id) && traitDrains(traitsOf([id], talents)));
+const withGearDrainNotes = (xml, { items, talents }) =>
+  withDrainNote(xml, '编号', 'Tips', (id) => talentsOf(items.get(id)?.suit).some((suit) => talents.has(suit) && traitDrains({ self: suitTrait(talents.get(suit)).traits })));
+
 const closing = (xml) => xml.lastIndexOf('</');
 const append = (xml, rows) => xml.slice(0, closing(xml)) + rows + xml.slice(closing(xml));
 
@@ -175,8 +185,8 @@ export class Dictionary {
     if (tables.has('notice')) tables.set('notice', this.#withEventNumbers(withOkLabel(withStatLabels(withDiceRules(this.#withReloadText(tables.get('notice')))))));
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     const { buffs } = this.game;
-    if (tables.has('skill')) tables.set('skill', append(withTalentTexts(tables.get('skill')), buffs.all.map((b) => buffRow(buffs.boostOf(b), buffs.noteOf(b))).join('')));
-    if (tables.has('item')) tables.set('item', append(withIcons(withSmithNotes(tables.get('item')), this.game.pictures.icons), buffs.all.map((b) => itemRow(buffs.itemOf(b))).join('')));
+    if (tables.has('skill')) tables.set('skill', append(withSkillDrainNotes(withTalentTexts(tables.get('skill')), this.game.data), buffs.all.map((b) => buffRow(buffs.boostOf(b), buffs.noteOf(b))).join('')));
+    if (tables.has('item')) tables.set('item', append(withIcons(withGearDrainNotes(withSmithNotes(tables.get('item')), this.game.data), this.game.pictures.icons), buffs.all.map((b) => itemRow(buffs.itemOf(b))).join('')));
     const text = [...tables].map(([name, xml]) => `${xml}${name}@`).join('') + others.slice(0, closing(others)) + known.join('');
     const buffer = Buffer.from(text);
     return {

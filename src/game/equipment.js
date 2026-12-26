@@ -40,7 +40,7 @@ const SUITS = {
 };
 /** Bộ 100803 dùng thiên phú 100802-100805, bộ 100804 dùng 100812-100815, bộ 100805 dùng 100822-100825. */
 const tieredSuit = (suit) => range(Math.floor(suit / 10) * 10 + ((suit % 10) - 3) * 10 + 2, 4);
-const talentsOf = (suit) => SUITS[suit] ?? (suit > 100_000 ? tieredSuit(suit) : [suit]);
+export const talentsOf = (suit) => SUITS[suit] ?? (suit > 100_000 ? tieredSuit(suit) : [suit]);
 
 const suitCache = new WeakMap();
 /** Thông tin một bộ: tên, các món, và hiệu ứng theo số món đang mặc. null nếu trang bị không thuộc bộ nào. */

@@ -2,6 +2,8 @@ import { CHAKRA_PER_TURN, chance, damage, rollHit } from '../formulas.js';
 import { stackBadge } from './badges.js';
 import { FUNC, RESISTED_BY, SAMEHADA, SEAL_ARTS, applyRate, ignoredStats } from './buffs.js';
 import { Combatant } from './combatant.js';
+import { isDrain, onlyDrains } from './drains.js';
+import { EFFECT } from './effects.js';
 import { combine } from './traits.js';
 
 export const RED_WIN = 0;
@@ -16,20 +18,7 @@ const MARK_ROUNDS = 3; // đánh dấu của Sasori hết hiệu lực sau chừ
 const IGNITE_ROW = 9015; // Bình Hổ Phách: "gây mất lên đến 10% HP"
 const IGNITE_MAX = 0.1;
 
-/** Loại hiệu ứng trong bảng kỹ năng. */
-export const EFFECT = {
-  HP: 1, // hồi hoặc trừ máu ngay
-  CHAKRA: 2,
-  BUFF: 3,
-  QTE: 4, // nhân sát thương khi người chơi bấm đúng nhịp
-  COMBO: 5, // đánh nhiều nhịp, bỏ qua kỹ năng bị động
-  LIFESTEAL: 6,
-  IGNORE_STAT: 7,
-  STEAL_CHAKRA: 8,
-  HP_FROM_CHAKRA: 9,
-  COUNTER: 10, // chỉ có ở kỹ năng bị động: trả lại một phần sát thương vừa chặn
-  EXPLODE: 11, // chỉ có ở kỹ năng bị động: nổ khi chết
-};
+export { EFFECT };
 /** Hồi chakra với tỉ lệ 0: phần chỉ có khi bấm đúng QTE, như kỹ năng hồi phục của Sakura. */
 export const isQteBonus = (e) => e.type === EFFECT.CHAKRA && e.value > 0 && !e.chance;
 /** Loại kỹ năng bị động. 1 và 2 đều chặn trọn một đòn. */
@@ -73,11 +62,12 @@ const createAction = (skill, poweredUp = false) => ({ skill, poweredUp, suites: 
  * việc đóng gói nằm ở encode.js.
  */
 export class Battle {
-  /** red, blue: danh sách nhẫn giả theo thứ tự ra trận. data: bảng dữ liệu (cần buffs). arts: cấm thuật của người chơi; rivalArts: cấm thuật của bên xanh khi bên đó cũng do người cầm; foeArts: khi bên đó là một đội do máy cầm. */
-  constructor({ red, blue, data, arts = [], rivalArts = null, foeArts = null, random = Math.random, maxTurns = MAX_TURNS, timeUp = DRAW }) {
+  /** red, blue: danh sách nhẫn giả theo thứ tự ra trận. data: bảng dữ liệu (cần buffs). arts: cấm thuật của người chơi; rivalArts: cấm thuật của bên xanh khi bên đó cũng do người cầm; foeArts: khi bên đó là một đội do máy cầm. drains: từng bên có rút được phần trăm máu tối đa của đối thủ không, xem drains.js. */
+  constructor({ red, blue, data, arts = [], rivalArts = null, foeArts = null, drains = { red: true, blue: true }, random = Math.random, maxTurns = MAX_TURNS, timeUp = DRAW }) {
     this.timeUp = timeUp; // kết quả khi hết số lượt mà chưa ai gục
     this.random = random;
     this.data = data;
+    this.drains = drains;
     this.teams = { red: this.#team(red, true), blue: this.#team(blue, false) };
     this.current = { red: 0, blue: 0 };
     this.controls = { red: controlOf(arts), blue: rivalArts ? controlOf(rivalArts) : foeArts && controlOf(foeArts, true) };
@@ -160,7 +150,10 @@ export class Battle {
 
   get #sides() { return Object.values(this.controls).filter(Boolean); }
 
+  #canDrain = (fighter) => this.drains[fighter.isRed ? 'red' : 'blue'];
+
   #usable(fighter, slot) {
+    if (!this.#canDrain(fighter) && onlyDrains(slot.skill, this.data.buffs)) return false; // dùng cũng chỉ phí một lượt
     return slot.readyIn === 0 && fighter.energy >= slot.skill.cost && !fighter.silenced;
   }
 
@@ -248,7 +241,7 @@ export class Battle {
     for (const b of self.all(FUNC.DAMAGE_OVER_TIME)) lose(cut(applyRate(self.rateHp, b.value), b.cap));
     if (self.poison) lose(self.rateHp * self.poison);
     self.poison = 0;
-    if (enemy.traits.auraHp) lose(self.rateHp * enemy.traits.auraHp);
+    if (enemy.traits.auraHp && this.#canDrain(enemy)) lose(self.rateHp * enemy.traits.auraHp);
     if (!self.alive) return;
 
     for (const b of self.all(FUNC.HEAL_OVER_TIME)) hp(this.#healing(self, enemy, cut(applyRate(self.maxHp, b.value), b.cap)));
@@ -364,7 +357,7 @@ export class Battle {
     const again = plan.landed && enemy.alive && self.alive && self.traits.doubleStrike && this.random() < self.traits.doubleStrike;
     if (again && !skill) this.#strike(turn, self, enemy, { ...plan, landed: 0, total: 0 });
     if (plan.landed) this.#afterAttack(turn, self, enemy, skill, again && Boolean(skill));
-    const burn = skill && self.alive ? Math.floor(skill.cost / (enemy.traits.skillBurnChakra ?? Infinity)) * enemy.traits.skillBurn : 0;
+    const burn = skill && self.alive && this.#canDrain(enemy) ? Math.floor(skill.cost / (enemy.traits.skillBurnChakra ?? Infinity)) * enemy.traits.skillBurn : 0;
     if (burn > 0) this.#changeHp(turn, self, -self.rateHp * burn);
   }
 
@@ -410,6 +403,7 @@ export class Battle {
 
   /** Mất một phần máu ở lượt sau. row: dòng buff để hiện icon. */
   #afflict(turn, target, row, value) {
+    if (!this.drains[target.isRed ? 'blue' : 'red']) return;
     const info = { icon: row, ...this.data.buffs.get(row), id: row, func: FUNC.DAMAGE_OVER_TIME, location: 1 };
     const buff = target.addBuff(info, { value, rounds: 1, chance: 0, cap: 0, effectId: 0 });
     buff.fromEnemy = true;
@@ -604,7 +598,7 @@ export class Battle {
     for (const b of enemy.all(FUNC.REFLECT)) reflected += cut(dealt * b.value, b.cap);
     if (reflected >= 1) suite.push({ red: self.isRed, kind: 'reflect', value: self.changeHp(-reflected) });
     if (enemy.traits.igniteChance && self.alive && this.random() < enemy.traits.igniteChance) this.#afflict(turn, self, IGNITE_ROW, IGNITE_MAX * this.random());
-    if (enemy.traits.toxicSkin) self.poison = enemy.traits.toxicSkin; // dù trúng bao nhiêu nhịp cũng chỉ mất một lần
+    if (enemy.traits.toxicSkin && this.#canDrain(enemy)) self.poison = enemy.traits.toxicSkin; // dù trúng bao nhiêu nhịp cũng chỉ mất một lần
     if (self.traits.markDamage) Object.assign(enemy, { marks: Math.min(self.traits.markMax, enemy.marks + 1), markedAt: this.turns });
     if (self.traits.weakenChance && this.random() < self.traits.weakenChance) {
       this.#applyBuff(turn, enemy, self, effectOf(10_011, 0.6, 2));
@@ -624,6 +618,7 @@ export class Battle {
   }
 
   #effect(turn, self, enemy, target, e, atOnce = false) {
+    if (e.type === EFFECT.HP && !this.#canDrain(self) && isDrain(e, this.data.buffs)) return;
     if (e.type === EFFECT.BUFF) this.#applyBuff(turn, target, target === self ? enemy : self, e, atOnce);
     else if (e.type === EFFECT.HP && e.value && chance(e.chance, this.random)) {
       const amount = applyRate(e.value < 0 ? target.rateHp : target.maxHp, e.value);
@@ -645,7 +640,7 @@ export class Battle {
   /** other: người đứng đối diện target. atOnce: có hiệu lực từ trước đòn đánh của lượt này, nên lượt này đã tính vào thời hạn. */
   #applyBuff(turn, target, other, e, atOnce = false) {
     const info = this.data.buffs.get(e.buff);
-    if (!info) return;
+    if (!info || (!this.#canDrain(other) && isDrain(e, this.data.buffs))) return;
     if (e.onEnemy && info.func === FUNC.STUN && target.traits.reflectControl) {
       this.#applyBuff(turn, other, target, { ...e, onEnemy: false }, atOnce);
       return;

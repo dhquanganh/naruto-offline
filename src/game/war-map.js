@@ -296,7 +296,7 @@ export class WarMap {
     const ledger = this.ledgerOf(hold.id);
     if (garrison) {
       const red = garrison.foes.map(({ data }) => ({ ...data, startHp: Math.max(1, Math.round((data.hp * ledger.state.defence) / 100)) }));
-      const battle = new Battle({ red, blue: this.game.arenaBots.fighters(bot.rank), arts: garrison.foeArts, foeArts: this.game.arenaBots.artsOf(bot.rank), data: this.game.data, random: this.random });
+      const battle = new Battle({ red, blue: this.game.arenaBots.fighters(bot.rank), arts: garrison.foeArts, foeArts: this.game.arenaBots.artsOf(bot.rank), drains: { red: false, blue: false }, data: this.game.data, random: this.random });
       if (battle.finish() !== BLUE_WIN) {
         ledger.state.defence = Math.max(1, Math.round((1 - battle.redLoss) * 100));
         ledger.save();

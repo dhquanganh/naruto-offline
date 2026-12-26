@@ -200,6 +200,7 @@ describe('boss thế giới', () => {
     c.send(C2S.BATTLE_REQUEST, { id: 1000, drama: 0 });
     await c.expect(S2C.BATTLE_DATA);
     const { battle } = server.game.sessionOf(sql('SELECT id FROM users').get().id);
+    assert.deepEqual(battle.drains, { red: false, blue: true }, 'không rút được phần trăm máu của boss');
     const everyone = [...battle.teams.red, ...battle.teams.blue];
     for (const f of everyone) f.maxHp = 1e9; // đủ dày để boss đang nổi giận cũng không hạ được trong một đòn
     for (let i = 0; i < 400; i += 1) {

@@ -39,9 +39,10 @@ async function open(c) {
   const [wait, refreshes, fame, wantedFame, famePrice, fameMax, sweepFame, fameBought, streak] = r.ints(9);
   return { ...info, wait, refreshes, fame, wantedFame, famePrice, fameMax, sweepFame, fameBought, streak, hp: r.list(() => r.int()) };
 }
-async function fight(c, cmd, data) {
+async function fight(c, cmd, data, look = () => {}) {
   c.send(cmd, data);
   const { start } = readBattle(await c.expect(S2C.BATTLE_DATA));
+  look(server.game.players().find((s) => s.battle).battle);
   c.send(C2S.BATTLE_SKIP);
   const award = await c.json(S2C.ARENA_AWARD);
   return { start, award, ...readBattle(await c.expect(S2C.BATTLE_DATA)).result };
@@ -146,7 +147,7 @@ describe('đấu trường', () => {
 
   it('hạ người có trong bảng xếp hạng; hết máu thì không đánh được', async () => {
     const c = await player({ arena: { hp: { 1: 1 } } });
-    const { result } = await fight(c, C2S.ARENA_CHALLENGE_RANKED, { attack: 'bot-1' });
+    const { result } = await fight(c, C2S.ARENA_CHALLENGE_RANKED, { attack: 'bot-1' }, (battle) => assert.deepEqual(battle.drains, { red: true, blue: true }, 'PvP thì rút được phần trăm máu'));
     assert.notEqual(result, 0, 'hạng nhất không dễ thế');
     assert.equal(state().hp[1], 0);
     c.send(C2S.ARENA_CHALLENGE_RANKED, { attack: 'bot-1' });

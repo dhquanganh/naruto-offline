@@ -11,6 +11,7 @@ import { S2C } from './commands.js';
 import { backgroundOf, fixRaidBackgrounds, loadMap } from './data/maps.js';
 import { ArenaBots } from './arena-bots.js';
 import { ArtLibrary } from './data/art.js';
+import { markDrains } from './battle/drains.js';
 import { loadGameData } from './data/tables.js';
 import { BOSS_PLACES } from './data/boss.js';
 import { EXPEDITION_PLACES } from './data/expeditions.js';
@@ -139,6 +140,7 @@ export class GameServer {
     ]);
     await Promise.all(data.tower.map(async (floor) => { floor.background = String(await backgroundOf(resourceDir, floor.scene)); }));
     await fixRaidBackgrounds(resourceDir, data.raids);
+    markDrains(data);
     data.zones = 0; // số bậc khu cấm địa có đủ quái trong bảng dữ liệu
     while (ZONE_MAPS.every((_, step) => data.monsters.has(zoneFoe(data.zones + 1, step)))) data.zones += 1;
     return new GameServer({ data, resourceDir, places: new Map(places), ...options });

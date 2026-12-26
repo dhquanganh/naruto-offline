@@ -126,7 +126,7 @@ export class Tower {
     }
     const { data } = session.game;
     const blue = this.#foes().map((foe, i) => ({ ...foe, battleId: ENEMY_BATTLE_ID + i, loadout: loadoutOf(foe, session.game), traits: traitsOf(foe.talents, data.talents) }));
-    const battle = new Battle({ red: session.team.battleSpecs(), blue, arts: session.team.battleArts(), data });
+    const battle = new Battle({ red: session.team.battleSpecs(), blue, arts: session.team.battleArts(), drains: { red: false, blue: true }, data });
     battle.finish();
     const won = battle.result === RED_WIN;
     const { reward, items } = won ? this.#spoils() : { reward: {}, items: [] };

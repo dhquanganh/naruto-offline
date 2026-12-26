@@ -1206,9 +1206,9 @@ export class PlayerSession {
    * Mở một trận. foes: đối thủ theo thứ tự ra trận [{ data, card, uid }], data đã có chỉ số ra trận.
    * spoils: trả về { reward, items } khi thắng; won, lost: gọi sau khi client đã nhận kết quả.
    * always: thua hay hòa cũng có spoils; red: chỉnh chỉ số từng người bên mình, trả về false thì người đó không ra trận; maxTurns, timeUp: số lượt tối đa và kết quả khi hết lượt, hết thì hòa;
-   * pvp: đấu với bot như đấu với người chơi; rival, foeArts: chủ của đội đối thủ và cấm thuật của họ, xem sideOf trong rivals.js; free: xem nhanh kết quả không tốn tiền; award: hàm viết gói phần thưởng; foes có ready thì data đã đủ thanh kỹ năng và thiên phú.
+   * pvp: đấu với bot như đấu với người chơi; rival, foeArts: chủ của đội đối thủ và cấm thuật của họ, xem sideOf trong rivals.js; drains: hai đội có rút được phần trăm máu của nhau không (quái và boss thì lúc nào cũng được); free: xem nhanh kết quả không tốn tiền; award: hàm viết gói phần thưởng; foes có ready thì data đã đủ thanh kỹ năng và thiên phú.
    */
-  fight({ foes, background, spoils, won, lost = () => {}, always = false, free = false, pvp = false, rival = null, foeArts = null, red = (spec) => spec, maxTurns, timeUp, award = msg.award }) {
+  fight({ foes, background, spoils, won, lost = () => {}, always = false, free = false, pvp = false, drains = pvp, rival = null, foeArts = null, red = (spec) => spec, maxTurns, timeUp, award = msg.award }) {
     if (this.battle) return;
     if (this.team.boosts.expire()) this.#boostsChanged();
     const blue = foes.map(({ data, card, uid, ready }, i) => {
@@ -1223,7 +1223,7 @@ export class PlayerSession {
         badges: talentBadges(data.talents, this.game.data),
       };
     });
-    this.battle = new Battle({ red: this.team.battleSpecs({ pvp }).map(red).filter(Boolean), blue, arts: this.team.battleArts(), foeArts, data: this.game.data, maxTurns, timeUp });
+    this.battle = new Battle({ red: this.team.battleSpecs({ pvp }).map(red).filter(Boolean), blue, arts: this.team.battleArts(), foeArts, drains: { red: drains, blue: drains || !rival }, data: this.game.data, maxTurns, timeUp });
     Object.assign(this.battle, { rival, spoils, won, lost, always, free, award });
     for (const size of [2, 3]) if (this.battle.teams.red.length >= size) this.achievements?.best(`squad:${size}`, 1);
     const { id, name, level } = this.character;

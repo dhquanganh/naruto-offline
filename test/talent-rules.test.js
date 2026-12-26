@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { BattleEffects } from '../src/game/art/battle-effects.js';
 import { Battle, HEAL_EFFECT } from '../src/game/battle/battle.js';
+import { markDrains } from '../src/game/battle/drains.js';
 import { combine, traitsOf } from '../src/game/battle/traits.js';
 
 const FUNCS = { 26: 29, 30: 33, 80: 10_101, 101: 1103, 10_001: 10_001, 10_002: 10_003, 10_011: 14, 10_038: 46, 10_048: 10_001, 10_051: 10_100, 10_060: 1002, 30_000: 10_104, 30_001: 10_103, 100_028: 31 };
@@ -16,7 +17,8 @@ const self = (own, team = {}) => ({ traits: { self: own, team } });
 const effect = (type, more) => ({ type, buff: 0, value: 0, rounds: 1, chance: 10_000, onEnemy: false, cap: 0, proc: 0, effectId: 0, ...more });
 const skill = (effects, more = {}) => ({ skill: { id: 7, name: 'Chiêu', icon: 1, tips: '', action: 51, hurtAction: 0, hurtEffect: 0, distance: 0, castDistance: 0, cooldown: 1, cost: 0, power: 1, effects, ...more } });
 /** Đỏ đánh trước. random mặc định 0.5: mọi tỉ lệ từ 50% trở xuống đều trượt. */
-const duel = (red = {}, blue = {}, { random = () => 0.5, arts = [] } = {}) => new Battle({
+const duel = (red = {}, blue = {}, { random = () => 0.5, arts = [], drains } = {}) => new Battle({
+  drains,
   red: [red].flat().map((f, i) => ({ ...BASE, battleId: i + 1, speed: 200, ...f })), blue: [blue].flat().map((f, i) => ({ ...BASE, battleId: 1001 + i, ...f })), data, arts, random,
 });
 const kinds = (turn) => turn.action.suites.flat().map((f) => f.kind);
@@ -346,5 +348,61 @@ describe('hoạt ảnh trong trận', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('rút phần trăm máu chỉ có tác dụng trong PvP', () => {
+  const PVE = { drains: { red: false, blue: true } };
+  const bleed = effect(3, { buff: 10_002, value: 0.1, rounds: 2, onEnemy: true });
+  /** Máu bên xanh mất sau chừng ấy lượt, bên đỏ mở màn bằng kỹ năng. */
+  const lost = (b, count = 6) => { b.queueSkill(0); for (let i = 0; i < count && b.result === null; i += 1) b.nextTurn(); return HP - b.blue.hp; };
+  const calm = { attack: [0, 0, 0] };
+
+  it('chảy máu của chiêu: đấu với người thì mất máu, đánh quái thì không, sát thương của chiêu vẫn đủ', () => {
+    const red = { loadout: [skill([bleed, effect(3, { buff: 10_001, onEnemy: true })], { cooldown: 9 })] };
+    const [pvp, pve] = [duel(red, calm), duel(red, calm, PVE)].map((b) => { const turn = cast(b); return { hit: dealt(turn), buffs: turn.end.filter((f) => f.kind === 'buffAdd').map((f) => f.buff.id), ticks: b.nextTurn().ticks }; });
+    assert.deepEqual(pvp.buffs, [10_002, 10_001]);
+    assert.deepEqual(pvp.ticks, [{ type: 'hp', value: -HP / 10 }]);
+    assert.deepEqual([pve.buffs, pve.ticks, pve.hit], [[10_001], [], pvp.hit], 'choáng vẫn dính, chỉ bỏ chảy máu');
+  });
+
+  it('quái và boss vẫn rút được máu của người chơi', () => {
+    const b = duel(calm, { ...calm, loadout: [skill([bleed], { cooldown: 9, power: 0.0001 })] }, PVE);
+    for (let i = 0; i < 3; i += 1) b.nextTurn();
+    assert.ok(b.red.hp <= HP * 0.9);
+  });
+
+  it('chiêu trừ thẳng phần trăm máu: đánh quái thì không giết ngay được, và không phí lượt vào chiêu chỉ có mỗi việc đó', () => {
+    const kill = effect(1, { value: -1, onEnemy: true });
+    assert.equal(lost(duel({ loadout: [skill([kill])] }, calm), 1), HP);
+    assert.ok(lost(duel({ loadout: [skill([kill])] }, calm, PVE), 1) < HP / 100);
+
+    const curse = { loadout: [skill([effect(1, { value: -0.3, onEnemy: true }), effect(1, { value: -0.15 })], { power: 0 })] };
+    const pvp = duel(curse, calm);
+    const pve = duel(curse, calm, PVE);
+    for (const b of [pvp, pve]) cast(b);
+    assert.deepEqual([pvp.blue.hp, pvp.red.hp], [HP * 0.7, HP * 0.85]);
+    assert.ok(pve.blue.hp < HP, 'đánh thường thay cho chiêu');
+    assert.equal(pve.red.hp, HP, 'không tự mất máu vô ích');
+  });
+
+  it('thiên phú và đồ đỏ rút máu cũng vậy', () => {
+    const weak = { attack: [10, 0, 0], loadout: [skill([], { power: 0.0001 })] };
+    const victim = { ...calm, chakra: 1000, loadout: [skill([], { cost: 60, power: 0.0001 })] };
+    for (const traits of [{ auraHp: 0.03 }, { toxicSkin: 0.06 }, { skillBurn: 0.01, skillBurnChakra: 30 }, { venoms: [{ row: 9014, value: 0.05 }] }, { igniteChance: 1 }]) {
+      const drained = (options) => lost(duel({ ...weak, ...self(traits) }, { ...victim, attack: [10, 0, 0] }, options));
+      assert.ok(drained() >= HP * 0.01, JSON.stringify(traits));
+      assert.ok(drained(PVE) < HP * 0.001, JSON.stringify(traits));
+    }
+  });
+
+  it('mô tả của chiêu có rút máu được ghi thêm đúng một lần', () => {
+    const { skill: draining } = skill([bleed]);
+    const { skill: other } = skill([effect(1, { value: 0.5 }), effect(1, { value: -0.1 })]);
+    const table = { skills: new Map([[1, draining], [2, other]]), buffs };
+    markDrains(table);
+    markDrains(table);
+    assert.equal(draining.tips.split('trong PvP').length, 2);
+    assert.equal(other.tips, '');
   });
 });

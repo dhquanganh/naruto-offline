@@ -190,7 +190,7 @@ export class NinjaWar {
   #fight(point, side, done, pvp = false) {
     const { session } = this;
     session.fight({
-      ...side, pvp, background: BACKGROUNDS[point.village - 1],
+      ...side, pvp, drains: false, background: BACKGROUNDS[point.village - 1],
       spoils: () => ({ reward: session.battleSpoils({ level: point.level }), items: [] }),
       won: (battle) => { done(battle, true); this.#update(point); },
       lost: (battle) => { done(battle, false); this.#update(point); },
