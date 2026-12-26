@@ -18,9 +18,10 @@ const equipProps = ({ item, level = 0 }) =>
   item.props.map((p) => ({ type: p.type, base: propAt(p, 0), count: propAt(p, level), nc: propAt(p, level + 1) }));
 
 /** Giống PlayerBuff.ParseBuff. left: số giây còn lại. */
-const boostObject = (b, left = b.seconds) => ({
-  id: b.id, icon: b.icon, ip: b.location, m: 0, magic: 0, type: b.timing, time: left, dbc: true, at: b.scope, cm: b.clearing,
-  ep: b.effects.map((e) => ({ t: e.type, c: e.value })), t: b.kind, level: b.level, isshow: true, af: 0, afn: '', name: b.name, tips: '',
+/** effect, shown: hình trên đầu nhân vật và có đang hiện không. Client chỉ cho chọn những bùa có hình. */
+const boostObject = (b, left = b.seconds, { effect = 0, shown = false } = {}) => ({
+  id: b.id, icon: b.icon, ip: b.location, m: effect, magic: 0, type: b.timing, time: left, dbc: true, at: b.scope, cm: b.clearing,
+  ep: b.effects.map((e) => ({ t: e.type, c: e.value })), t: b.kind, level: b.level, isshow: shown, af: 0, afn: '', name: b.name, tips: '',
 });
 
 /** Client vẽ viền lấp lánh theo số này. Chỉ trang bị mới có, đúng màu phẩm của nó; món khác gửi màu trắng để không lấp lánh. */
@@ -137,7 +138,8 @@ export function createItemWriter(data) {
     refined: withGuid(S2C.REFINED),
     refineSaved: (entry, saved) => [S2C.REFINE_SAVED, new BinaryWriter().str(guidOf(entry)).int(saved ? 1 : 0).end()],
     /** active: [{ boost, left }]. */
-    boosts: (active) => [S2C.BUFF_LIST, { buffs: active.map(({ boost, left }) => boostObject(boost, left)) }],
+    /** active: xem Insignia.list. */
+    boosts: (active) => [S2C.BUFF_LIST, { buffs: active.map(({ boost, left, effect, shown }) => boostObject(boost, left, { effect, shown })) }],
 
     /** Mở bảng rèn. base: món đang có hoặc món mẫu; client tự tìm lại món của người chơi. */
     forge: (entry, base) => {

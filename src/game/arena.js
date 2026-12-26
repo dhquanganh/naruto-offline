@@ -92,6 +92,8 @@ export class Arena {
     Object.assign(this.state, { points, fights: Math.max(1, this.state.fights) });
     this.#save();
   }
+  /** Danh hiệu là một bùa trong bảng của game, null nếu chưa có. */
+  get titleBoost() { return (this.#hasJoined && this.#boost(this.#titleId)) || null; }
   get titleName() { return this.#hasJoined ? this.#titleName(this.#titleId) : ''; }
 
   status = () => ({ arenaPoints: this.state.points, arenaRank: this.rank });
@@ -362,6 +364,7 @@ export class Arena {
     session.story?.happened('arena');
     session.sendProgress();
     if (!before.joined || before.title !== this.#titleId) {
+      session.boostsChanged(); // danh hiệu nằm chung với các bùa đang có
       session.notifyLater('Danh hiệu Đấu trường', `${change > 0 ? 'Bạn đã giành được danh hiệu' : 'Danh hiệu của bạn đổi thành'} ${this.#titleName(this.#titleId)}.`);
     }
     this.send();

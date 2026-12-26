@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMedal } from '../game/art/insignia-art.js';
 import { TWINS } from '../game/data/art.js';
 import { PET_SKILL_DRAWINGS, itemIcons, petSkillIcons, renameClass, sameHero, skillIcons } from '../game/art/substitutes.js';
 
@@ -23,6 +24,7 @@ const BUST = '99003'; // ảnh nửa người trong hội thoại
 /** Ảnh đầu của một nhân vật có ba cỡ cùng định dạng; cache thường chỉ có một hai cỡ. Thiếu cỡ nào thì thử lần lượt các cỡ kia. */
 const HEAD_SIZES = { 99000: [99005, 99004], 99002: [99004], 99004: [99005, 99000], 99005: [99000, 99004] };
 
+const INSIGNIA = /^(\/[\w-]+\/Resource)\/effects\/buff\/(\d{1,6})\/\2\.swf$/;
 const CRYSTAL_ART = /^(\/[\w-]+\/Resource\/ui\/dialog\/baoshi)\/([1-9])\/\2\.swf$/;
 
 /** Những file dùng thay cho một hình không có. */
@@ -47,9 +49,24 @@ const fresh = (res) => res.set('Cache-Control', 'no-store');
  * Người chơi chỉ có những hình mà launcher từng tải về, nên hay thiếu icon của các cấp kỹ năng cao và chân dung
  * của hệ phái chưa chơi, icon của trang bị chưa gặp, hai file chiến đấu của vài nhân vật (dựng lại từ hình bản đồ). Đứng sau phần file tĩnh: thiếu hình nào thì trả hình gần giống nhất.
  */
-export function missingArt(gameFilesDir, { art, icons, portraits, data, buffs, pictures } = {}) {
+export function missingArt(gameFilesDir, { art, icons, portraits, data, buffs, pictures, insigniaArt } = {}) {
   const petSkills = new Map([...(data?.pets.skills.values() ?? [])].map((s) => [s.icon, PET_SKILL_DRAWINGS[s.prop.type]]));
   const boosts = new Set([...(data?.boosts?.values() ?? [])].map((b) => String(b.icon)));
+  /** Hình thay cho một icon vật phẩm không có trong thư mục dir của game, null nếu không có gì hợp. */
+  const drawIcon = (dir, id) => {
+    const custom = buffs?.picture(id) ?? pictures?.picture(id);
+    if (custom) return custom;
+    const drawing = path.join(DRAWN_ICONS, `${SHARED_DRAWING.test(id) ? 210_641 : id}.png`);
+    if (existsSync(drawing)) return readFileSync(drawing);
+    const source = icons?.forGame(id);
+    if (source?.drawing) return readFileSync(path.join(DRAWN_ICONS, `${source.drawing}.png`));
+    if (source?.appr) return portraits.icon(source.appr);
+    return source?.icon && source.icon !== id ? readFileSync(path.join(dir, `${source.icon}.png`)) : null;
+  };
+  const drawBoost = (dir, icon) => {
+    const own = path.join(dir, `${icon}.png`);
+    return existsSync(own) ? readFileSync(own) : drawIcon(dir, icon) ?? readFileSync(path.join(DRAWN_ICONS, 'boost.png'));
+  };
   return (req, res, next) => {
     if (req.method !== 'GET') return next();
     const battle = BATTLE_ART.exec(req.path);
@@ -70,14 +87,12 @@ export function missingArt(gameFilesDir, { art, icons, portraits, data, buffs, p
       return near ? fresh(res).type('swf').send(renameClass(readFileSync(file(near)), `skill${near}`, `skill${crystal}`)) : next();
     }
     const [, itemDir, wanted] = ITEM_ICON.exec(req.path) ?? [];
-    const custom = wanted && (buffs?.picture(Number(wanted)) ?? pictures?.picture(Number(wanted)));
-    if (custom) return fresh(res).type('png').send(custom);
-    const icon = SHARED_DRAWING.test(wanted) ? '210641' : wanted;
-    if (icon && existsSync(path.join(DRAWN_ICONS, `${icon}.png`))) return fresh(res).sendFile(`${icon}.png`, { root: DRAWN_ICONS });
-    const source = wanted && icons?.forGame(Number(wanted));
-    if (source?.drawing) return fresh(res).sendFile(`${source.drawing}.png`, { root: DRAWN_ICONS });
-    if (source?.appr) return fresh(res).type('png').send(portraits.icon(source.appr));
-    if (source?.icon && source.icon !== Number(wanted)) return fresh(res).sendFile(`${itemDir}/${source.icon}.png`, { root: gameFilesDir });
+    const icon = wanted && drawIcon(path.join(gameFilesDir, itemDir), Number(wanted));
+    if (icon) return fresh(res).type('png').send(icon);
+    const [, resources, effect] = INSIGNIA.exec(req.path) ?? [];
+    const boost = isMedal(Number(effect)) && [...data.boosts.values()].find((b) => b.effect === Number(effect));
+    const medal = boost && insigniaArt?.medal(drawBoost(path.join(gameFilesDir, resources, 'icon'), boost.icon));
+    if (medal) return fresh(res).type('swf').send(medal);
     const found = substitutes(req.path).find((file) => existsSync(path.join(gameFilesDir, file)));
     if (found) return fresh(res).sendFile(found, { root: gameFilesDir });
     const [, , npc, size] = PORTRAIT.exec(req.path) ?? [];

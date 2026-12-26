@@ -12,6 +12,8 @@ const STORE = 'customBuffs';
 /** Mã của buff, của món đồ và của hình đi kèm. Bảng gốc không dùng khoảng này. */
 export const FIRST_BUFF = 880_001;
 export const MOST_BUFFS = 200;
+/** Buff tự tạo cũng chọn làm huy chương được. Bảng gốc không có hình huy chương nào từ mã này. */
+const [FIRST_MEDAL, MEDALS] = [39_000, 1000];
 export const MOST_EFFECTS = 10; // client chỉ đọc chừng này dòng
 export const LONGEST = 3650 * 86_400; // mười năm, dài hơn thì chọn vĩnh viễn
 const TEMPORARY = 1;
@@ -59,7 +61,7 @@ export class CustomBuffs {
 
   #iconOf = ({ id, picture }) => picture.icon ?? id;
   boostOf = (buff) => ({
-    id: buff.id, name: `<font color="${COLORS[buff.color]}">${escapeHtml(buff.name)}</font>`, icon: this.#iconOf(buff), location: 0, kind: buff.id, level: 1,
+    id: buff.id, name: `<font color="${COLORS[buff.color]}">${escapeHtml(buff.name)}</font>`, icon: this.#iconOf(buff), location: 0, effect: FIRST_MEDAL + ((buff.id - FIRST_BUFF) % MEDALS), kind: buff.id, level: 1,
     timing: buff.forever ? PERMANENT : TEMPORARY, seconds: buff.forever ? LONGEST : buff.seconds, clearing: 0, scope: 0,
     effects: buff.effects.map(({ type, percent, value }) => ({ type, value: percent ? value / 100 : value })), retired: Boolean(buff.retired),
   });

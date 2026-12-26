@@ -68,6 +68,8 @@ Lấy từ file game của bạn: tên, số cửa, danh sách đối thủ, c�
 | Nông trại | *Social* > *Farm* |
 | Ngọc, cường hóa, kỹ năng, linh thú, bát môn, ràng buộc | hàng dưới cùng; từ cấp 80 gom vào nút *Ability* |
 
+**Danh hiệu và huy chương trên đầu nhân vật:** bấm nút bánh răng cạnh bản đồ nhỏ. *Name set* chọn danh hiệu (hàng chữ trên đầu), *Badge set* chọn huy chương (đồng xu cạnh tên), rồi bấm nút **bên phải** để lưu; nút bên trái trả mọi thứ về mặc định, tức là không hiện gì. Danh sách gồm những bùa đang dùng có hình, danh hiệu Đấu trường, và mọi buff tự tạo ở trang quản lý (hiện thành huy chương). Người khác trong làng cũng thấy. Mười bốn danh hiệu chưa có hình trong cache nên không hiện trong danh sách, bù hình xong thì tự có.
+
 **Icon trong trận:** hàng trên cùng là bùa đang dùng. Các hàng dưới là thiên phú đang bật, đồ đỏ, huyết kế, và buff hay debuff do kỹ năng gây ra. Rê chuột để xem tên, tác dụng và số hiệp; con số trên icon là số lần cộng dồn. Thiên phú chỉ cộng chỉ số và vài thanh kiếm (Kubikiribocho, Kabutowari, Kiba, Hiramekarei) không có icon vì bảng của game không có dòng nào cho chúng.
 
 ## Tiền, VIP và tinh lực

@@ -134,7 +134,13 @@ export const readObject = whole((r) => {
   const [, , status] = r.ints(3);
   if (o.type === 1) {
     r.bool();
-    r.list(() => { throw new Error('chưa hỗ trợ bùa'); });
+    o.buffs = r.list(() => {
+      const [id, kind, icon, , m] = r.ints(9);
+      r.bool();
+      r.ints(2);
+      r.str();
+      return { id, kind, icon, m, effects: r.list(() => [r.int(), r.float()]), shown: r.bool() };
+    });
     Object.assign(o, { busy: status === 1, level: r.int(), pet: r.bool() ? { name: r.str(), ids: r.ints(3) } : null });
     r.str();
     r.int();

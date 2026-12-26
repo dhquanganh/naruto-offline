@@ -3,6 +3,7 @@ import path from 'node:path';
 import * as teamModel from '../models/team.model.js';
 import * as characterService from '../services/character.service.js';
 import { FrameReader, encodeFrame } from './codec.js';
+import { InsigniaArt } from './art/insignia-art.js';
 import { Portraits } from './art/portraits.js';
 import { Icons, buildCatalog } from './catalog.js';
 import { S2C } from './commands.js';
@@ -84,6 +85,7 @@ export class GameServer {
   constructor({ data, resourceDir, places, allowedHosts, onUnknown = () => {}, clock = Date.now }) {
     this.data = data;
     this.clock = clock;
+    this.insigniaArt = new InsigniaArt(resourceDir);
     this.art = new ArtLibrary(resourceDir, [...data.pets.kinds.values()].map(([row]) => row.appr));
     this.portraits = new Portraits(resourceDir);
     this.recruitable = new Recruitable(data, this.art);

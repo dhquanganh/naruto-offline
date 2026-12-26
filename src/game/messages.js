@@ -198,9 +198,13 @@ export const npcDialog = (npc, tell, options) => [
   { id: npc.uid, tell, options: options.map((row) => [row].flat().map((o) => `<${o.label}/${o.command}>`).join('   ')).join('<br>') },
 ];
 
-/** Một người chơi trên bản đồ. player: { name, level, appr, pet, busy }. */
-function playerObject(uid, { name, level, appr, pet, busy = false }, at) {
-  const w = sceneObject(uid, name, TYPE_PLAYER, at, appr, Number(busy)).bool(false).ints(0, level).bool(Boolean(pet));
+/** Danh hiệu hay huy chương đang hiện trên đầu, giống SceneObjectAppearSrvPtl của client. */
+const writeInsignia = (w, { boost: b, left, effect }) =>
+  w.ints(b.id, b.kind, b.icon, b.location, effect, b.level, b.timing, left, b.clearing).bool(false).ints(b.scope, 0).str('').list([], () => {}).bool(true);
+
+/** Một người chơi trên bản đồ. player: { name, level, appr, pet, busy, insignia }. */
+function playerObject(uid, { name, level, appr, pet, busy = false, insignia = [] }, at) {
+  const w = sceneObject(uid, name, TYPE_PLAYER, at, appr, Number(busy)).bool(false).list(insignia, writeInsignia).int(level).bool(Boolean(pet));
   if (pet) w.str(pet.name).ints(pet.appr, pet.id ?? 0, pet.level ?? 0);
   return w.str('').int(0).end();
 }

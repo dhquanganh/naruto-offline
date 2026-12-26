@@ -48,7 +48,7 @@ export class Boosts {
   list = () => this.active.map((b) => ({ boost: this.data.get(b.id), left: Math.min(SECONDS_MAX, Math.max(0, Math.round((b.endsAt - this.now()) / 1000))) }));
 
   send() {
-    this.session.send(this.session.game.itemMsg.boosts(this.list()));
+    this.session.send(this.session.game.itemMsg.boosts(this.session.insignia?.list() ?? this.list()));
   }
 
   /** Dùng một bùa. Trả về lý do nếu không dùng được. force: thay cả bùa mạnh hơn. */

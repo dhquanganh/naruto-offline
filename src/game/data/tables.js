@@ -260,6 +260,7 @@ const parseBoost = (r) => ({
   name: r.名称,
   icon: num(r.Icon),
   location: num(r.Icon显示位置),
+  effect: num(r.特效编号), // hình danh hiệu hay huy chương trên đầu nhân vật, xem insignia.js
   kind: num(r.类型), // cùng loại thì thay thế nhau
   level: num(r.等级),
   timing: num(r.持续类型),

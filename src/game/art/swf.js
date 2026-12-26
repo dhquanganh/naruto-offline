@@ -98,12 +98,20 @@ const sizeOf = (...values) => 1 + Math.max(...values.map((v) => 32 - Math.clz32(
 const TWIPS = 20;
 const SMOOTH_BITMAP = 0x41;
 
-/** Một hình chữ nhật mang ảnh bitmap. place: { x, y, angle }, gốc tọa độ là chân nhân vật, x và y là góc trái trên của ảnh. */
-export function bitmapShape(id, bitmapId, { width, height }, { x, y, dx = 0, dy = 0, angle = 0 }) {
+const ROUND_SIDES = 32;
+/** Đa giác nhiều cạnh nội tiếp khung ảnh, nhìn như hình tròn. */
+const circle = (x, y, width, height) => Array.from({ length: ROUND_SIDES }, (_, i) => {
+  const turn = (2 * Math.PI * i) / ROUND_SIDES;
+  return [x + (width / 2) * (1 + Math.cos(turn)), y + (height / 2) * (1 + Math.sin(turn))];
+});
+
+/** Một hình mang ảnh bitmap, chữ nhật hoặc tròn (round). place: { x, y, angle }, gốc tọa độ là chân nhân vật, x và y là góc trái trên của ảnh. */
+export function bitmapShape(id, bitmapId, { width, height }, { x, y, dx = 0, dy = 0, angle = 0, round = false }) {
   const cos = Math.cos((angle * Math.PI) / 180);
   const sin = Math.sin((angle * Math.PI) / 180);
   const at = (px, py) => [Math.round((px * cos - py * sin + dx) * TWIPS), Math.round((px * sin + py * cos + dy) * TWIPS)];
-  const corners = [at(x, y), at(x + width, y), at(x + width, y + height), at(x, y + height)];
+  const origin = at(x, y);
+  const corners = (round ? circle(x, y, width, height) : [[x, y], [x + width, y], [x + width, y + height], [x, y + height]]).map(([px, py]) => at(px, py));
   const xs = corners.map((c) => c[0]);
   const ys = corners.map((c) => c[1]);
 
@@ -120,8 +128,9 @@ export function bitmapShape(id, bitmapId, { width, height }, { x, y, dx = 0, dy 
     const size = sizeOf(...pair);
     matrix.unsigned(1, 1).unsigned(size, 5).signed(pair[0], size).signed(pair[1], size);
   }
+  const originSize = sizeOf(...origin);
+  matrix.unsigned(originSize, 5).signed(origin[0], originSize).signed(origin[1], originSize);
   const moveSize = sizeOf(...corners[0]);
-  matrix.unsigned(moveSize, 5).signed(corners[0][0], moveSize).signed(corners[0][1], moveSize);
 
   const path = new BitWriter().unsigned(1, 4).unsigned(0, 4); // số bit cho kiểu tô và kiểu nét
   path.unsigned(0b000101, 6).unsigned(moveSize, 5).signed(corners[0][0], moveSize).signed(corners[0][1], moveSize).unsigned(1, 1);

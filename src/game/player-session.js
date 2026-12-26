@@ -61,6 +61,7 @@ import { Bookmark, HolidayLogin } from './events/login.js';
 import { SecretRealm } from './events/realm.js';
 import { ART_SCROLL } from './skill-book.js';
 import { Smith } from './smith.js';
+import { Insignia } from './insignia.js';
 import { Slot } from './events/slot.js';
 import { VipThanks } from './events/thanks.js';
 import { GuildDesk } from './guild/desk.js';
@@ -377,6 +378,7 @@ export class PlayerSession {
     [C2S.TO_STORE]: (data) => this.team?.inventory.toStore(data),
     [C2S.FROM_STORE]: (data) => this.team?.inventory.fromStore(data),
     [C2S.CLEAR_BOOST]: this.#clearBoost,
+    [C2S.SHOW_INSIGNIA]: (data) => this.insignia?.choose(data),
     [C2S.FORGE]: (data) => this.workshop?.forge(data),
     [C2S.OPEN_SHOP]: (data) => this.shop?.open(data),
     [C2S.SHOP_TAB_ENDED]: (data) => this.shop?.tabEnded(data),
@@ -414,6 +416,7 @@ export class PlayerSession {
     this.escort = null;
     this.achievements = null;
     this.battleTest = null;
+    this.insignia = null;
     this.smith = null;
     this.tower = null;
     this.farm = null;
@@ -634,6 +637,7 @@ export class PlayerSession {
     this.farm = new Farm(this);
     this.achievements = new Achievements(this);
     this.battleTest = new BattleTest(this);
+    this.insignia = new Insignia(this);
     this.smith = new Smith(this);
     const clock = { now: () => this.game.clock() };
     this.slot = new Slot(this);
@@ -698,7 +702,7 @@ export class PlayerSession {
     this.pets?.send();
     this.bonds?.send();
     this.kekkei?.send();
-    this.shownLook = JSON.stringify(this.appearance);
+    this.shownLook = this.#lookKey;
     this.shownLevel = this.character.level;
   }
 
@@ -723,6 +727,7 @@ export class PlayerSession {
     this.#showMonsters(this.#sparringPartners(place));
     if (key === TOWN) this.expeditions?.send();
     this.send(msg.selfObject(PLAYER_UID, this.appearance, this.position));
+    this.team?.boosts.send(); // client chỉ gắn được danh hiệu và huy chương khi nhân vật đã đứng trên bản đồ
     for (const n of this.npcs.values()) this.#showNpc(n);
     for (const m of this.monsters.values()) this.send(msg.monsterAppear(m));
     this.story?.placeEntered(place);
@@ -1017,16 +1022,22 @@ export class PlayerSession {
 
   /** Những gì người khác thấy trên bản đồ. */
   get appearance() {
-    return { appr: this.look, pet: this.pets?.follower ?? this.team?.boosts.pet };
+    return { appr: this.look, pet: this.pets?.follower ?? this.team?.boosts.pet, insignia: this.insignia?.shown ?? [] };
   }
 
   /** Báo hình mới nếu hình biến thân hoặc thú đi theo vừa đổi. */
   appearanceMayChange() {
-    if (JSON.stringify(this.appearance) !== this.shownLook) this.lookChanged();
+    if (this.#lookKey !== this.shownLook) this.lookChanged();
+  }
+
+  /** Thời gian còn lại của bùa trôi liên tục, nên không tính vào. */
+  get #lookKey() {
+    const { insignia, ...rest } = this.appearance;
+    return JSON.stringify({ ...rest, insignia: insignia.map((i) => i.effect) });
   }
 
   lookChanged() {
-    this.shownLook = JSON.stringify(this.appearance);
+    this.shownLook = this.#lookKey;
     const { name, level } = this.character;
     this.send(msg.playerChanged(PLAYER_UID, { name, level, ...this.appearance }, this.position));
     this.game.crowd.changed(this);
