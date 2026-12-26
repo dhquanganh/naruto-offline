@@ -33,6 +33,7 @@ import { Festival } from './festival.js';
 import { Foster } from './foster.js';
 import { Friends } from './friends.js';
 import { Funds } from './funds.js';
+import { Fusion } from './fusion.js';
 import { Gates } from './gates.js';
 import { Gestures } from './gestures.js';
 import { Guide } from './guide.js';
@@ -231,7 +232,7 @@ export class PlayerSession {
     [C2S.ARENA_STREAK]: (data) => this.arena?.claimStreak(data),
     [C2S.INCOME_CLAIM]: (data) => this.incomes?.claim(data),
     [C2S.INCOMES]: () => this.incomes?.send(),
-    [C2S.PEAK_OPEN]: (data) => this.team && this.game.peaks.open(this, data),
+    [C2S.PEAK_OPEN]: (data) => ('p' in data ? this.fusion?.move(data) : this.team && this.game.peaks.open(this, data)),
     [C2S.PEAK_CLAIM]: (data) => this.team && this.game.peaks.claim(this, data),
     [C2S.SLOT_INFO]: () => this.slot?.send(),
     [C2S.SLOT_START]: (data) => this.slot?.start(data),
@@ -395,6 +396,10 @@ export class PlayerSession {
     [C2S.EMBED_GEM]: (data) => this.workshop?.embed(data),
     [C2S.REMOVE_GEM]: (data) => this.workshop?.remove(data),
     [C2S.MERGE_GEM]: (data) => this.workshop?.merge(data),
+    [C2S.FUSION_OPEN]: () => this.fusion?.send(),
+    [C2S.FUSION_PUT]: (data) => this.fusion?.put(data),
+    [C2S.FUSION_TAKE]: (data) => this.fusion?.take(data),
+    [C2S.FUSE]: () => this.fusion?.fuse(),
   };
 
   #battle = null;
@@ -665,6 +670,7 @@ export class PlayerSession {
     const { inventory, pay } = this.team;
     this.shop = new Shop({ session: this, inventory, pay });
     this.workshop = new Workshop({ session: this, inventory, pay, changed: (entry) => this.#gearChanged(entry.wearer) });
+    this.fusion = new Fusion({ session: this, inventory, pay });
     this.story.campaign.sendWorld();
     this.#sendRole(this.team);
     const atPrologue = !this.townPosition && !this.story.log.states.size && this.character.level === 1;

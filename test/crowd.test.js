@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { TOWN } from '../src/game/data/world.js';
-import { Reader, readBattle, readObject } from './game-client.js';
+import { Reader, readBattle, readObject, readSystemMessage } from './game-client.js';
 import { cell, last, lastJson, newPlayer, reloadWith, server, session, settle, toTraining, wait } from './game-player.js';
 
 const players = (c, from = 0) => c.history.slice(from).filter((m) => m.cmd === S2C.OBJECT_APPEAR).map((m) => readObject(m.body)).filter((o) => o.type === 1);
@@ -18,6 +18,7 @@ async function pair(level) {
 }
 const status = (c) => { const r = last(c, S2C.DUEL_STATUS); return r && [r.int(), r.str()]; };
 const uidOf = (c, name) => players(c).findLast((p) => p.name === name).uid;
+const lastWarning = (c) => readSystemMessage(c.history.findLast((m) => m.cmd === S2C.SYSTEM_MESSAGE).body).index;
 
 describe('nhìn thấy nhau', () => {
   it('cùng ở trong làng thì thấy nhau, thấy nhau đi lại, và biến mất khi rời đi', async () => {
@@ -111,7 +112,7 @@ describe('đấu tập', () => {
     await settle(b);
     await settle(a);
     assert.equal(status(a)[0], 3);
-    assert.equal(lastJson(a, S2C.SYSTEM_MESSAGE).index, 667, 'câu "đã từ chối" trong bảng của game');
+    assert.equal(lastWarning(a), 667, 'câu "đã từ chối" trong bảng của game');
     assert.equal(session().battle, null);
   });
 
@@ -173,7 +174,7 @@ describe('đấu tập', () => {
     const again = await grown(a, 'naruto', 20);
     again.send(C2S.DUEL_ASK, { cancelOrApply: 1, sceneid: 12345 });
     await settle(again);
-    assert.equal(lastJson(again, S2C.SYSTEM_MESSAGE).index, 664);
+    assert.equal(lastWarning(again), 664);
     assert.equal(status(again), undefined);
   });
 });

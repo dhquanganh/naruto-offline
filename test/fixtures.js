@@ -50,7 +50,7 @@ const card = (编号, 武将) => xml('材料', { 编号, 道具名: `Thẻ ${编
 const equip = (编号, slot, extra) =>
   xml('装备表', {
     编号, 道具名: `Trang bị ${编号}`, Icon编号: 编号, 颜色: 1, 装备品质: 1, 道具类型: slot, 使用等级: 1, 出售类型: -2, 道具价格: 100, 随机品质: '0|5|8|12|15|20', 强化品质等级: 3,
-    属性类型1: slot ? 15 : 45, 属性值1: 100, 成长值1: 5, 属性类型2: 0, 属性值2: 0, 成长值2: 0, 属性类型3: 0, 套装编号: 0, 洗炼消耗: '-2|20000', 镶嵌位: 2, 可叠加上限: 1, ...extra,
+    属性类型1: slot ? 15 : 45, 属性值1: 100, 成长值1: 5, 属性类型2: 0, 属性值2: 0, 成长值2: 0, 属性类型3: 0, 套装编号: 0, 洗炼消耗: '-2|20000', 镶嵌位: 2, 可叠加上限: 1, 装备合成消耗: 250, ...extra,
   });
 const gem = (编号, 类型, 级别, prop) =>
   xml('宝石', { 编号, 道具名: `Ngọc ${编号}`, 名字颜色: 2, 类型, Icon编号: 编号, 级别, 需求等级: 级别 === 1 ? 1 : 20, 消耗价格: 500, 属性1: prop, 数值1: 50 * 级别, 出售类型: -2, 道具价格: 1000, 可叠加上限: 999 });
@@ -164,7 +164,8 @@ const TABLES = {
     xml('碎片', { 编号: PET_SHARD, 名字颜色: 1, 道具名: 'Tinh linh', Icon编号: 30002, 出售类型: -2, 道具价格: 10, 合成装备ID: 295034, 可叠加上限: 5 }),
     xml('碎片', { 编号: SHARD, 名字颜色: 1, 道具名: 'Mảnh', Icon编号: 30002, 出售类型: -2, 道具价格: 10, 合成装备ID: SHARD_PRODUCT, 可叠加上限: 4 }),
   ],
-  vip: [vipPerk(0, [10, 500, 1000, 2000]), vipPerk(25, [4, 5]), vipPerk(2, [0, 500]), vipPerk(4, [1, 1]), vipPerk(5, [1, 2, 4]), vipPerk(6, [2, 4]), vipPerk(31, [0, 0, 0, 0, 1]), vipPerk(18, [1, 3]), vipPerk(7, [5]), vipPerk(40, [1]), vipPerk(41, [1]), vipPerk(42, [0, 0, 0, 1]), vipPerk(43, [0, 0, 0, 1]), vipPerk(20, [1]), vipPerk(19, [0, 1]), vipPerk(36, [0, 1]), vipPerk(32, [3])],
+  synthetic: [xml('装备合成', { base: SWORD, level1: SWORD, level2: 100102, level3: SET[0], level4: 100104, level5: 100105, end: 100105 })],
+  vip: [vipPerk(0, [10, 500, 1000, 2000]), vipPerk(45, [80, 80, 80, 80, 100]), vipPerk(25, [4, 5]), vipPerk(2, [0, 500]), vipPerk(4, [1, 1]), vipPerk(5, [1, 2, 4]), vipPerk(6, [2, 4]), vipPerk(31, [0, 0, 0, 0, 1]), vipPerk(18, [1, 3]), vipPerk(7, [5]), vipPerk(40, [1]), vipPerk(41, [1]), vipPerk(42, [0, 0, 0, 1]), vipPerk(43, [0, 0, 0, 1]), vipPerk(20, [1]), vipPerk(19, [0, 1]), vipPerk(36, [0, 1]), vipPerk(32, [3])],
   apprnew: [
     ...[['levelB', 1], ['levelSS', 5]].map(([name, needlevel], i) => xml('catalog', { index: i + 1, name, needlevel })),
     ...[10, 41, 100].map((exp, i) => xml('exp', { level: i + 1, exp, att1: 3, num1: i * 1000, att2: 7, num2: i * 100, att3: 9, num3: 0, att4: 11, num4: 0, att5: 13, num5: 0 })),

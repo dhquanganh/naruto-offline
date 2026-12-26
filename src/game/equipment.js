@@ -18,13 +18,18 @@ export const propAt = (prop, level) => Math.round(prop.base + prop.growth * leve
 /** ƯỚC LƯỢNG: bảng dữ liệu chỉ có hệ số theo bậc trang bị, không có giá bạc. */
 export const strengthenCost = ({ costFactor }, level) => Math.round(75 * (level + 1) * Math.sqrt(costFactor / 3));
 
+/** Tổng số bạc đã bỏ ra để cường hóa tới cấp này. */
+export function strengthenSpent(item, level) {
+  let spent = 0;
+  for (let i = 0; i < level; i += 1) spent += strengthenCost(item, i);
+  return spent;
+}
+
 const REFUND = 0.6;
 const RESALE = 0.8; // theo ghi chú trong bảng vật phẩm
 /** Giá bán một món cho cửa hàng, kèm lại một phần bạc đã cường hóa. */
 export function resalePrice(item, level = 0) {
-  let spent = 0;
-  for (let i = 0; i < level; i += 1) spent += strengthenCost(item, i);
-  return Math.max(1, Math.floor(item.price * RESALE)) + Math.floor(spent * REFUND);
+  return Math.max(1, Math.floor(item.price * RESALE)) + Math.floor(strengthenSpent(item, level) * REFUND);
 }
 
 // ---- Bộ trang bị ----

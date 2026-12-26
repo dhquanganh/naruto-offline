@@ -6,9 +6,11 @@ import { BAG_SIZE, STORE_SIZE, guidOf, idOfGuid } from './item-messages.js';
 
 const SIZE = { bag: BAG_SIZE, store: STORE_SIZE };
 const SOLD_MAX = 20;
+/** Món đang nằm trên lò ghép vẫn lưu là ở trong túi, nên thoát game giữa chừng thì nó tự về túi. */
+const saved = (entry) => (entry.place === 'bench' ? { ...entry, place: 'bag', pos: -1 } : entry);
 
 /**
- * Túi, kho và đồ đang mặc của một người chơi. Mỗi món là
+ * Túi, kho, lò ghép (bench) và đồ đang mặc của một người chơi. Mỗi món là
  * { id, item, count, place, wearer, pos, level, quality, refined, gems }.
  * Client tự dời vật phẩm sau mỗi thông báo, nên ở đây phải chọn ô trống giống hệt client: ô đầu tiên.
  */
@@ -47,10 +49,10 @@ export class Inventory {
 
   /** Client tính cả đồ trong kho khi kiểm tra điều kiện. */
   #stacks = (itemId) => [...this.in('bag'), ...this.in('store')].filter((e) => e.item.id === itemId);
+  /** Số ô còn trống. Món trên lò ghép vẫn giữ một ô trong túi, để lúc nào cũng có chỗ mà về. */
+  #free = (place) => SIZE[place] - this.in(place).length - (place === 'bag' ? this.in('bench').length : 0);
   /** Số ô còn trống trong túi và kho. */
-  get room() {
-    return ['bag', 'store'].reduce((sum, place) => sum + SIZE[place] - this.in(place).length, 0);
-  }
+  get room() { return this.#free('bag') + this.#free('store'); }
 
   /** Còn chứa được bao nhiêu món này, kể cả vào những chồng đang có. */
   spaceFor = (item) => this.room * item.maxStack + this.#stacks(item.id).reduce((sum, e) => sum + Math.max(0, item.maxStack - e.count), 0);
@@ -62,7 +64,7 @@ export class Inventory {
     for (let pos = 0; pos < SIZE[place]; pos += 1) if (!taken.has(pos)) return pos;
     return -1;
   }
-  get freeSlots() { return BAG_SIZE - this.in('bag').length; }
+  get freeSlots() { return this.#free('bag'); }
   get bagFull() { return this.freeSlots <= 0; }
 
   send() {
@@ -74,9 +76,12 @@ export class Inventory {
 
   /** Lưu một món đã sửa và báo cho client. */
   changed(entry) {
-    this.store.update(entry);
-    this.session.send(this.msg.changed(entry));
+    this.#save(entry);
+    if (entry.place !== 'bench') this.session.send(this.msg.changed(entry));
+    else for (const m of [this.msg.removed(entry), this.msg.added(entry)]) this.session.send(m); // client không biết sửa món trên lò
   }
+
+  #save = (entry) => this.store.update(saved(entry));
 
   #place(entry, place) {
     Object.assign(entry, { place, wearer: 0, pos: -1 });
@@ -86,10 +91,13 @@ export class Inventory {
 
   /** Trả về món vừa tạo, null nếu hết chỗ. */
   #create(item, count, extra) {
-    const place = ['bag', 'store'].find((p) => this.#freePos(p) >= 0);
-    if (!place) return null;
-    const entry = { count, place, wearer: 0, pos: this.#freePos(place), level: 0, quality: 0, refined: null, gems: [], ...extra, item };
-    entry.id = this.store.insert(this.characterId, { ...entry, itemId: item.id });
+    const place = ['bag', 'store'].find((p) => this.#free(p) > 0);
+    return place ? this.#createAt(place, this.#freePos(place), item, count, extra) : null;
+  }
+
+  #createAt(place, pos, item, count, extra) {
+    const entry = { count, place, wearer: 0, pos, level: 0, quality: 0, refined: null, gems: [], ...extra, item };
+    entry.id = this.store.insert(this.characterId, { ...saved(entry), itemId: item.id });
     this.#entries.set(entry.id, entry);
     this.session.send(this.msg.added(entry));
     return entry;
@@ -180,10 +188,28 @@ export class Inventory {
   fromStore = ({ guid }) => this.#transfer(guid, 'store', 'bag');
   #transfer(guid, from, to) {
     const entry = this.find(guid, from);
-    if (!entry || this.#freePos(to) < 0) return;
+    if (!entry || this.#free(to) <= 0) return;
     this.#place(entry, to);
     this.session.send(this.msg.moved(entry, { place: from }, { place: to }));
   }
+
+  // ---- Lò ghép, xem fusion.js ----
+
+  /** Món đang nằm ở ô đó, nếu có, về túi trước: client cũng làm theo thứ tự này. */
+  toBench(entry, pos) {
+    const old = this.in('bench').find((e) => e.pos === pos);
+    if (old) this.fromBench(old);
+    this.session.send(this.msg.moved(entry, { place: 'bag' }, { place: 'bench', pos }));
+    Object.assign(entry, { place: 'bench', pos });
+    this.#save(entry);
+  }
+
+  fromBench(entry) {
+    this.session.send(this.msg.moved(entry, { place: 'bench' }, { place: 'bag' }));
+    this.#place(entry, 'bag');
+  }
+
+  addToBench = (item, pos, extra) => this.#createAt('bench', pos, item, 1, extra);
 
   // ---- Mặc và tháo ----
 

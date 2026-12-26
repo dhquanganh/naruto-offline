@@ -177,6 +177,12 @@ Trang *Sự kiện* của Cửa hàng, giống bản gốc: 24 sự kiện nối
   Phần làm đối thủ mất phần trăm máu của Sợi Chỉ Vàng và Bình Hổ Phách chỉ có tác dụng trong PvP. Mặc đủ bộ thì cộng thêm máu, chakra và công như các bộ khác.
 - **Cường hóa** (*Enhance*): tốn bạc, luôn thành công, tối đa bằng cấp nhân vật. Nút bên phải cường hóa một mạch tới khi hết bạc hoặc chạm trần.
 - **Tẩy luyện:** trang thứ hai của bảng Cường hóa, mở từ cấp 40. Quay lại phẩm chất C đến SSS, xem kết quả rồi mới chọn giữ hay bỏ.
+- **Hợp thành trang bị** (nút *Synthesize* ở menu chính, từ cấp 20): năm món cùng phẩm chất ghép thành một món cao hơn một phẩm.
+  - Mở túi rồi kéo món muốn nâng vào lò trước, nó nằm ở ô giữa. Bấm *Trang Bị* để tự xếp bốn món cùng phẩm trong túi, rồi bấm *Syntetis*. Bấm đúp vào món trên lò để lấy về túi.
+  - Năm món phải cùng phẩm, lệch món ở giữa không quá 20 cấp và đã tháo hết ngọc. Nâng được từ trắng lên xanh lá, xanh dương, tím rồi vàng. Đồ theo bộ đời cũ và đồ đỏ không nâng được.
+  - Tỉ lệ thành công 80%, từ VIP 4 là 100%. Hụt thì mất bạc và bốn món xung quanh, món ở giữa còn nguyên.
+  - Bạc đã cường hóa các món dùng để ghép được hoàn lại đủ. Món mới có phẩm chất tẩy luyện bằng hoặc tốt hơn món cũ.
+  - Rèn đồ đỏ từ công thức thì bấm đúp vào công thức trong túi, bảng rèn tự mở.
 - **Ngọc** (*Gem*): khảm vào trang bị, tháo ra không mất. Ba viên cùng loại ghép thành một viên cấp cao hơn.
 - **Cửa hàng** (*Shop*): trang bị thường mua bằng bạc, hàng hiếm bằng uy danh, ngọc và rương bằng nguyên bảo hoặc phiếu, thẻ ninja bằng số thẻ. Đồ vừa bán nằm ở trang *Chuộc lại* cho tới khi thoát game.
 - **Rèn:** mua công thức ở trang *Công thức*, bấm đúp để mở bảng rèn. Cần món gốc và nguyên liệu; trả thêm nguyên bảo thì giữ được cấp cường hóa và phẩm chất.

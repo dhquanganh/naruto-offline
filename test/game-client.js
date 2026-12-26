@@ -286,6 +286,11 @@ export const readElites = whole((r) => {
 export const readEliteSweep = whole((r) => ({
   id: r.int(), left: r.int(), seconds: r.int(), round: r.int(), next: { id: r.int(), left: r.int(), name: r.str() },
 }));
+/** Câu báo ngắn hoặc thư, theo SystemNoticePtl. */
+export const readSystemMessage = whole((r) => {
+  const [type, index] = [r.int(), r.int(), r.int()];
+  return { type, index, param: r.list(() => r.str()), items: r.list(() => readItem(r)) };
+});
 export const readGuidItem = whole((r) => ({ guid: r.str(), item: readItem(r) }));
 /** Giống ReqShowRecipeItemUISrvPtl. */
 export const readForge = whole((r) => {

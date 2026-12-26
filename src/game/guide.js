@@ -6,6 +6,7 @@ import { MAIN_FIGHTER_ID as MAIN, openedUis } from './messages.js';
 const FEATURE = 'guide';
 const EBISU = 5029; // đồng đội đầu tiên; client dạy xếp đúng người này vào vị trí 3
 const TEACH_EBISU = 3;
+const WHITE_FAN = 2; // vũ khí trắng cấp 20; bài dạy ghép tự đưa đúng món này vào lò
 /** Mở sẵn từ đầu: túi, nhân vật, nhiệm vụ, bản đồ, cửa hàng, quà... */
 const FROM_START = [
   UI.PACKET, UI.ROLE, UI.TASK, UI.STORE, UI.SHOP, UI.WORLD_MAP, UI.CHAPTER, UI.CHAPTER_RANK, UI.SWEEP, UI.CHEST, UI.CLOCK, UI.LEAF_WAR, UI.LOGIN_WEEK, UI.ONLINE_GIFT,
@@ -14,6 +15,7 @@ const FROM_START = [
 /**
  * Các hệ thống mở dần, cấp lấy từ Sổ tay Mộc Diệp của game (nhóm baodian trong notice.xml). also: những bảng mở kèm.
  * ends: bước hướng dẫn cuối cùng [bảng, số thứ tự] trong xinshou.xml, xong thì mới giới thiệu hệ thống kế tiếp. quiet: client không có hình giới thiệu, nên mở luôn, có câu thì hiện câu đó.
+ * gift: [mã món, số lượng] mà bài hướng dẫn trong bảng cần tới.
  */
 export const UNLOCKS = [
   { ui: UI.RECRUIT, level: 5, also: [UI.CLUB] },
@@ -24,6 +26,7 @@ export const UNLOCKS = [
   { ui: UI.FORTUNE_CAT, level: 18 },
   { ui: UI.ACTIVITY, level: 19, ends: [UI.ACTIVITY, 1] },
   { ui: UI.SKILL, level: 20, also: [UI.GESTURE], ends: [UI.GESTURE, 1] },
+  { ui: UI.FUSION, level: 20, gift: [WHITE_FAN, 5], quiet: 'Hợp thành trang bị: năm món cùng phẩm chất ghép thành một món cao hơn một phẩm. Mở trong menu chính, có sẵn năm Quạt Hoa trong túi để ghép thử.' },
   { ui: UI.ARENA, level: 22, ends: [UI.ARENA, 1] },
   { ui: UI.ELITE, level: 25, ends: [UI.ELITE, 1] },
   { ui: UI.TRANSFORM, level: 26, ends: [UI.TRANSFORM, 1] },
@@ -99,6 +102,8 @@ export class Guide {
       this.#save();
     });
     this.send();
+    const gifts = now.filter((u) => u.gift).map(({ gift: [id, count] }) => ({ item: this.session.game.data.items.get(id), count }));
+    if (gifts.length) this.session.reward({}, gifts);
     if (due.length > AT_ONCE) return;
     for (const { quiet } of now) if (typeof quiet === 'string') this.session.notify('Mở khóa hệ thống mới', quiet);
     if (!next) return;

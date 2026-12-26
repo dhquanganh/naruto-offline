@@ -57,16 +57,16 @@ export class GameMaster {
     const { ninjas } = this.game.data;
     const hero = ninjas.get(c.heroId);
     const { inventory } = team;
-    const items = ['bag', 'store', 'worn'].flatMap((place) =>
+    const items = ['bag', 'bench', 'store', 'worn'].flatMap((place) => // đồ trên lò ghép tính là ở trong túi
       inventory.in(place).sort((a, b) => a.pos - b.pos)
-        .map((e) => ({ id: e.id, itemId: e.item.id, count: e.count, place, wearer: e.wearer, level: e.level, quality: e.quality, gems: e.gems })));
+        .map((e) => ({ id: e.id, itemId: e.item.id, count: e.count, place: place === 'bench' ? 'bag' : place, wearer: e.wearer, level: e.level, quality: e.quality, gems: e.gems })));
     const skills = (kind) => team.book.entries[kind].map((e) => ({ level: e.level, ...this.#skillFace(kind, e, hero, team.book) }));
     const log = new QuestLog(c.id, questModel);
     return {
       name: c.name, sex: c.sex, school: hero.school, appr: hero.appr, level: c.level, exp: c.exp, expToNext: expToNext(c.level),
       gold: c.gold, silver: c.silver, arcana: c.arcana, fame: c.fame, cards: c.cards, gift: c.gift, vigour: c.vigour, vip: session.wallet.vip.level, vipExp: c.vipExp, createdAt: c.createdAt,
       items,
-      room: { bag: [inventory.in('bag').length, BAG_SIZE], store: [inventory.in('store').length, STORE_SIZE] },
+      room: { bag: [BAG_SIZE - inventory.freeSlots, BAG_SIZE], store: [inventory.in('store').length, STORE_SIZE] },
       ninjas: [...team.owned],
       formation: team.formation,
       skills: skills('skill'),
@@ -187,7 +187,7 @@ export class GameMaster {
     if (wearer) this.#mayWear(team, entry.item, wearer);
     else if (team.inventory.bagFull) refuse(409, 'BAG_FULL', 'Túi đang đầy, hãy xóa bớt một món trước');
     if (entry.place === 'worn') team.inventory.takeOff(entry);
-    if (wearer && !team.inventory.dress(entry, wearer)) refuse(409, 'IN_STORE', 'Món này đang ở trong kho, hãy chuyển sang túi trước');
+    if (wearer && !team.inventory.dress(entry, wearer)) refuse(409, 'IN_STORE', 'Món này đang ở trong kho hoặc trên lò ghép, hãy chuyển về túi trước');
     team.refresh();
   }
 

@@ -4,14 +4,14 @@ import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { GUARD_TIMES, PATHS, SHIPS } from '../src/game/data/escort.js';
 import * as featureModel from '../src/models/feature.model.js';
-import { readBattle } from './game-client.js';
+import { readBattle, readSystemMessage } from './game-client.js';
 import { at, give, last, lastJson, newPlayer, reloadWith, saved, server, session, settle, wait } from './game-player.js';
 
 const EVENING = new Date(2026, 11, 16, 21, 5).getTime();
 const grown = (c, name, columns = {}) =>
   reloadWith(c, name, (id) => { for (const [key, value] of Object.entries({ level: 60, ...columns })) sql(`UPDATE characters SET ${key} = ? WHERE id = ?`).run(value, id); });
 const stateOf = (name, feature) => featureModel.list(saved(name).id).get(feature);
-const letters = (c) => c.history.filter((m) => m.cmd === S2C.SYSTEM_MESSAGE).map((m) => JSON.parse(m.body.toString())).filter((m) => m.type === 4);
+const letters = (c) => c.history.filter((m) => m.cmd === S2C.SYSTEM_MESSAGE).map((m) => readSystemMessage(m.body)).filter((m) => m.type === 4);
 const leave = async (c, name) => { await c.close(); while (session(name)) await wait(10); };
 /** Vào trận rồi xem nhanh kết quả. Trả về { start, won }. */
 async function fight(c, cmd, data) {

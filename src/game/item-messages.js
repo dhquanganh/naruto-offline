@@ -9,7 +9,7 @@ export const STORE_SIZE = 162;
 const BOUGHT_SLOTS = 72;
 
 /** Mã nơi chứa của client. */
-const PLACE_CODE = { bag: 0, worn: 2, store: 4 };
+const PLACE_CODE = { bag: 0, worn: 2, store: 4, bench: 6 };
 
 export const guidOf = (entry) => (entry.id ? `item-${entry.id}` : '');
 export const idOfGuid = (guid) => (/^item-\d+$/.test(guid) ? Number(guid.slice(5)) : 0);
@@ -130,6 +130,10 @@ export function createItemWriter(data) {
       S2C.ITEM_SWAPPED,
       { guid1: guidOf(entry), ft: PLACE_CODE.bag, fg: 0, fp: entry.pos, guid2: guidOf(replaced), tt: PLACE_CODE.worn, tg: wearer, tp: entry.item.slot },
     ],
+    /** Những món đang nằm trên lò ghép. */
+    bench: (entries, size) => [S2C.BENCH, new BinaryWriter().int(size).list(entries, writeItem).end()],
+    fused: (done) => [S2C.FUSED, new BinaryWriter().bool(done).end()],
+
     equipFailed: () => [S2C.EQUIP_RESULT, { suc: false }],
     unequipFailed: () => [S2C.UNEQUIP_RESULT, { suc: false }],
 

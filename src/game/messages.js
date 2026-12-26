@@ -290,7 +290,8 @@ export const updateTask = ({ quest, progress, goal }) => [
 
 export const playDrama = (id) => [S2C.PLAY_DRAMA, { dId: id, fa: false }];
 const [WARNING, LETTER] = [1, 4];
-const systemMessage = (type) => (index, ...param) => [S2C.SYSTEM_MESSAGE, { type, index, param: param.map(String) }];
+/** Client có hai cách đọc gói này, một JSON đời cũ và một nhị phân; nó dùng cách nhị phân. */
+const systemMessage = (type) => (index, ...params) => [S2C.SYSTEM_MESSAGE, new BinaryWriter().ints(type, index, 0).list(params, (w, p) => w.str(p)).int(0).end()];
 /** Dòng cảnh báo ngắn tự tắt, và thư hiện thành biểu tượng ở mép dưới màn hình. Câu chữ nằm trong bảng của game, chọn theo index. */
 export const warning = systemMessage(WARNING);
 export const letter = systemMessage(LETTER);

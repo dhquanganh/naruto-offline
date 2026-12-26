@@ -27,6 +27,9 @@ const RELOAD_TEXT = 'Game cần tải lại, bấm nút bên dưới để vào 
 const escape = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('@', '&#64;');
 const record = (tag, fields) => `<${tag}>${Object.entries(fields).map(([key, value]) => `<${key}>${escape(value)}</${key}>`).join('')}</${tag}>`;
 
+const closing = (xml) => xml.lastIndexOf('</');
+const append = (xml, rows) => xml.slice(0, closing(xml)) + rows + xml.slice(closing(xml));
+
 // ---- Ghép file nén: phần chung nén một lần, phần riêng của từng người nén sau rồi nối vào ----
 
 const ADLER = 65_521;
@@ -113,6 +116,19 @@ const withStatLabels = (notice) => Object.entries(STAT_LABELS).reduce((text, [in
 const RANK_NOTICE = 32_120;
 const withRankLabel = (notice) => notice.replace(new RegExp(`(<UiTips>\\s*<index>${RANK_NOTICE}</index>(?:(?!</UiTips>)[\\s\\S])*?<notice>)[^<]*`), '$1Hạng |param1|');
 
+/** Lò ghép trang bị: bảng hướng dẫn thiếu nửa sau, câu báo lệch cấp dịch ngược nghĩa, còn câu báo đồ đời cũ thì không có. Luật ở fusion.js. */
+const FUSION_HELP = [
+  '<font face="Tahoma" color="#00FF00">Quy tắc hợp thành</font>', '1. Năm trang bị cùng phẩm chất, lệch nhau không quá 20 cấp, đã tháo hết ngọc.',
+  '2. Món ở ô giữa được nâng lên một phẩm. Phẩm vàng là cao nhất.', '3. Số bạc đã cường hóa được hoàn lại đủ.',
+  '4. Hụt thì mất bạc và bốn món xung quanh, món ở giữa còn nguyên.', '5. Từ VIP 4 không bao giờ hụt.',
+].join('<br>');
+const FUSION_WARNINGS = { 36_485: 'Trang bị lệch nhau quá 20 cấp<br>không hợp thành được' };
+const OLD_GEAR = record('warning', { index: 6487, icon: 5, notice: '<font face="Tahoma" color="#FF3030">Trang bị này không hợp thành được</font>' });
+const withFusionTexts = (notice) => append(Object.entries(FUSION_WARNINGS).reduce(
+  (text, [index, words]) => text.replace(new RegExp(`(<warning>\\s*<index>${index}</index>(?:(?!</warning>)[\\s\\S])*?<notice>)[^<]*`), `$1${escape(`<font face="Tahoma" color="#FF3030">${words}</font>`)}`),
+  notice.replace(/(<UiTips>\s*<index>32197<\/index>\s*<notice>)[^<]*/, `$1${escape(FUSION_HELP)}`),
+), OLD_GEAR);
+
 /**
  * Vài câu mô tả thiên phú bị dịch lẫn tên chỉ số hoặc tối nghĩa. Luật trong trận theo mã chức năng của game (battle/traits.js) nên chữ phải khớp với luật.
  * [mã thiên phú, các dòng buff hiện trong trận, chữ cũ (null là thay cả câu), chữ mới].
@@ -149,9 +165,6 @@ const withLords = (xml, game) => xml.replace(/(<restricted id="(\d+)" appr=")\d+
   const lord = Number(id) <= game.data.zones && lordOf(game, Number(id));
   return lord ? head + lord.record.appr : row;
 });
-
-const closing = (xml) => xml.lastIndexOf('</');
-const append = (xml, rows) => xml.slice(0, closing(xml)) + rows + xml.slice(closing(xml));
 
 /** Ghi mã icon mới cho những món được đổi hình, xem item-pictures.js. icons: Map mã món -> mã icon. */
 const withIcons = (xml, icons) => (icons.size ? xml.replace(/(<编号>(\d+)<\/编号>(?:(?!<编号>)[\s\S])*?<Icon编号>)[^<]*/g, (row, head, id) => (icons.has(Number(id)) ? `${head}${icons.get(Number(id))}` : row)) : xml);
@@ -202,7 +215,7 @@ export class Dictionary {
     tables.delete('zhaomu');
     // Bài dạy xếp Ebisu vào đội gắn với một nhiệm vụ của server gốc, bỏ đi thì client mới chịu diễn.
     if (tables.has('xinshou')) tables.set('xinshou', tables.get('xinshou').replace('task="4022"', ''));
-    if (tables.has('notice')) tables.set('notice', [this.#withReloadText, withDiceRules, withStatLabels, withRankLabel, withPlayerButtons, withOkLabel, this.#withEventNumbers].reduce((text, patch) => patch(text), tables.get('notice')));
+    if (tables.has('notice')) tables.set('notice', [this.#withReloadText, withDiceRules, withStatLabels, withRankLabel, withPlayerButtons, withOkLabel, withFusionTexts, this.#withEventNumbers].reduce((text, patch) => patch(text), tables.get('notice')));
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     if (tables.has('restricted')) tables.set('restricted', withLords(tables.get('restricted'), this.game));
     const { buffs } = this.game;

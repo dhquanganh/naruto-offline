@@ -225,6 +225,7 @@ const parseEquip = (r) => ({
   costFactor: num(r.强化品质等级) || 1,
   refineCost: num(r.洗炼消耗?.split('|')[1]),
   sockets: num(r.镶嵌位),
+  fuseCost: num(r.装备合成消耗), // bạc để ghép lên phẩm kế tiếp, xem fusion.js
 });
 
 /** Mảnh trang bị: gom đủ một chồng thì ghép thành trang bị. */
@@ -313,6 +314,13 @@ function parseUpgrades(xml) {
       from = to;
     }
   }
+  return next;
+}
+
+/** Ghép trang bị: mã món -> mã món cùng loại, cao hơn một phẩm. */
+function parseFusions(xml) {
+  const next = new Map();
+  for (const r of records(xml, '装备合成')) numbered(r, 'level', 5).map(num).reduce((from, to) => (from && to && next.set(from, to), to));
   return next;
 }
 
@@ -431,6 +439,7 @@ export function parseGameData(tables) {
     talents: byId(skill, 'talent', parseTalent),
     recruits: byId(recruit, 'zhaomu', parseRecruit),
     upgrades: parseUpgrades(recruit),
+    fusions: parseFusions(tables.get('synthetic') ?? ''),
     vip: parseVip(table('vip')),
     activities: [...records(table('huoyuedu'), 'huoyuedu')].map(parseActivity),
     tower: [...records(table('losttower'), 'Sheet1')].map(parseFloor),
