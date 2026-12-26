@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { gearBadges, talentBadges } from '../src/game/battle/badges.js';
 import { Battle } from '../src/game/battle/battle.js';
+import { traitDrains } from '../src/game/battle/drains.js';
 import { encodeStart, encodeTurn } from '../src/game/battle/encode.js';
 import { suitTrait } from '../src/game/battle/traits.js';
 import { readBattle } from './game-client.js';
@@ -27,9 +28,9 @@ const fighter = (battleId, extra = {}) => ({
   crit: 0, toughness: 0, hit: 10_000, dodge: 0, block: 0, pierce: 0, lethal: 0, distance: 0, attackDistance: 0, hitEffect: 0, loadout: [], traits: {}, ...extra,
 });
 /** Bên đỏ đánh trước. roll: số ngẫu nhiên dùng cho cả trận. */
-const duel = ({ red = {}, blue = {}, roll = 0.5 } = {}) => {
+const duel = ({ red = {}, blue = {}, roll = 0.5, drains } = {}) => {
   const random = Array.isArray(roll) ? () => (roll.length > 1 ? roll.shift() : roll[0]) : () => roll;
-  return new Battle({ red: [fighter(1, { speed: 200, ...red })], blue: [fighter(1001, blue)], data, random });
+  return new Battle({ red: [fighter(1, { speed: 200, ...red })], blue: [fighter(1001, blue)], data, random, drains });
 };
 const worn = (id, extra = {}) => ({ traits: { self: gear(id), team: {} }, ...extra });
 const hit = (turn) => turn.action.suites.flat().filter((f) => f.kind === 'injured').map((f) => f.damage);
@@ -95,8 +96,8 @@ describe('đồ đỏ: mỗi món một luật riêng', () => {
     assert.deepEqual([heal(10_001, 1000), heal(10_001, 1e6)], [250, 25_000]);
   });
 
-  it('Sợi Chỉ Vàng và Manda: dùng kỹ năng thì lượt sau đối thủ mất 5% hoặc 2% máu, đúng một lần', () => {
-    for (const [id, share] of [[9014, 0.05], [9034, 0.02]]) {
+  it('Sợi Chỉ Vàng và Manda: dùng kỹ năng thì lượt sau đối thủ mất 5% hoặc 3% máu, đúng một lần', () => {
+    for (const [id, share] of [[9014, 0.05], [9034, 0.03]]) {
       const battle = withSkill(duel({ red: worn(id, { attack: [10, 0, 0], loadout: [{ skill: { ...SKILL, cooldown: 9 } }] }), blue: { hp: 100_000, attack: [0, 0, 0] } }));
       const first = battle.nextTurn();
       assert.ok(first.end.some((f) => f.kind === 'buffAdd' && f.buff.id === id && f.red === false), 'hiện icon trên đối thủ');
@@ -104,6 +105,16 @@ describe('đồ đỏ: mỗi món một luật riêng', () => {
       battle.nextTurn();
       assert.deepEqual(battle.nextTurn().ticks, []);
     }
+  });
+
+  it('ngoài PvP chỉ còn độc của Manda có tác dụng, và chỉ mô tả của những món kia ghi là chỉ trong PvP', () => {
+    const share = (id) => {
+      const battle = withSkill(duel({ red: worn(id, { attack: [10, 0, 0], loadout: [{ skill: { ...SKILL, cooldown: 9 } }] }), blue: { hp: 100_000, attack: [0, 0, 0] }, drains: { red: false, blue: true } }));
+      battle.nextTurn();
+      return battle.nextTurn().ticks;
+    };
+    assert.deepEqual([share(9034), share(9014)], [[{ type: 'hp', value: -3000 }], []]);
+    assert.deepEqual([9034, 9014, 9016, 9001].map((id) => traitDrains({ self: gear(id) })), [false, true, true, false]);
   });
 
   it('Bình Hổ Phách: phản 20% và có thể đốt người đánh tới 10% máu', () => {

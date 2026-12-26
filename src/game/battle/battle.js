@@ -370,7 +370,7 @@ export class Battle {
       const { buff, value } = CURSES[Math.floor(this.random() * CURSES.length)];
       this.#applyBuff(turn, self, enemy, effectOf(buff, value, 1));
     }
-    if (skill && enemy.alive) for (const { row, value } of traits.venoms ?? []) this.#afflict(turn, enemy, row, value);
+    if (skill && enemy.alive) for (const { row, value, everywhere } of traits.venoms ?? []) this.#afflict(turn, enemy, row, value, everywhere);
     if (!self.alive) return;
     if (!skill && traits.chakraOnNormal && this.#canGainChakra(self, enemy)) {
       const gained = self.changeEnergy(traits.chakraOnNormal);
@@ -401,9 +401,9 @@ export class Battle {
     this.#strike(turn, self, enemy, this.#plan(self, enemy, null, false, side));
   }
 
-  /** Mất một phần máu ở lượt sau. row: dòng buff để hiện icon. */
-  #afflict(turn, target, row, value) {
-    if (!this.drains[target.isRed ? 'blue' : 'red']) return;
+  /** Mất một phần máu ở lượt sau. row: dòng buff để hiện icon; everywhere: không phải PvP cũng có tác dụng. */
+  #afflict(turn, target, row, value, everywhere = false) {
+    if (!everywhere && !this.drains[target.isRed ? 'blue' : 'red']) return;
     const info = { icon: row, ...this.data.buffs.get(row), id: row, func: FUNC.DAMAGE_OVER_TIME, location: 1 };
     const buff = target.addBuff(info, { value, rounds: 1, chance: 0, cap: 0, effectId: 0 });
     buff.fromEnemy = true;

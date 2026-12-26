@@ -185,7 +185,7 @@ export function traitsOf(ids, talents, pvp = false) {
  * Đồ đỏ: mỗi món một luật riêng, theo mô tả của món đồ, của thiên phú và của dòng buff cùng mã. Mặc một món là có tác dụng.
  *   steals    hút máu, tính trên từng nhịp đánh: { chance, rate, cap }
  *   mends     đánh trúng thì có thể hồi một phần máu tối đa: { chance, rate }
- *   venoms    đánh trúng bằng kỹ năng thì lượt sau đối thủ mất một phần máu: { row: dòng buff để hiện icon, value }
+ *   venoms    đánh trúng bằng kỹ năng thì lượt sau đối thủ mất một phần máu: { row: dòng buff để hiện icon, value }. everywhere: có tác dụng ở mọi trận, không chỉ PvP
  */
 const WEAPONS = {
   // Bảy thanh đao của Làng Sương Mù
@@ -203,7 +203,7 @@ const WEAPONS = {
   9014: { cleanse: 0.25, venoms: [{ row: 9014, value: 0.05 }] }, // Sợi Chỉ Vàng
   9016: { reflect: 0.2, igniteChance: 0.25 }, // Bình Hổ Phách. Tỉ lệ đốt không ghi ở đâu cả: ƯỚC LƯỢNG
   // Đồ của ba linh thú
-  9034: { venoms: [{ row: 9034, value: 0.02 }] }, // Manda
+  9034: { venoms: [{ row: 9034, value: 0.03, everywhere: true }] }, // Manda: game gốc là 2%
   9040: { skillDamage: 0.15 }, // Cóc
   9046: { critDamage: 0.15 }, // Katsuyu
   // Kiếm của Kage và bản sao

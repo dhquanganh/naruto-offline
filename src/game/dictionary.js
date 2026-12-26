@@ -113,6 +113,7 @@ const TALENT_TEXTS = [
   [2018, [3018], 'kháng của', 'dẻo dai của'], [2027, [3027], 'Kháng của', 'Dẻo dai của'], [2020, [3020], 'Kháng > Tấn công của', 'Chống đỡ > Phá kích của'],
   [2005, [3005], null, 'Khi sắp trúng một đòn chí mạng, tiêu hết chakra để đỡ đòn đó và không mất HP. Cần ít nhất 50 chakra, tối đa hai lần mỗi trận.'],
   [2029, [3029], null, 'Khi đối thủ dùng kỹ năng, cứ 30 chakra tiêu hao thì mất 1% HP.'],
+  [9034, [9034], 'máu -2%', 'máu -3% (có tác dụng ở mọi trận)'],
 ];
 function withTalentTexts(xml) {
   const change = (text, tag, key, id, from, to) => text.replace(new RegExp(`(<${tag}>\\s*<${key}>${id}</${key}>(?:(?!</${tag}>)[\\s\\S])*?<tips>)([^<]*)`), (_, head, tips) => head + (from ? tips.replace(from, to) : escape(to)));
