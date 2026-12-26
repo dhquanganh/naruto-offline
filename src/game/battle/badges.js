@@ -6,6 +6,7 @@ import { traitsOf } from './traits.js';
  * lấy tên và mô tả từ đó. Cái nào bảng không có dòng (thiên phú chỉ cộng chỉ số, vài thanh kiếm) thì bản gốc cũng không hiện.
  */
 const STACK_ROWS = [100_000, 100_051]; // các dòng "Cộng dồn ..."
+const EVERY_ATTACK = 45; // dòng cộng dồn công của cả ba hệ
 const LASTS = /(?:hiệu lực|duy trì|kéo dài)[^.\d]*(\d+) lượt/i;
 
 /** Tỉ lệ khống chế, câm lặng... cũng có dòng cộng dồn riêng. */
@@ -23,6 +24,7 @@ function indexOf(buffs) {
       byIcon: Map.groupBy(real.filter((b) => !inStack(b)), (b) => b.icon),
       stacks: new Map(real.filter(inStack).flatMap((b) => {
         if (WARD_STATS[b.func]) return [[WARD_STATS[b.func], b]];
+        if (b.func === EVERY_ATTACK) return [['attack', b]];
         const effect = STAT_FUNCS.get(b.func);
         return effect?.sign === 1 && effect.stats.length === 1 ? [[effect.stats[0], b]] : [];
       })),

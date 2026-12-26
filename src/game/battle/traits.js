@@ -38,6 +38,7 @@ const PLAIN = /^([^+\d]+?)\s*\+\s*(\d+)(%?)/;
 const plainText = (tips) => tips.replace(/<br ?\/?>/gi, '\n').replace(/<[^>]*>/g, '');
 
 const REVIVE_BONUS = { reviveBonus: 0.5 };
+// attackPerRound: mỗi hiệp trôi qua thì người đang đứng trên sân tăng chừng này công, không giới hạn. Gục thì mất hết, người vào sau tính lại từ đầu.
 /** "Tất cả chỉ số trong chiến đấu +10%, không ảnh hưởng tốc độ". */
 const ALL_STATS = Object.fromEntries(['hp', 'attack', 'defense', 'specialAttack', 'specialDefense', 'crit', 'toughness', 'hit', 'dodge', 'block', 'pierce', 'lethal'].map((key) => [`${key}Rate`, 0.1]));
 const SPECIAL = {
@@ -103,7 +104,7 @@ const SPECIAL = {
   2070: { self: { startChakra: 300 }, team: { hpRate: 0.2 } },
   2071: { self: { defenseRate: 0.5, block: 5000, reflect: 0.25, enemyNoChakra: 5, resistControl: 0.5, resistSilence: 0.5, resistBleed: 0.5 } },
   2072: { self: { regenPerChakra: 100 }, pvp: { self: { thorns: 0.05 } } },
-  2073: { team: ALL_STATS, pvp: { self: { resetOdds: 0.5 } } },
+  2073: { team: { ...ALL_STATS, attackPerRound: 0.01 }, pvp: { self: { resetOdds: 0.5 } } },
   2074: { self: { regenHp: 0.07, sealArts: 3 } },
   2075: { self: { hpRate: 0.2, chakraRate: 0.2, reflectControl: true } },
   2076: { self: { lifesteal: 0.2 }, pvp: { self: { surviveNormal: true } } },

@@ -426,6 +426,28 @@ export class Battle {
     }
   }
 
+  /**
+   * Một hiệp vừa trôi qua với người còn đứng trên sân: thiên phú tăng công theo hiệp lên một nấc. Client tự đếm số lần nhận icon để ghi con số lên đó, nên mỗi
+   * nấc gửi đúng một lần. Client ghi giá trị từ 1 trở xuống thành phần trăm, trên 1 thì bỏ phần lẻ; cộng nửa đơn vị thì nấc nào cũng ra số nguyên phần trăm.
+   */
+  #standRound(turn, fighter) {
+    if (!fighter.alive || fighter.revivedAt === this.turns) return;
+    fighter.stood += 1;
+    if (!fighter.momentum) return;
+    const buff = stackBadge('attack', Math.round(fighter.momentum * 100) + 0.5, this.data);
+    if (!buff) return;
+    fighter.shown.add(buff.id);
+    turn.end.push({ red: fighter.isRed, kind: 'buffAdd', buff });
+  }
+
+  /** Chết rồi hồi sinh thì mất phần công đã cộng dồn theo hiệp. */
+  #loseMomentum(turn, fighter) {
+    fighter.stood = 0;
+    fighter.revivedAt = this.turns;
+    const buff = stackBadge('attack', 0, this.data);
+    if (buff && fighter.shown.delete(buff.id)) turn.end.push({ red: fighter.isRed, kind: 'buffRemove', id: buff.id });
+  }
+
   /** Thiên phú kiểu "cứ mỗi N lượt thì chắc chắn...", tính theo số đòn bên side đã đánh. */
   #everyFew = (side, every) => Boolean(every) && this.strikes[side] % every === 0;
 
@@ -742,8 +764,10 @@ export class Battle {
     const blueDead = !this.blue.alive;
     // Client giảm hồi chiêu sau mỗi hai lượt, hoặc khi có người gục.
     if (this.duelTurns % 2 === 0 || redDead || blueDead) {
-      this.red.tickCooldowns();
-      this.blue.tickCooldowns();
+      for (const fighter of [this.red, this.blue]) {
+        fighter.tickCooldowns();
+        this.#standRound(turn, fighter);
+      }
       for (const { arts } of this.#sides) for (const slot of arts) slot.readyIn = Math.max(0, slot.readyIn - 1);
     }
     this.#tellShortened(turn);
@@ -776,9 +800,12 @@ export class Battle {
     const { traits } = fighter;
     let hp = 0;
     let effectId = HEAL_EFFECT;
+    let died = true; // còn trụ lại với 1 máu thì chưa tính là chết
     const buff = fighter.all(FUNC.REVIVE)[0];
-    if ((isNormalKill && traits.surviveNormal) || (traits.lastStand && this.random() < traits.lastStand)) hp = 1;
-    else if (buff && chance(buff.chance + (traits.rebirthChance ?? 0) * 10_000, this.random)) {
+    if ((isNormalKill && traits.surviveNormal) || (traits.lastStand && this.random() < traits.lastStand)) {
+      hp = 1;
+      died = false;
+    } else if (buff && chance(buff.chance + (traits.rebirthChance ?? 0) * 10_000, this.random)) {
       hp = applyRate(fighter.maxHp, buff.value) + fighter.maxHp * (traits.rebirthBonus ?? 0);
       effectId = this.#triggerEffect(buff) || effectId;
       fighter.removeBuff(buff.id);
@@ -792,6 +819,7 @@ export class Battle {
       }
     }
     if (!hp) return false;
+    if (died) this.#loseMomentum(turn, fighter);
     turn.end.push({ red: fighter.isRed, kind: 'revive', value: fighter.changeHp(Math.max(1, hp * (1 + (traits.healRate ?? 0)))), effectId });
     return true;
   }

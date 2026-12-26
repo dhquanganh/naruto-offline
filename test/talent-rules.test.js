@@ -8,7 +8,7 @@ import { Battle, HEAL_EFFECT } from '../src/game/battle/battle.js';
 import { markDrains } from '../src/game/battle/drains.js';
 import { combine, traitsOf } from '../src/game/battle/traits.js';
 
-const FUNCS = { 26: 29, 30: 33, 80: 10_101, 101: 1103, 10_001: 10_001, 10_002: 10_003, 10_011: 14, 10_038: 46, 10_048: 10_001, 10_051: 10_100, 10_060: 1002, 30_000: 10_104, 30_001: 10_103, 100_028: 31 };
+const FUNCS = { 26: 29, 30: 33, 80: 10_101, 101: 1103, 10_001: 10_001, 10_002: 10_003, 10_011: 14, 10_038: 46, 10_048: 10_001, 10_051: 10_100, 10_060: 1002, 30_000: 10_104, 30_001: 10_103, 100_028: 31, 100_048: 45 };
 const buffs = new Map(Object.entries(FUNCS).map(([id, func]) => [Number(id), { id: Number(id), name: `Buff ${id}`, tips: '', icon: Number(id), location: 0, effectId: 0, func, stacks: Number(id) >= 100_000 }]));
 const data = { buffs, talents: new Map() };
 const HP = 1_000_000;
@@ -185,6 +185,54 @@ describe('luật của thiên phú trong trận', () => {
     const rates = Object.fromEntries(['hp', 'attack', 'defense', 'specialAttack', 'specialDefense', 'crit', 'hit', 'block'].map((k) => [`${k}Rate`, 0.1]));
     const { red } = duel({ ...self({}, rates), defense: [100, 100, 100], specialAttack: 100, specialDefense: 100, crit: 100, block: 100 });
     assert.deepEqual([red.maxHp, red.base.attack0, red.base.defense0, red.base.specialAttack, red.base.specialDefense, red.base.crit, red.base.hit, red.base.block, red.base.speed], [1_100_000, 1100, 110, 110, 110, 110, 11_000, 110, 200]);
+  });
+
+  describe('công tăng dần theo hiệp', () => {
+    const naruto = (more = {}) => ({ ...self({}, { attackPerRound: 0.01 }), specialAttack: 1000, ...more });
+    const attack = (f) => ['attack0', 'attack1', 'attack2', 'specialAttack'].map((key) => Math.round(f.stat(key)));
+    const same = (value) => Array(4).fill(value);
+    /** Con số hiện trên icon công, theo từng lần client nhận được. */
+    const shown = (turns, red = true) => turns.flatMap((t) => t.end).filter((e) => e.red === red && (e.buff?.id ?? e.id) === 100_048).map((e) => (e.kind === 'buffAdd' ? Math.floor(e.buff.value) : 'gỡ'));
+    const rounds = (b, count) => Array.from({ length: count * 2 }, () => b.nextTurn());
+
+    it('thiên phú của Naruto cho cả đội, ở mọi trận', () => {
+      const talents = new Map([[2073, { id: 2073, tips: '' }]]);
+      for (const pvp of [false, true]) assert.equal(traitsOf([2073], talents, pvp).team.attackPerRound, 0.01);
+    });
+
+    it('mỗi hiệp +1% mọi loại công, không giới hạn, và báo cho client mỗi hiệp một lần', () => {
+      const b = duel(naruto(), { hp: 1e12, attack: [0, 0, 0] });
+      assert.deepEqual(attack(b.red), same(1000));
+      b.nextTurn();
+      assert.deepEqual(attack(b.red), same(1000), 'chưa hết hiệp đầu');
+      const first = [b.nextTurn(), ...rounds(b, 2)];
+      assert.deepEqual([attack(b.red), shown(first)], [same(1030), [1, 2, 3]]);
+      const later = rounds(b, 117);
+      assert.deepEqual([attack(b.red), shown(later).at(-1)], [same(2200), 120], 'quá 100% vẫn tăng và vẫn ghi đúng số');
+      assert.equal(b.blue.stat('attack0'), 0);
+    });
+
+    it('hạ đối thủ thì vẫn giữ, chính mình gục thì người vào sau tính lại từ đầu', () => {
+      const b = duel([naruto({ hp: 5000 }), {}], [{ hp: 2500, attack: [0, 0, 0] }, { hp: 1e9, attack: [2000, 0, 0] }]);
+      while (b.current.blue === 0) b.nextTurn();
+      const kept = b.red.stood;
+      assert.ok(kept > 0);
+      assert.equal(b.red.stat('attack0'), 1000 * (1 + kept / 100));
+      while (b.current.red === 0) b.nextTurn();
+      assert.deepEqual([b.red.stood, attack(b.red)[0]], [0, 1000]);
+      const next = rounds(b, 2);
+      assert.deepEqual([attack(b.red)[0], shown(next)], [1020, [1, 2]], 'đồng đội cũng được tăng');
+    });
+
+    it('chết rồi hồi sinh thì mất cộng dồn, trụ lại với 1 máu thì không', () => {
+      const immortal = { passive: { id: 1, name: 'Bất Tử', kind: 4, chance: 10_000, cooldown: 9, effects: [], action: 0, distance: 0 } };
+      const reborn = duel(naruto({ hp: 2500, loadout: [immortal] }), { hp: 1e9 });
+      const turns = rounds(reborn, 3);
+      assert.deepEqual([shown(turns), reborn.red.stood], [[1, 2, 'gỡ'], 0]);
+      const steady = duel(naruto({ hp: 2500, ...self({ surviveNormal: true }, { attackPerRound: 0.01 }) }), { hp: 1e9 });
+      rounds(steady, 4);
+      assert.equal(steady.red.stood, 4);
+    });
   });
 
   it('gục vì bị phản đòn cũng tự nổ được', () => {

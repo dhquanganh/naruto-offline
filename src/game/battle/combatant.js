@@ -1,5 +1,6 @@
 import { FUNC, STAT_FUNCS, applyRate } from './buffs.js';
 
+const EVERY_ATTACK = new Set(['attack0', 'attack1', 'attack2', 'specialAttack']);
 const FOREVER = 90; // từ ngần này lượt trở lên coi như cả trận
 
 /** Một nhẫn giả hoặc quái đang trong trận: máu, chakra, hồi chiêu và các buff. */
@@ -25,6 +26,7 @@ export class Combatant {
     this.stacks = {}; // chỉ số tích lũy dần từ thiên phú
     this.gains = new Map(); // từng thiên phú loại đó -> đã tích lũy bao nhiêu
     this.arriving = []; // buff cộng dồn của đồng đội, đợi vào sân mới hiện icon
+    this.stood = 0; // đã trụ trên sân mấy hiệp, tính từ lúc vào sân hoặc từ lần hồi sinh gần nhất
     this.poison = 0; // phần máu tối đa sẽ mất ở đầu lượt tới, vì vừa đánh vào người có da độc
     this.marks = 0; // số lần bị đánh dấu, mỗi lần nhận thêm sát thương
     this.markedAt = 0; // lượt bị đánh dấu gần nhất
@@ -66,6 +68,7 @@ export class Combatant {
   stat = (key) => {
     const base = this.base[key];
     let value = base + applyRate(base, this.stacks[key] ?? 0);
+    if (EVERY_ATTACK.has(key)) value += base * this.momentum;
     for (const buff of this.buffs) {
       const effect = STAT_FUNCS.get(buff.func);
       if (effect?.stats.includes(key)) value += effect.sign * applyRate(base, buff.value);
@@ -75,6 +78,11 @@ export class Combatant {
     }
     return Math.max(0, value);
   };
+
+  /** Phần công tăng thêm nhờ trụ lâu trên sân. */
+  get momentum() {
+    return this.stood * (this.traits.attackPerRound ?? 0);
+  }
 
   /** Một thiên phú tích lũy thêm một nấc. Trả về false nếu đã tới mức tối đa. Mỗi thiên phú có mức tối đa riêng, cùng cộng vào một chỉ số thì cộng dồn với nhau. */
   gain(rule) {

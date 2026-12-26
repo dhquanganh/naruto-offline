@@ -123,7 +123,11 @@ const TALENT_TEXTS = [
   [2005, [3005], null, 'Khi sắp trúng một đòn chí mạng, tiêu hết chakra để đỡ đòn đó và không mất HP. Cần ít nhất 50 chakra, tối đa hai lần mỗi trận.'],
   [2029, [3029], null, 'Khi đối thủ dùng kỹ năng, cứ 30 chakra tiêu hao thì mất 1% HP.'],
   [9034, [9034], 'máu -2%', 'máu -3% (có tác dụng ở mọi trận)'],
+  [2073, [3069], 'Không ảnh hưởng đến tốc độ.', escape('Không ảnh hưởng đến tốc độ.<br><font color="#FFFF00">Mỗi hiệp trôi qua, toàn bộ công của toàn đội +1%, cộng dồn không giới hạn.</font><br>Gục thì mất hết cộng dồn, người vào thay tính lại từ đầu.')],
+  [null, [100_048], null, '<font color="#00FF00">Đã trụ trên sân: toàn bộ công +|attribute|%</font><br>Mỗi hiệp trôi qua tăng thêm. Gục thì mất hết.'],
 ];
+/** Dòng cộng dồn công của cả ba hệ cũng bị ghi là "Tấn Công Kỹ Năng". */
+const withStackName = (xml) => xml.replace(/(<编号>100048<\/编号>\s*<名称>)[^<]*/, '$1Cộng dồn tăng Công');
 function withTalentTexts(xml) {
   const change = (text, tag, key, id, from, to) => text.replace(new RegExp(`(<${tag}>\\s*<${key}>${id}</${key}>(?:(?!</${tag}>)[\\s\\S])*?<tips>)([^<]*)`), (_, head, tips) => head + (from ? tips.replace(from, to) : escape(to)));
   return TALENT_TEXTS.reduce((text, [talent, rows, from, to]) => rows.reduce((t, row) => change(t, 'Buff', '编号', row, from, to), talent ? change(text, 'talent', 'index', talent, from, to) : text), xml);
@@ -202,7 +206,7 @@ export class Dictionary {
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     if (tables.has('restricted')) tables.set('restricted', withLords(tables.get('restricted'), this.game));
     const { buffs } = this.game;
-    if (tables.has('skill')) tables.set('skill', append(withSkillDrainNotes(withTalentTexts(tables.get('skill')), this.game.data), buffs.all.map((b) => buffRow(buffs.boostOf(b), buffs.noteOf(b))).join('')));
+    if (tables.has('skill')) tables.set('skill', append(withSkillDrainNotes(withStackName(withTalentTexts(tables.get('skill'))), this.game.data), buffs.all.map((b) => buffRow(buffs.boostOf(b), buffs.noteOf(b))).join('')));
     if (tables.has('item')) tables.set('item', append(withIcons(withGearDrainNotes(withSmithNotes(tables.get('item')), this.game.data), this.game.pictures.icons), buffs.all.map((b) => itemRow(buffs.itemOf(b))).join('')));
     const text = [...tables].map(([name, xml]) => `${xml}${name}@`).join('') + others.slice(0, closing(others)) + known.join('');
     const buffer = Buffer.from(text);
