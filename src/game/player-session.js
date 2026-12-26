@@ -293,6 +293,7 @@ export class PlayerSession {
     [C2S.GROUP_BUY_SIGN]: () => this.groupBuy?.sign(),
     [C2S.GROUP_BUY]: () => this.groupBuy?.buy(),
     [C2S.CAMP_OPEN]: () => this.camp?.open(),
+    [C2S.CAMP_BOOK]: () => this.camp?.openBook(),
     [C2S.CAMP_RECRUIT]: (data) => this.camp?.recruit(data),
     [C2S.CAMP_COLLECT]: () => this.camp?.collect(),
     [C2S.LEAF_WAR]: () => this.leafWar?.open(),

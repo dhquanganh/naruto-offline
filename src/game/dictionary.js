@@ -105,6 +105,10 @@ const withOkLabel = (notice) => notice.replace(new RegExp(`(<index>${OK_LABEL}</
 const STAT_LABELS = { 43: 'Kỹ năng', 45: 'Công', 47: 'Thủ' };
 const withStatLabels = (notice) => Object.entries(STAT_LABELS).reduce((text, [index, label]) => text.replace(new RegExp(`(<attribute>\\s*<index>${index}</index>(?:(?!</attribute>)[\\s\\S])*?<notice>)[^<]*(</notice>)`), `$1${escape(`<font face="Tahoma" color="#00FF00">${label}</font>+`)}$2`), notice);
 
+/** Nút chọn hạng trong Sách nhẫn giả của Trại chiêu mộ: tiếng Việt viết chữ Hạng trước. */
+const RANK_NOTICE = 32_120;
+const withRankLabel = (notice) => notice.replace(new RegExp(`(<UiTips>\\s*<index>${RANK_NOTICE}</index>(?:(?!</UiTips>)[\\s\\S])*?<notice>)[^<]*`), '$1Hạng |param1|');
+
 /**
  * Vài câu mô tả thiên phú bị dịch lẫn tên chỉ số hoặc tối nghĩa. Luật trong trận theo mã chức năng của game (battle/traits.js) nên chữ phải khớp với luật.
  * [mã thiên phú, các dòng buff hiện trong trận, chữ cũ (null là thay cả câu), chữ mới].
@@ -190,7 +194,7 @@ export class Dictionary {
     tables.delete('zhaomu');
     // Bài dạy xếp Ebisu vào đội gắn với một nhiệm vụ của server gốc, bỏ đi thì client mới chịu diễn.
     if (tables.has('xinshou')) tables.set('xinshou', tables.get('xinshou').replace('task="4022"', ''));
-    if (tables.has('notice')) tables.set('notice', this.#withEventNumbers(withOkLabel(withStatLabels(withDiceRules(this.#withReloadText(tables.get('notice')))))));
+    if (tables.has('notice')) tables.set('notice', this.#withEventNumbers(withOkLabel(withRankLabel(withStatLabels(withDiceRules(this.#withReloadText(tables.get('notice'))))))));
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
     if (tables.has('restricted')) tables.set('restricted', withLords(tables.get('restricted'), this.game));
     const { buffs } = this.game;

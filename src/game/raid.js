@@ -65,6 +65,7 @@ export class HiddenRaids {
   #roll = ({ chapter, difficulty, index }, first) => [
     ...(this.session.festival?.coins(COINS.RAID + (index === chapter.difficulties[difficulty].length - 1 ? COINS.BOSS_ROUND : 0)) ?? []),
     ...this.#drops(difficulty).filter(() => first || this.random() < DROP_CHANCE),
+    ...(this.session.camp?.finds() ?? []),
   ];
 
   #fullPrize(sections, difficulty) {

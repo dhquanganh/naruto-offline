@@ -3,9 +3,14 @@ import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { BETS, BOARD, CELL_KINDS, DICE, FLOWERS, HOLIDAY_LOGIN, REALM, SLOT, THANKS, THANKS_DAYS, THING, isTextOrder } from '../src/game/data/fun.js';
+import { RGBA, encodePng } from '../src/game/art/portraits.js';
+import { buildCard, decodePng } from '../src/game/art/recruit-cards.js';
+import { CAMP_ITEM } from '../src/game/data/camp.js';
+import { RecruitCamp, seasonOf } from '../src/game/events/camp.js';
 import { isRight } from '../src/game/events/dice.js';
 import { pickCell } from '../src/game/events/realm.js';
 import { roll, scoreOf } from '../src/game/events/slot.js';
+import { ELITE_MATE, MATE, VETERAN } from './fixtures.js';
 import { Reader, readItem } from './game-client.js';
 import { at, give, last, newPlayer, reloadWith, saved, server, session, settle } from './game-player.js';
 
@@ -317,27 +322,78 @@ describe('mua chung và trại chiêu mộ', () => {
     });
   });
 
-  it('trại đổi nhẫn giả bằng cuộn, thiếu thì bù nguyên bảo và được hoàn cuộn', async () => {
+  it('trại đổi nhẫn giả bằng cuộn đỏ: ba thẻ lớn, sách nhẫn giả, thiếu cuộn thì bù nguyên bảo và được hoàn cuộn', async () => {
     let c = await newPlayer('naruto');
     c = await rich(c);
-    c.send(C2S.CAMP_OPEN);
-    await settle(c);
-    const r = last(c, S2C.CAMP_INFO);
-    r.ints(2);
-    const offers = r.list(() => r.ints(3));
-    assert.ok(offers.length >= 1 && offers.every(([, cost, noKin]) => cost > 0 && noKin > cost));
-    session().character.level = 120;
-    const [[id, cost, noKin]] = offers;
-    const ready = !server.game.data.recruits.get(id).requires.length;
-    const { gold } = saved('naruto');
-    for (let i = 0; i < 2; i += 1) c.send(C2S.CAMP_RECRUIT, { type: 1, fighterid: id });
-    c.send(C2S.CAMP_RECRUIT, { type: 1, fighterid: 999 });
-    await settle(c);
-    const spent = ready ? cost : noKin;
-    assert.deepEqual([session().team.owned.has(id), gold - session().character.gold], [true, spent]);
-    assert.deepEqual(last(c, S2C.CAMP_UPDATE).ints(2), [spent, spent / 5]);
-    for (let i = 0; i < 2; i += 1) c.send(C2S.CAMP_COLLECT);
-    await settle(c);
-    assert.equal(count(119_736), spent / 5);
+    const { settings, data } = server.game;
+    settings.save('camp', { ...settings.get('camp'), kinRate: 0.8, stars: [{ ninja: MATE, cost: 500 }, { ninja: 0, cost: 900 }, { ninja: 0, cost: 700 }], book: [{ ninja: ELITE_MATE, cost: 300 }, { ninja: VETERAN, cost: 1000 }] });
+    const listed = () => last(c, S2C.CAMP_BOOK).list((r) => r.ints(3));
+    try {
+      c.send(C2S.CAMP_OPEN);
+      c.send(C2S.CAMP_BOOK);
+      await settle(c);
+      const r = last(c, S2C.CAMP_INFO);
+      const [starts, ends] = r.ints(2);
+      assert.equal(Math.round((ends - starts) / 86_400), 14);
+      assert.deepEqual(r.list(() => r.ints(3))[0], [MATE, 500, 500], 'người không đòi đồng đội thì chỉ có một giá');
+      assert.ok(data.recruits.get(VETERAN).requires.length);
+      assert.deepEqual(listed(), [[ELITE_MATE, 300, 300], [VETERAN, 800, 1000]], 'mã, giá khi đủ đồng đội, giá trên thẻ');
+
+      session().character.level = 120;
+      give(CAMP_ITEM, 1000);
+      c.send(C2S.CAMP_RECRUIT, { type: 0, fighterid: VETERAN });
+      await settle(c);
+      assert.ok(!session().team.owned.has(VETERAN), 'chưa có đồng đội cần có thì không được giá rẻ');
+      const { gold } = saved('naruto');
+      for (let i = 0; i < 2; i += 1) c.send(C2S.CAMP_RECRUIT, { type: 1, fighterid: VETERAN });
+      c.send(C2S.CAMP_RECRUIT, { type: 1, fighterid: 999 });
+      await settle(c);
+      assert.deepEqual([session().team.owned.has(VETERAN), count(CAMP_ITEM), session().character.gold], [true, 0, gold], 'đủ cuộn thì không tốn nguyên bảo');
+
+      c.send(C2S.CAMP_RECRUIT, { type: 1, fighterid: MATE });
+      await settle(c);
+      assert.deepEqual([session().team.owned.has(MATE), gold - session().character.gold], [true, 500]);
+      assert.deepEqual(last(c, S2C.CAMP_UPDATE).ints(2), [500, 100]);
+      for (let i = 0; i < 2; i += 1) c.send(C2S.CAMP_COLLECT);
+      await settle(c);
+      assert.equal(count(CAMP_ITEM), 100);
+    } finally {
+      settings.reset('camp');
+    }
+  });
+
+  it('đợt mở kéo dài hai tuần, bắt đầu từ đợt 16-30/12/2026 của bản gốc', () => {
+    const date = (time) => { const d = new Date(time); return [d.getMonth() + 1, d.getDate()]; };
+    const of = (...when) => { const { no, starts, ends } = seasonOf(new Date(...when).getTime()); return [no, date(starts), date(ends)]; };
+    assert.deepEqual(of(2026, 11, 16), [0, [12, 16], [12, 30]]);
+    assert.deepEqual(of(2026, 11, 29, 23, 59), [0, [12, 16], [12, 30]]);
+    assert.deepEqual(of(2026, 11, 30), [1, [12, 30], [1, 13]]);
+    assert.deepEqual(of(2026, 11, 15, 12), [-1, [12, 2], [12, 16]]);
+  });
+
+  it('cuộn đỏ rơi ở ải và phó bản theo tỉ lệ, boss thế giới thì chắc chắn có, chưa đủ cấp thì không', async () => {
+    await newPlayer('naruto');
+    const camp = (level, roll) => new RecruitCamp({ character: { level }, game: server.game, features: null }, { random: () => roll });
+    const amounts = (c) => [c.finds(), c.bossGift()].map((list) => list.map(({ item, count: n }) => [item.id, n]));
+    assert.deepEqual(amounts(camp(60, 0.4)), [[[CAMP_ITEM, 180]], [[CAMP_ITEM, 1000]]]);
+    assert.deepEqual(amounts(camp(60, 0.6)), [[], [[CAMP_ITEM, 1000]]]);
+    assert.deepEqual(amounts(camp(39, 0.4)), [[], []]);
+  });
+});
+
+describe('thẻ của Sách nhẫn giả', () => {
+  it('đọc lại đúng ảnh PNG vừa ghi, và dựng thẻ giữ khung cùng chữ ghi hạng', () => {
+    const [width, height] = [40, 60];
+    const rgba = Buffer.alloc(width * height * 4, 255);
+    for (let i = 0; i < width * height; i += 1) rgba.set([i % 256, 10, 20], i * 4);
+    const frame = decodePng(encodePng(width, height, RGBA, rgba));
+    assert.deepEqual([frame.width, frame.height, frame.rgba.equals(rgba)], [width, height, true]);
+    const bust = { width: 10, height: 10, rgba: Buffer.alloc(400, 200) };
+    const at = (card, x, y) => [...decodePng(card).rgba.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)];
+    const own = (x, y) => [...rgba.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)];
+    const [ranked, plain] = [true, false].map((keeps) => buildCard(frame, bust, keeps));
+    assert.deepEqual([at(ranked, 2, 2), at(ranked, 20, 50)], [own(2, 2), own(20, 50)]);
+    assert.notDeepEqual(at(plain, 20, 50), own(20, 50));
+    assert.notDeepEqual(at(ranked, 20, 12), own(20, 12), 'phần trên là ảnh của người đó');
   });
 });

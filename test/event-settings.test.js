@@ -8,7 +8,7 @@ import { DICE, FLOWERS, GROUP_BUY, REALM, THING } from '../src/game/data/fun.js'
 import { FIRST_CHARGE, OPENING } from '../src/game/data/incomes.js';
 import { shopTabs } from '../src/game/shop.js';
 import * as User from '../src/models/user.model.js';
-import { GEM_ATTACK, MATE } from './fixtures.js';
+import { GEM_ATTACK, MATE, VETERAN } from './fixtures.js';
 import { last, newPlayer, reloadWith, saved, server, session, settle } from './game-player.js';
 
 const count = (id) => session().team.inventory.count(id);
@@ -49,7 +49,8 @@ describe('trang quản lý sự kiện', () => {
       ['firstCharge', { goals: [{ value: 5, prize: { reward: {}, items: [[9_999_999, 1]] } }] }, 'goals.0.prize.items.0.0'],
       ['weeklyCharge', { goals: [100, 100].map((value) => ({ value, prize: { reward: { gold: 1 }, items: [] } })), special: [{ value: 1, prize: { reward: { gold: 1 }, items: [] } }] }, 'goals.1.value'],
       ['realm', { cells: cells.map((c) => ({ ...c, weight: 0 })) }, 'cells.0.weight'],
-      ['camp', { offers: [{ cost: 1, ninja: 424_242 }, { cost: 1, ninja: 0 }, { cost: 1, ninja: 0 }] }, 'offers.0.ninja'],
+      ['camp', { stars: [{ cost: 1, ninja: 424_242 }, { cost: 1, ninja: 0 }, { cost: 1, ninja: 0 }] }, 'stars.0.ninja'],
+      ['camp', { stars: [MATE, VETERAN, MATE].map((ninja) => ({ cost: 1, ninja })) }, 'stars.2.ninja'], ['camp', { book: [MATE, MATE].map((ninja) => ({ cost: 1, ninja })) }, 'book.1.ninja'], ['camp', { book: [{ cost: 1, ninja: 0 }] }, 'book.0.ninja'],
       ['flowers', { bouquets: [first, ...others].map((b, i) => ({ ...b, price: [10, 80, 800, 7500][i], prize: { reward: { fame: 1 }, items: [] } })), ranks: FLOWERS.ranks.map((r) => ({ ...r, items: [[CHEST, 1]] })) }, 'bouquets.0.price'],
     ];
     for (const [key, change, field] of wrong) {

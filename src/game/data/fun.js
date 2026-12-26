@@ -119,11 +119,3 @@ export const GROUP_BUY = {
 };
 export const GROUP_BUY_DAY = 4; // mua từ ngày thứ năm của tuần
 export const GROUP_BUY_LEAST = 1;
-
-// ---- Trại chiêu mộ ----
-
-/** Ba nhẫn giả của tuần, đổi bằng Cuộn S-Shinobi; thiếu cuộn thì bù bằng nguyên bảo, và cứ tốn chừng ấy nguyên bảo ở trại lại được một cuộn. */
-export const CAMP_SCROLL = 119_736;
-export const CAMP_RANKS = [6, 7, 8]; // hạng S, SS, SSS
-/** ninja: mã nhẫn giả được chọn, 0 là tự đổi mỗi tuần. noKin: thiếu đồng đội cần có thì giá nhân lên chừng này. */
-export const CAMP = { level: 40, goldPerScroll: 5, dropChance: 0.15, noKin: 1.5, offers: [200, 600, 1500].map((cost) => ({ cost, ninja: 0 })) };

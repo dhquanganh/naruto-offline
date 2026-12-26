@@ -45,7 +45,7 @@ const DRAW = {
   },
   ninja({ field, value, set, ctx }) {
     const el = h('div');
-    const none = 'Tự đổi mỗi tuần';
+    const none = 'Tự đổi mỗi đợt';
     const draw = (id) => {
       const person = ctx.catalog.ninjas.find((n) => n.steps.some((s) => s.id === id));
       el.replaceChildren(h('button', { type: 'button', className: 'good', onclick: () => pickNinja(ctx, { title: field.label, none, onpick: (next) => { set(next); draw(next); } }) },

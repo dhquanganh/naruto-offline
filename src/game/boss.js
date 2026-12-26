@@ -278,7 +278,7 @@ export class BossEvent {
     const card = this.#cardOf(boss);
     const found = thingsOf(this.game, [...fixed, ...(pick ? [[pick[Math.floor(random() * pick.length)], pickCount]] : []), ...(card ? [[card, 1]] : [])]);
     if (festival) found.push(...festival.coins(COINS.BOSS_KILL), ...festival.jades(JADES.BOSS_KILL));
-    return { reward, items: [...found, ...(holiday?.bossGift() ?? [])] };
+    return { reward, items: [...found, ...(session.camp?.bossGift() ?? []), ...(holiday?.bossGift() ?? [])] };
   }
 
   /** Thẻ biến hình thành chính boss này, nếu game có. */

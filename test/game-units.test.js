@@ -9,7 +9,7 @@ import { QUESTS } from '../src/game/data/quests.js';
 import { parseWalkable } from '../src/game/data/maps.js';
 import { parseGameData, splitTables } from '../src/game/data/tables.js';
 import { CHAKRA_PER_TURN, expToNext, monsterReward, ninjaStats, sparringStats, stageStats } from '../src/game/formulas.js';
-import { CAMP, REALM } from '../src/game/data/fun.js';
+import { REALM } from '../src/game/data/fun.js';
 import { stageLoot } from '../src/game/loot.js';
 import { clearReward, levelOf, planPace, questReward } from '../src/game/pace.js';
 import { loadoutOf } from '../src/game/loadout.js';
@@ -405,7 +405,7 @@ describe('các chương', () => {
 
   it('rương: lần đầu có đủ món riêng của ải, Thủ Lĩnh luôn cho rương quà', () => {
     const drops = [data.items.get(1)];
-    const game = { data, settings: { get: (key) => ({ realm: REALM, camp: CAMP })[key] } };
+    const game = { data, settings: { get: (key) => ({ realm: REALM })[key] } };
     const loot = (options, random) => stageLoot({ foes: [{ level: 5 }], drops, ...options }, game, () => random).map((l) => l.item.id);
     assert.deepEqual(loot({ first: true }, 0.999), [1]);
     assert.deepEqual(loot({ first: false }, 0.999), []);

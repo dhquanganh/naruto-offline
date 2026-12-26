@@ -115,8 +115,8 @@ export class EliteTrials {
   /** Cấp của một cửa. Cửa cuối chỉ hơn cấp mở phó bản một chút, để còn kịp hạn thưởng gấp ba. */
   #levelAt = (elite, round) => elite.level + Math.round((LEVELS_ABOVE * round) / (this.#total(elite) - 1));
 
-  /** Tiền sự kiện của một cửa, cửa cuối có boss nên nhiều hơn. */
-  #coins = (elite, round) => this.session.festival?.coins(COINS.ELITE + (round === this.#total(elite) - 1 ? COINS.BOSS_ROUND : 0)) ?? [];
+  /** Tiền sự kiện của một cửa, cửa cuối có boss nên nhiều hơn; kèm cuộn đỏ của Trại chiêu mộ nếu rơi. */
+  #coins = (elite, round) => [...(this.session.festival?.coins(COINS.ELITE + (round === this.#total(elite) - 1 ? COINS.BOSS_ROUND : 0)) ?? []), ...(this.session.camp?.finds() ?? [])];
 
   fight(id) {
     this.#refresh();

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
 import { C2S, S2C } from '../src/game/commands.js';
+import { CAMP_ITEM } from '../src/game/data/camp.js';
 import { fixRaidBackgrounds } from '../src/game/data/maps.js';
 import { festivalAt } from '../src/game/festival.js';
 import { HiddenRaids } from '../src/game/raid.js';
@@ -67,7 +68,7 @@ describe('phó bản ẩn', () => {
     const { start, award } = await win(c, 1);
     assert.equal(start.blue[0].level, 31);
     assert.ok(award.award.exp > 0 && Number(award.award.silver) > 0);
-    assert.deepEqual(award.award.awards.map((a) => a.item.id), [festivalAt(server.game.data.festivals, server.game.clock()).coin, 250_090, 119_747], 'lần đầu được hết các món, kèm tiền sự kiện');
+    assert.deepEqual(award.award.awards.map((a) => a.item.id).filter((id) => id !== CAMP_ITEM), [festivalAt(server.game.data.festivals, server.game.clock()).coin, 250_090, 119_747], 'lần đầu được hết các món, kèm tiền sự kiện');
     await settle(c);
     assert.ok(state().stars[1] >= 1);
     assert.equal(saved('naruto').vigour, 195);

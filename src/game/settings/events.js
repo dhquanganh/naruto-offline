@@ -1,3 +1,4 @@
+import { CAMP_ITEM, campDefaults } from '../data/camp.js';
 import * as fun from '../data/fun.js';
 import { GUILD, ZONES_PER_LEVEL, ZONE_AREAS, areaOf, lordsOf } from '../data/guilds.js';
 import { zoneLords } from '../guild/zone-lords.js';
@@ -192,16 +193,27 @@ export const EVENTS = [
     status: (game) => `Tuần này đang bán Gói ${(weekNo(game.clock()) % game.settings.get('groupBuy').packs.length) + 1}.`,
   },
   {
-    key: 'camp', name: 'Trại chiêu mộ', icon: T.SCROLL_S, when: 'Hằng tuần', note: 'Ba nhẫn giả của tuần, đổi bằng Cuộn S-Shinobi. Thiếu cuộn thì bù mỗi cuộn một nguyên bảo.',
-    defaults: () => fun.CAMP,
+    key: 'camp', name: 'Trại chiêu mộ', icon: CAMP_ITEM, when: 'Hai tuần một đợt', note: 'Đổi Cuộn S-Shinobi (cuộn đỏ) lấy nhẫn giả. Thiếu cuộn thì bù mỗi cuộn một phiếu hoặc nguyên bảo.',
+    defaults: campDefaults,
     sections: [
       { title: 'Cách tính giá', fields: {
-        level: level(), goldPerScroll: number('Hoàn một cuộn cho mỗi', { min: 1, unit: 'nguyên bảo đã tiêu' }), dropChance: percent('Tỉ lệ rơi cuộn mỗi trận'),
-        noKin: percent('Giá khi thiếu đồng đội cần có', { min: 1, max: 10, hint: 'So với giá thường.' }),
+        level: level(), kinRate: percent('Giá khi đủ đồng đội cần có', { min: 0.01, hint: 'So với giá ghi trên thẻ. Ai không đòi đồng đội thì luôn đúng giá trên thẻ.' }),
+        goldPerScroll: number('Hoàn một cuộn cho mỗi', { min: 1, unit: 'nguyên bảo đã bù' }),
       } },
-      { title: 'Ba nhẫn giả', fields: { offers: rows('Nhẫn giả', { ninja: ninja('Người được đổi', { hint: 'Để trống thì mỗi tuần tự đổi một người đúng hạng.' }), cost: number('Giá', { min: 1, unit: 'cuộn' }) }, { names: ['Hạng S', 'Hạng SS', 'Hạng SSS'] }) } },
+      { title: 'Nơi kiếm cuộn', fields: {
+        dropChance: percent('Tỉ lệ rơi mỗi trận', { hint: 'Ải, phó bản tinh anh, phó bản ẩn, cả đánh lẫn càn quét.' }), dropCount: number('Số cuộn mỗi lần rơi', { max: 999_999, unit: 'cuộn', hint: 'Hơn kém một nửa.' }),
+        bossCount: number('Mỗi boss thế giới bị hạ', { max: 999_999, unit: 'cuộn' }),
+      } },
+      { title: 'Ba thẻ lớn', fields: { stars: rows('Thẻ', { ninja: ninja('Người được đổi', { hint: 'Để trống thì mỗi đợt tự đổi người.' }), cost: number('Giá trên thẻ', { min: 1, unit: 'cuộn' }) }, { names: ['Thẻ trái', 'Thẻ giữa', 'Thẻ phải'] }) } },
+      { title: 'Sách nhẫn giả', fields: { book: rows('Nhẫn giả', { ninja: ninja('Người được đổi'), cost: number('Giá trên thẻ', { min: 1, unit: 'cuộn' }) }, { name: 'Người', max: 80, loose: true, hint: 'Client tự chia trang theo hạng của từng người.' }) } },
     ],
-    check: ({ offers }) => { const picked = offers.map((o) => o.ninja).filter(Boolean); return new Set(picked).size === picked.length ? null : [['offers', 0, 'ninja'], 'Ba nhẫn giả phải khác nhau']; },
+    check: ({ stars, book }) => {
+      const repeats = (list) => list.findIndex(({ ninja: id }, i) => id && list.findIndex((o) => o.ninja === id) < i);
+      if (repeats(stars) >= 0) return [['stars', repeats(stars), 'ninja'], 'Ba thẻ phải là ba người khác nhau'];
+      const blank = book.findIndex((o) => !o.ninja);
+      if (blank >= 0) return [['book', blank, 'ninja'], 'Hãy chọn một nhẫn giả'];
+      return repeats(book) >= 0 ? [['book', repeats(book), 'ninja'], 'Người này đã có trong sách rồi'] : null;
+    },
   },
   {
     key: 'tournament', name: 'Giải đấu liên server', icon: T.ORDER_GOLD, when: 'Hằng tuần, tối thứ Bảy', note: 'Giải gửi qua hộp thư khi giải kết thúc.',

@@ -13,7 +13,7 @@ import { TAG, buildSwf, parseSwf, symbolsOf } from './swf.js';
 const FILES = { head: ['99000', '99004', '99003'], bust: ['99003', '99000', '99004'] };
 
 const GRAY = 0;
-const RGBA = 6;
+export const RGBA = 6;
 const CHANNELS = { [GRAY]: 1, [RGBA]: 4 };
 
 /** pixels: các dòng nối liền nhau, mỗi kênh một byte. */
@@ -69,7 +69,8 @@ function readImage(file) {
       const end = 6 + body.readUInt32LE(2);
       const jpeg = body.subarray(6, end);
       const { width, height } = jpegSize(jpeg);
-      return { width, height, jpeg, alpha: encodePng(width, height, GRAY, inflateSync(body.subarray(end))) };
+      const opacity = inflateSync(body.subarray(end));
+      return { width, height, jpeg, opacity, alpha: encodePng(width, height, GRAY, opacity) };
     }
   }
   throw new Error('file không có ảnh');
@@ -207,6 +208,15 @@ export class Portraits {
       this.#cache.set(key, built);
     }
     return this.#cache.get(key);
+  }
+
+  /** Ảnh nửa người dưới dạng điểm ảnh RGBA: { width, height, rgba }, null nếu máy này không có. */
+  pixels(appr) {
+    const image = this.#image(appr, 'bust');
+    if (!image || image.rgba) return image;
+    const { data } = jpeg.decode(image.jpeg, { useTArray: true });
+    if (image.opacity) for (let i = 0; i < image.opacity.length; i += 1) data[i * 4 + 3] = image.opacity[i];
+    return { width: image.width, height: image.height, rgba: data };
   }
 
   #icon(appr) {

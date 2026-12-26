@@ -87,6 +87,8 @@ export const groupBuyInfo = ({ signFrom, signTo, buyFrom, buyTo, signed, state, 
 // ---- Trại chiêu mộ ----
 
 export const campButton = (on) => [S2C.CAMP_BUTTON, packet().int(Number(on)).end()];
-/** offers: [{ id, cost, noKin }] */
-export const campInfo = ({ starts, ends, offers, spent, scrolls }) => [S2C.CAMP_INFO, packet().ints(seconds(starts), seconds(ends)).list(offers, (w, o) => w.ints(o.id, o.cost, o.noKin)).ints(spent, scrolls).end()];
+/** offers: [{ id, kin, price }], kin là giá khi đủ đồng đội cần có, price là giá ghi trên thẻ. */
+const writeOffer = (w, o) => w.ints(o.id, o.kin, o.price);
+export const campBook = (offers) => [S2C.CAMP_BOOK, packet().list(offers, writeOffer).end()];
+export const campInfo = ({ starts, ends, offers, spent, scrolls }) => [S2C.CAMP_INFO, packet().ints(seconds(starts), seconds(ends)).list(offers, writeOffer).ints(spent, scrolls).end()];
 export const campUpdate = ({ spent, scrolls }) => [S2C.CAMP_UPDATE, packet().ints(spent, scrolls).end()];

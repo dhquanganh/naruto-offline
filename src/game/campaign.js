@@ -117,8 +117,8 @@ export class Campaign {
     } else this.session.notify('Chưa mở', 'Hãy qua các ải trước và làm tiếp nhiệm vụ chính.');
   }
 
-  /** Tiền sự kiện của một ải, ải có boss thì nhiều hơn. */
-  #coins = (place, first) => this.session.festival?.coins((first ? COINS.STAGE_FIRST : COINS.STAGE) + (place.stage.boss ? COINS.BOSS_ROUND : 0)) ?? [];
+  /** Tiền sự kiện của một ải, ải có boss thì nhiều hơn; kèm cuộn đỏ của Trại chiêu mộ nếu rơi. */
+  #coins = (place, first) => [...(this.session.festival?.coins((first ? COINS.STAGE_FIRST : COINS.STAGE) + (place.stage.boss ? COINS.BOSS_ROUND : 0)) ?? []), ...(this.session.camp?.finds() ?? [])];
 
   #loot = (place, first) => stageLoot({ foes: place.foes, drops: place.drops, boss: place.stage.boss, first }, this.game);
 

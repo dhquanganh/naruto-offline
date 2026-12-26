@@ -25,6 +25,7 @@ const BUST = '99003'; // ảnh nửa người trong hội thoại
 const HEAD_SIZES = { 99000: [99005, 99004], 99002: [99004], 99004: [99005, 99000], 99005: [99000, 99004] };
 
 const INSIGNIA = /^(\/[\w-]+\/Resource)\/effects\/buff\/(\d{1,6})\/\2\.swf$/;
+const RECRUIT_CARD = /^\/[\w-]+\/Resource\/ui\/dialog\/huobanzhaomu\/card\/(\d{1,9})\.png$/;
 const CRYSTAL_ART = /^(\/[\w-]+\/Resource\/ui\/dialog\/baoshi)\/([1-9])\/\2\.swf$/;
 
 /** Những file dùng thay cho một hình không có. */
@@ -49,7 +50,7 @@ const fresh = (res) => res.set('Cache-Control', 'no-store');
  * Người chơi chỉ có những hình mà launcher từng tải về, nên hay thiếu icon của các cấp kỹ năng cao và chân dung
  * của hệ phái chưa chơi, icon của trang bị chưa gặp, hai file chiến đấu của vài nhân vật (dựng lại từ hình bản đồ). Đứng sau phần file tĩnh: thiếu hình nào thì trả hình gần giống nhất.
  */
-export function missingArt(gameFilesDir, { art, icons, portraits, data, buffs, pictures, insigniaArt } = {}) {
+export function missingArt(gameFilesDir, { art, icons, portraits, data, buffs, pictures, insigniaArt, recruitCards } = {}) {
   const petSkills = new Map([...(data?.pets.skills.values() ?? [])].map((s) => [s.icon, PET_SKILL_DRAWINGS[s.prop.type]]));
   const boosts = new Set([...(data?.boosts?.values() ?? [])].map((b) => String(b.icon)));
   /** Hình thay cho một icon vật phẩm không có trong thư mục dir của game, null nếu không có gì hợp. */
@@ -86,6 +87,9 @@ export function missingArt(gameFilesDir, { art, icons, portraits, data, buffs, p
       const near = [1, 2, 3, 4].map((step) => Number(crystal) - step).find((n) => n > 0 && existsSync(file(n)));
       return near ? fresh(res).type('swf').send(renameClass(readFileSync(file(near)), `skill${near}`, `skill${crystal}`)) : next();
     }
+    const [, recruit] = RECRUIT_CARD.exec(req.path) ?? [];
+    const card = recruit && recruitCards?.get(Number(recruit));
+    if (card) return fresh(res).type('png').send(card);
     const [, itemDir, wanted] = ITEM_ICON.exec(req.path) ?? [];
     const icon = wanted && drawIcon(path.join(gameFilesDir, itemDir), Number(wanted));
     if (icon) return fresh(res).type('png').send(icon);
