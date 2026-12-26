@@ -134,6 +134,12 @@ export function bossStats(boss, strength, tuning = BOSS_TUNING) {
   };
 }
 
+/** Đối thủ trong trận cuối khu cấm địa của bang: như boss thế giới nhưng theo sức của đội đang đánh, và máu vừa sức một đội. rates: máu, công, thủ nhân với bao nhiêu. */
+export function zoneLordStats(boss, { hp, attack, defense }, strength) {
+  const stats = bossStats(boss, strength, { attack, defense, rate: 0 });
+  return { ...stats, hp: Math.round(stats.hp * hp) };
+}
+
 /** Phần máu của boss mà các đòn trừ theo phần trăm tính trên đó. */
 export const bossRateHp = (maxHp) => Math.round(maxHp * BOSS_RATE_HP);
 

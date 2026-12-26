@@ -8,7 +8,7 @@ import { DICE, FLOWERS, GROUP_BUY, REALM, THING } from '../src/game/data/fun.js'
 import { FIRST_CHARGE, OPENING } from '../src/game/data/incomes.js';
 import { shopTabs } from '../src/game/shop.js';
 import * as User from '../src/models/user.model.js';
-import { GEM_ATTACK } from './fixtures.js';
+import { GEM_ATTACK, MATE } from './fixtures.js';
 import { last, newPlayer, reloadWith, saved, server, session, settle } from './game-player.js';
 
 const count = (id) => session().team.inventory.count(id);
@@ -120,6 +120,20 @@ describe('trang quản lý sự kiện', () => {
     const seen = [rowOf('goods', THING.FOOD_ORDER), rowOf('points', GEM_ATTACK), rowOf('guild', GEM_ATTACK)].map((r) => [r.price, r.currency]);
     assert.deepEqual(seen, [[3, 'gold'], [9, 'points'], [4, 'gold']]);
     assert.equal(GROUP_BUY.packs.length, 4, 'số mặc định không bị sửa');
+  });
+
+  it('trùm khu cấm địa của bang: đổi người và sức, xem trước chỉ số, người không có hình thì không nhận', async () => {
+    const { edit } = await admin();
+    await newPlayer('naruto');
+    const { lords } = server.game.settings.get('guild');
+    const kept = { shop: [], honors: server.game.settings.get('guild').honors.map(() => ({ prize: { reward: { gold: 1 }, items: [] } })) };
+    const changed = lords.map((l, i) => (i ? l : { who: `ninja:${MATE}`, hp: 3, attack: 1.5, defense: 1 }));
+    assert.equal((await edit('guild', { ...kept, lords: changed })).code, 200);
+    assert.deepEqual(server.game.settings.get('guild').lords[0], changed[0]);
+    const previews = server.game.settings.preview('guild', { ...server.game.settings.get('guild') });
+    assert.match(previews['lords.0'], /người mạnh nhất server.*máu/);
+    const refused = await edit('guild', { ...kept, lords: lords.map((l, i) => (i ? l : { ...l, who: 'ninja:5030' })) });
+    assert.equal(refused.code, 400);
   });
 
   it('đủ mốc cuộc đua khai mở theo số mới; lời hướng dẫn trong client ghi đúng giá', async () => {

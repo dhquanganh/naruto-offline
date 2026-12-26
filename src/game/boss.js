@@ -5,7 +5,6 @@ import { BOSS_EVENTS, OPEN_LEVEL, PRICE } from './data/boss.js';
 import { COINS, JADES } from './data/festival.js';
 import { TOWN } from './data/world.js';
 import { monsterReward } from './formulas.js';
-import * as sceneMsg from './messages.js';
 import { thingsOf } from './rewards.js';
 import { WorldBoss } from './world-boss.js';
 
@@ -260,9 +259,7 @@ export class BossEvent {
     const found = [...items].map(([item, count]) => ({ item, count }));
     if (!session.mailbox.hasRoom(found.length)) return;
     this.world.claim(session.character.id);
-    session.reward(reward, found);
-    session.send(sceneMsg.awardHint(reward, found, this.game.itemMsg));
-    session.mailbox.send(true);
+    session.mailbox.open(`Hạ boss ${this.rules.name}`, { reward, items: found });
   }
 
   /**

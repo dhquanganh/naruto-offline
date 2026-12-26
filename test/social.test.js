@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sql } from '../src/config/db.js';
+import { FUNC } from '../src/game/battle/buffs.js';
+import { EFFECT } from '../src/game/battle/effects.js';
 import { C2S, S2C } from '../src/game/commands.js';
 import { GUILD, TOKEN, ZONE, ZONE_MAPS, expNeed, zoneFoe, zoneMapNo } from '../src/game/data/guilds.js';
 import { GUILDS } from '../src/game/data/ranking.js';
+import { fighterOf } from '../src/game/fighters.js';
 import { POST } from '../src/game/guild/guilds.js';
+import { zoneLords } from '../src/game/guild/zone-lords.js';
+import { listOf } from '../src/game/mailbox.js';
+import { MATE } from './fixtures.js';
 import { Reader } from './game-client.js';
 import { at, lastJson, newPlayer, reloadWith, saved, server, session, settle, wait } from './game-player.js';
 
@@ -223,11 +229,60 @@ describe('khu cấm địa', () => {
     c.send(C2S.ZONE_HEAL);
     await settle(c);
     assert.deepEqual([saved('naruto').tribute - tribute, s.zone.hasPrize], [60, false]);
+    const told = c.history.filter((m) => m.cmd === S2C.MESSAGE_BOX).map((m) => JSON.parse(m.body.toString())).filter((m) => m.title.startsWith('Khu cấm địa, bậc'));
+    assert.equal(told.length, 1, 'mở thư thì kể ra trong đó có gì, đúng một lần');
+    assert.match(told[0].tell, /Bạn vừa nhận được:<br>Bạc: \+[\d.]+<br>.*Cống hiến: \+60/);
     assert.equal(s.zone.state.hp, Math.min(10_000, hp - 7 * 450 + ZONE.healPart));
     await at(server.game.clock() + 86_400_000, async () => {
       c.send(C2S.ZONE_INFO);
       await settle(c);
       assert.deepEqual([s.zone.state.zone, s.zone.state.passed], [Math.min(2, server.game.data.zones), false]);
     });
+  });
+
+  it('trận cuối: boss của bảng ra trước rồi tới trùm, sức theo đội đang đánh, càng lên bậc càng khó', () => {
+    const { game } = server;
+    const { data, settings } = game;
+    const { lords } = settings.get('guild');
+    const own = lords[0].who;
+    const at = (zone, strength, change = {}) => zoneLords(game, zone, { level: 60, strength }, lords.map((l) => ({ ...l, ...change })));
+    const [first, lord] = at(1, 5);
+    assert.deepEqual([first.data.id, lord.data.id, lord.data.talents], [zoneFoe(1, 6), fighterOf(own, data).record.id, []]);
+    assert.ok(first.data.hp < lord.data.hp && lord.data.level === 60, 'cấp theo người đánh nếu cao hơn bảng');
+    const [, stronger] = at(1, 50);
+    const [, higher] = at(2, 5);
+    assert.ok(stronger.data.hp > lord.data.hp * 5 && stronger.data.attack[0] > lord.data.attack[0] * 3, 'không có trần');
+    assert.ok(higher.data.hp > lord.data.hp && higher.data.attack[0] > lord.data.attack[0]);
+    const [, tuned] = at(1, 5, { who: `ninja:${MATE}`, hp: 2, attack: 0.5 });
+    assert.deepEqual([tuned.data.appr, tuned.card, Math.round((tuned.data.hp / lord.data.hp) * 100)], [data.ninjas.get(MATE).appr, true, 200]);
+  });
+
+  it('không có hình của trùm thì boss của bảng đánh một mình; chiêu phản đòn không dùng ở đây', () => {
+    const { game } = server;
+    const { lords } = game.settings.get('guild');
+    const { appr } = game.data.ninjas.get(5030); // không có hình
+    const alone = zoneLords(game, 1, { level: 50, strength: 5 }, lords.map((l) => ({ ...l, who: 'ninja:5030' })));
+    assert.deepEqual([game.art.canFight(appr), alone.length, alone[0].data.id], [false, 1, zoneFoe(1, 6)]);
+
+    const boss = game.data.monsters.get(zoneFoe(1, 6));
+    const id = boss.slots.find((s) => s > 0);
+    const skill = game.data.skills.get(id);
+    const { effects } = skill;
+    const mirror = { id: 77, func: FUNC.REFLECT };
+    game.data.buffs.set(77, mirror);
+    skill.effects = [{ type: EFFECT.BUFF, buff: 77, value: 0.9, onEnemy: false }];
+    try {
+      const [{ data }] = zoneLords(game, 1, { level: 50, strength: 5 });
+      assert.ok(!data.slots.includes(id) && data.slots.length === boss.slots.length);
+    } finally {
+      skill.effects = effects;
+      game.data.buffs.delete(77);
+    }
+  });
+
+  it('danh sách quà trong thư: mỗi món một dòng, nhiều quá thì hai món một dòng', () => {
+    const items = Array.from({ length: 17 }, (_, i) => ({ item: { name: `Món ${i}` }, count: 1000 }));
+    assert.deepEqual(listOf({ reward: { silver: 1_500_000, gold: 0 }, items: items.slice(0, 1) }), ['Bạc: +1.500.000', 'Món 0 x1.000']);
+    assert.deepEqual([listOf({ items: items.slice(0, 16) }).length, listOf({ items }).length, listOf({ items })[0]], [16, 9, 'Món 0 x1.000 · Món 1 x1.000']);
   });
 });

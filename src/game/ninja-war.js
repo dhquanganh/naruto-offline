@@ -323,8 +323,8 @@ export class NinjaWar {
     if (this.hasMail && this.session.mailbox.hasRoom(Object.keys(mail.items).length)) {
       state.mail = { reward: {}, items: {} };
       this.save();
-      this.#give(mail);
+      return void this.session.mailbox.open('Tài nguyên từ các mỏ', { reward: mail.reward, items: this.map.itemsOf(mail.items) });
     }
-    this.session.mailbox.send(true);
+    return void this.session.mailbox.send(true);
   }
 }

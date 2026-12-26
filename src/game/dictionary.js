@@ -8,6 +8,7 @@ import { TABLES_FILE, fieldsOf, recordsOf, splitTables } from './data/tables.js'
 import { DRAIN_NOTE, traitDrains } from './battle/drains.js';
 import { suitTrait, traitsOf } from './battle/traits.js';
 import { talentsOf } from './equipment.js';
+import { lordOf } from './guild/zone-lords.js';
 import { SCROLLS } from './loot.js';
 
 /*
@@ -131,6 +132,12 @@ const withSkillDrainNotes = (xml, { skills, talents }) =>
 const withGearDrainNotes = (xml, { items, talents }) =>
   withDrainNote(xml, '编号', 'Tips', (id) => talentsOf(items.get(id)?.suit).some((suit) => talents.has(suit) && traitDrains({ self: suitTrait(talents.get(suit)).traits })));
 
+/** Bảng khu cấm địa của bang hội hiện hình của trùm, xem guild/zone-lords.js. */
+const withLords = (xml, game) => xml.replace(/(<restricted id="(\d+)" appr=")\d+/g, (row, head, id) => {
+  const lord = Number(id) <= game.data.zones && lordOf(game, Number(id));
+  return lord ? head + lord.record.appr : row;
+});
+
 const closing = (xml) => xml.lastIndexOf('</');
 const append = (xml, rows) => xml.slice(0, closing(xml)) + rows + xml.slice(closing(xml));
 
@@ -185,6 +192,7 @@ export class Dictionary {
     if (tables.has('xinshou')) tables.set('xinshou', tables.get('xinshou').replace('task="4022"', ''));
     if (tables.has('notice')) tables.set('notice', this.#withEventNumbers(withOkLabel(withStatLabels(withDiceRules(this.#withReloadText(tables.get('notice')))))));
     if (tables.has('duobeijiangli')) tables.set('duobeijiangli', withTreasureRate(tables.get('duobeijiangli')));
+    if (tables.has('restricted')) tables.set('restricted', withLords(tables.get('restricted'), this.game));
     const { buffs } = this.game;
     if (tables.has('skill')) tables.set('skill', append(withSkillDrainNotes(withTalentTexts(tables.get('skill')), this.game.data), buffs.all.map((b) => buffRow(buffs.boostOf(b), buffs.noteOf(b))).join('')));
     if (tables.has('item')) tables.set('item', append(withIcons(withGearDrainNotes(withSmithNotes(tables.get('item')), this.game.data), this.game.pictures.icons), buffs.all.map((b) => itemRow(buffs.itemOf(b))).join('')));

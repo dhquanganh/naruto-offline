@@ -23,7 +23,7 @@ const regionOf = (res) => (res > 2000 && res <= 2030 ? 1001 : res > 2030 && res 
 const SIMILAR_BACKGROUND = { 42: 48 };
 const PLAIN_BACKGROUND = 7;
 
-const backgroundExists = (resourceDir, id) => access(path.join(resourceDir, 'ui/dialog/fightui/background', `${id}.jpg`)).then(() => true, () => false);
+export const backgroundExists = (resourceDir, id) => access(path.join(resourceDir, 'ui/dialog/fightui/background', `${id}.jpg`)).then(() => true, () => false);
 
 /** Bảng phó bản ẩn nhắc tới vài hình nền không có trong file game: những màn đó dùng lại cảnh của màn trước. */
 export async function fixRaidBackgrounds(resourceDir, raids) {

@@ -1,4 +1,3 @@
-import { awardHint } from '../messages.js';
 import { FINISHES, OPEN, QUALIFIER, ZONES } from '../data/tournament.js';
 import { prizeOf } from '../rewards.js';
 import { weekStart } from '../calendar.js';
@@ -192,8 +191,6 @@ export class TournamentDesk {
     const owed = this.#owed();
     if (!owed || !this.session.mailbox.hasRoom(owed.prize.items.length)) return;
     this.#save({ prizeWeek: owed.week });
-    this.session.reward(owed.prize.reward, owed.prize.items);
-    this.session.send(awardHint(owed.prize.reward, owed.prize.items, this.session.game.itemMsg));
-    this.session.mailbox.send();
+    this.session.mailbox.open('Giải đấu liên server', owed.prize);
   }
 }

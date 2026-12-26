@@ -175,8 +175,6 @@ export class Flowers {
     const items = this.#prizes().filter(Boolean).flatMap((p) => p.items);
     if (!items.length || !this.session.mailbox.hasRoom(items.length)) return;
     this.#save({ claimed: weekStart(this.now()) });
-    this.session.reward({}, items);
-    this.session.send(awardHint({}, items, this.session.game.itemMsg));
-    this.session.mailbox.send();
+    this.session.mailbox.open('Bảng hoa tuần trước', { items });
   }
 }

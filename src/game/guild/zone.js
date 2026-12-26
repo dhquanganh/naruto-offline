@@ -5,7 +5,9 @@ import { S2C } from '../commands.js';
 import { expUnit, monsterReward, squadStats } from '../formulas.js';
 import * as sceneMsg from '../messages.js';
 import { midnight } from '../calendar.js';
+import { plainName } from '../text.js';
 import * as msg from './messages.js';
+import { lordOf, zoneLords } from './zone-lords.js';
 
 const FEATURE = 'guildZone';
 const { FULL, FIGHT_HP, LOSS_HP } = CAMPAIGN;
@@ -15,7 +17,7 @@ const GO = { NEXT: '@next', LEAVE: '@leave', CLOSE: '@close' };
 
 /**
  * Khu cấm địa của bang: hai mươi bảy bậc, mỗi cấp bang mở ba bậc. Mỗi ngày đi một bậc, qua rồi thì hôm sau mở bậc kế tiếp.
- * Cả lượt đi dùng chung một ống máu, hạ boss cuối thì thưởng gửi vào hộp thư.
+ * Cả lượt đi dùng chung một ống máu. Khu cuối có hai boss nối nhau, xem zone-lords.js; hạ xong thì thưởng gửi vào hộp thư.
  */
 export class GuildZone {
   constructor(session, { now = Date.now } = {}) {
@@ -64,19 +66,24 @@ export class GuildZone {
   /** Gọi khi đã đứng trong một khu. */
   placeEntered(place) {
     const { zone, step, beaten } = this.state;
-    const foe = { ...this.game.foeOf({ id: zoneFoe(zone, step), boss: step === ZONE_MAPS.length - 1 }), squad: step, foes: [zoneFoe(zone, step)], at: FOE_AT };
+    const foe = { ...this.game.foeOf({ id: zoneFoe(zone, step) }), squad: step, foes: [zoneFoe(zone, step)], at: FOE_AT };
+    const lord = this.#atLord && lordOf(this.game, zone);
+    if (lord) foe.data = { ...foe.data, name: plainName(lord.record.name), appr: lord.record.appr }; // đứng trên bản đồ là trùm, boss của bảng ra trận trước
     this.session.showSquads(beaten ? [] : this.game.placeFoes([foe], place.map));
     this.session.showGuide({ ...GUIDE, idle: '' });
   }
 
+  /** Đang ở khu cuối, nơi có trùm. */
+  get #atLord() { return this.state.step === ZONE_MAPS.length - 1; }
+
   fight(monster) {
     const { session, game, state } = this;
     if (state.hp <= 0) return void session.notify('Hết máu', 'Bấm dấu + cạnh ống máu để hồi 30%, tốn một Cấm thuật.');
-    const boss = state.step === ZONE_MAPS.length - 1;
-    const { data, level } = game.foeOf({ id: monster.foes[0], boss });
+    const { data, level } = game.foeOf({ id: monster.foes[0] });
+    const { strength } = session.team;
     session.fight({
-      foes: [{ data: squadStats(data, { level, count: 1, power: boss ? 1.3 : 1, boss }, session.team.strength) }],
-      background: session.place.map.background,
+      foes: this.#atLord ? zoneLords(game, state.zone, { level: session.character.level, strength }) : [{ data: squadStats(data, { level, count: 1, power: 1 }, strength) }],
+      background: (this.#atLord && game.data.lordScene) || session.place.map.background,
       spoils: () => ({ reward: session.battleSpoils({ level }), items: [] }),
       won: (battle) => this.#won(monster, battle),
       lost: () => this.#hurt(LOSS_HP),
@@ -93,7 +100,7 @@ export class GuildZone {
     session.removeMonster(monster);
     this.#save({ beaten: true });
     this.#hurt(battle.redLoss * FIGHT_HP);
-    if (state.step < ZONE_MAPS.length - 1) return void session.notify('Đã hạ thủ vệ', 'Gặp Shizune để đi tiếp vào trong.');
+    if (!this.#atLord) return void session.notify('Đã hạ thủ vệ', 'Gặp Shizune để đi tiếp vào trong.');
     this.#save({ passed: true, owed: [...state.owed, state.zone] });
     session.mailbox.send();
     this.send();
@@ -150,8 +157,6 @@ export class GuildZone {
     if (!zone || !session.mailbox.hasRoom(1)) return;
     this.#save({ owed: this.state.owed.slice(1) });
     const { reward, items } = this.prizeOf(zone);
-    session.reward(reward, items);
-    session.send(sceneMsg.awardHint(reward, items, this.game.itemMsg));
-    session.mailbox.send();
+    session.mailbox.open(`Khu cấm địa, bậc ${zone}`, { reward, items });
   }
 }

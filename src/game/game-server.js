@@ -8,14 +8,14 @@ import { InsigniaArt } from './art/insignia-art.js';
 import { Portraits } from './art/portraits.js';
 import { Icons, buildCatalog } from './catalog.js';
 import { S2C } from './commands.js';
-import { backgroundOf, fixRaidBackgrounds, loadMap } from './data/maps.js';
+import { backgroundExists, backgroundOf, fixRaidBackgrounds, loadMap } from './data/maps.js';
 import { ArenaBots } from './arena-bots.js';
 import { ArtLibrary } from './data/art.js';
 import { markDrains } from './battle/drains.js';
 import { loadGameData } from './data/tables.js';
 import { BOSS_PLACES } from './data/boss.js';
 import { EXPEDITION_PLACES } from './data/expeditions.js';
-import { GUILD_PLACES, ZONE_MAPS, zoneFoe } from './data/guilds.js';
+import { GUILD_PLACES, LORD_SCENE, ZONE_MAPS, zoneFoe } from './data/guilds.js';
 import { MAP_UI, PLACES } from './data/world.js';
 import { CHAPTERS, stageKey } from './data/chapters.js';
 import { Crowd } from './crowd.js';
@@ -143,6 +143,7 @@ export class GameServer {
     markDrains(data);
     data.zones = 0; // số bậc khu cấm địa có đủ quái trong bảng dữ liệu
     while (ZONE_MAPS.every((_, step) => data.monsters.has(zoneFoe(data.zones + 1, step)))) data.zones += 1;
+    data.lordScene = (await backgroundExists(resourceDir, LORD_SCENE)) ? String(LORD_SCENE) : null;
     return new GameServer({ data, resourceDir, places: new Map(places), ...options });
   }
 

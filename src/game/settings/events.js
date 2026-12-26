@@ -1,12 +1,16 @@
 import * as fun from '../data/fun.js';
-import { GUILD } from '../data/guilds.js';
+import { GUILD, ZONES_PER_LEVEL, ZONE_AREAS, areaOf, lordsOf } from '../data/guilds.js';
+import { zoneLords } from '../guild/zone-lords.js';
+import { statLine } from './boss.js';
 import { DAILY_CHARGE, FIRST_CHARGE, OPENING, PEAK_IDS, PEAK_NAMES, PEAK_PRIZES, RACES, RACE_RIVALS, SPENDING, WEEKLY_CHARGE } from '../data/incomes.js';
 import { LEAF_WAR_PRIZES } from '../data/leaf-war.js';
 import { BET_STAGES, FINISHES, TOURNAMENT } from '../data/tournament.js';
+import { fighterOf } from '../fighters.js';
 import { MAX_LEVEL } from '../formulas.js';
 import { holidayAt } from '../holiday.js';
 import { weekNo } from '../calendar.js';
-import { MOST_THINGS, SHOP_MONEY, choice, good, ninja, number, percent, prize, rows, things, toggle } from './fields.js';
+import { strongestOf } from '../roster.js';
+import { MOST_THINGS, SHOP_MONEY, choice, fighter, good, ninja, number, percent, prize, rows, things, toggle } from './fields.js';
 
 /*
  * Các sự kiện sửa được ở trang quản lý, mỗi sự kiện một thẻ. icon: vật phẩm lấy hình; defaults: số ban đầu; sections: các ô để sửa;
@@ -18,6 +22,7 @@ const { THING: T } = fun;
 
 const level = (from = 1) => number('Mở từ cấp', { min: from, max: MAX_LEVEL });
 const NB = 'nguyên bảo';
+const lordAreas = Array.from({ length: ZONE_AREAS }, (_, i) => `Khu ${i + 1}`);
 const goals = (label, unit, { max = 10, hint, fixed = false } = {}) => rows(label, { value: number('Mốc', { min: 1, unit }), prize: prize('Phần thưởng', { max }) }, { name: 'Mốc', max: fixed ? 1 : 15, rising: 'value', hint });
 const goods = (label, more = {}, options = {}) => rows(label, { id: good('Món hàng'), price: number('Giá', { min: 1, unit: options.unit }), ...more }, { name: 'Món', min: 0, max: 60, loose: true, hint: options.hint });
 /** Bảng hàng có sẵn trong game, chỉ lấy những món có thật. */
@@ -225,7 +230,7 @@ export const EVENTS = [
   },
   {
     key: 'guild', name: 'Bang hội', icon: 259_060, when: 'Luôn mở', note: 'Cống hiến kiếm được từ điểm danh, yến tiệc, dấu ấn và khu cấm địa, tiêu ở cửa hàng trong tổng đàn.',
-    defaults: (data) => ({ ...GUILD, shop: sold(data, 'faction').map(({ id, price, currency }) => ({ id, price, currency: Math.abs(currency) === TRIBUTE ? 'tribute' : 'gold' })) }),
+    defaults: (data) => ({ ...GUILD, lords: lordsOf(data), shop: sold(data, 'faction').map(({ id, price, currency }) => ({ id, price, currency: Math.abs(currency) === TRIBUTE ? 'tribute' : 'gold' })) }),
     sections: [
       { title: 'Đóng góp hằng ngày', fields: {
         createPrice: number('Giá lập bang', { max: MOST_THINGS * 1000, unit: 'bạc' }), weekendRate: number('Cuối tuần nhân', { min: 1, max: 100, unit: 'lần' }),
@@ -236,9 +241,28 @@ export const EVENTS = [
       { title: 'Hạ boss khu cấm địa', fields: {
         zoneRate: percent('Bạc, uy danh, bí kỹ, kinh nghiệm', { max: 100, hint: 'So với mức gốc, vốn lớn dần theo bậc.' }), zoneTribute: number('Cống hiến'), zoneTributeStep: number('Cống hiến thêm mỗi bậc'),
       } },
+      { title: 'Boss khu cấm địa', fields: { lords: rows('Khu', {
+        who: fighter('Trùm'), hp: percent('Máu', { min: 0.01, max: 100, hint: 'So với mức tự tính theo sức đội đang đánh, tính cả boss ra trước.' }), attack: percent('Công', { min: 0.01, max: 100 }), defense: percent('Thủ', { min: 0.01, max: 100 }),
+      }, { names: lordAreas, paged: true, titled: 'who', preview: true, hint: 'Mỗi khu có ba bậc: dễ, khó, địa ngục. Boss trong bảng của game ra trận trước, hạ xong thì tới trùm.' }) } },
       { title: 'Bảng danh dự hằng tuần', fields: { honors: rows('Hạng', { prize: prize('Quà cho mỗi thành viên') }, { names: GUILD.honors.map((_, i) => `Hạng ${i + 1}`) }) } },
       { title: 'Cửa hàng cống hiến', fields: { shop: goods('Hàng', { currency: choice('Trả bằng', { tribute: 'Cống hiến', gold: 'Nguyên bảo' }) }) } },
     ],
+    check: ({ lords }, game) => {
+      // Trùm mặc định mà thiếu hình thì trận cuối chỉ có boss của bảng, nên không tính là lỗi.
+      const usual = lordsOf(game.data);
+      const bad = lords.findIndex(({ who }, i) => who !== usual[i].who && !game.art.canFight(fighterOf(who, game.data).record.appr));
+      return bad >= 0 ? [['lords', bad, 'who'], 'Bộ file game không có hình chiến đấu của người này nên không ra trận được'] : null;
+    },
+    preview: ({ lords }, game) => {
+      const champion = strongestOf(game);
+      if (!champion) return {};
+      return Object.fromEntries(lords.flatMap((_, area) => {
+        const zone = Math.min((area + 1) * ZONES_PER_LEVEL, game.data.zones);
+        if (areaOf(zone) !== area) return []; // bảng của game không có khu này
+        const { data } = zoneLords(game, zone, champion, lords).at(-1);
+        return [[`lords.${area}`, `Khi ${champion.name}, người mạnh nhất server, đánh bậc khó nhất của khu: ${data.name} có ${statLine(data)}.`]];
+      }));
+    },
     phrases: (v) => [
       ['5 kinh nghiệm bang hội và 25 cống hiến', `${v.signExp} kinh nghiệm bang hội và ${v.signTribute} cống hiến`],
       ['Tiêu tốn 500 NB', `Tiêu tốn ${v.feastPrice} NB`],

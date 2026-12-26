@@ -277,8 +277,6 @@ export class GuildDesk {
     const prize = this.#honorPrize();
     if (!prize || !this.session.mailbox.hasRoom(prize.items.length)) return;
     this.#save({ honorWeek: weekStart(this.now()) });
-    this.session.reward(prize.reward, prize.items);
-    this.session.send(awardHint(prize.reward, prize.items, this.session.game.itemMsg));
-    this.session.mailbox.send();
+    this.session.mailbox.open('Bảng danh dự bang hội', prize);
   }
 }

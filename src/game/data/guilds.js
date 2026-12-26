@@ -3,6 +3,7 @@
  * bảng hàng của game; khu cấm địa lấy từ restricted.xml, quái của nó là nhóm 210001-210267 trong config.xml.
  * Kinh nghiệm lên cấp, số thành viên theo cấp và phần của bot là phần tự đặt.
  */
+import { fighterKey, fighterOf } from '../fighters.js';
 import { TOWN } from './world.js';
 
 export const OPEN_LEVEL = 28;
@@ -33,6 +34,22 @@ export const zoneMapNo = (zone, step) => FIRST_MAP + (zone - 1) * SEQS.length + 
 /** Quái ở khu thứ step: bảng có đúng bảy con cho mỗi cấm địa, con cuối là boss. */
 export const zoneFoe = (zone, step) => FIRST_FOE + (zone - 1) * 10 + step + 1;
 export const ZONES_PER_LEVEL = 3; // dễ, khó, địa ngục
+export const ZONE_AREAS = 9;
+/** Khu của một bậc, tính từ 0: mỗi khu ba bậc. */
+export const areaOf = (zone) => Math.floor((zone - 1) / ZONES_PER_LEVEL);
+/**
+ * Sức của trận cuối so với một boss thế giới cùng sức đội, và nhân thêm từ bậc thấp nhất tới bậc cao nhất. vanguard: phần máu của boss ra trước.
+ * Đo bằng đánh thử hàng loạt: đội cấp 120 nâng hết mức thắng cả 27 bậc và mất chừng nửa máu ở bậc cuối, đội mới lên 120 thì dừng quanh bậc 20.
+ */
+export const ZONE_LORD = { hp: 0.12, attack: 0.75, defense: 0.75, easiest: 0.8, hardest: 1.35, vanguard: 0.35 };
+export const LORD_SCENE = 53; // phông nền trận cuối: hang dung nham
+/** Trùm của chín khu, xem fighters.js: bóng ma Đệ Nhất, Yugito Nhị Vĩ, Madara, Madara Lục Đạo. */
+const LORDS = [...Array(2).fill('quai:601921'), ...Array(2).fill('ninja:43'), ...Array(3).fill('ninja:52'), ...Array(2).fill('ninja:53')];
+/** Bảng của game không có người đó thì dùng luôn boss của bảng. */
+export const lordsOf = (data) => LORDS.map((who, i) => {
+  const own = data.monsters.has(zoneFoe(i * ZONES_PER_LEVEL + 1, 6)) ? zoneFoe(i * ZONES_PER_LEVEL + 1, 6) : data.monsters.keys().next().value;
+  return { who: fighterOf(who, data) ? who : fighterKey('quai', own), hp: 1, attack: 1, defense: 1 };
+});
 /** Loại bản đồ theo client. */
 const [GUILD_UI, ZONE_UI] = [7, 10];
 export const GUILD_HALL = 'guildHall';
