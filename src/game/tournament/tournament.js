@@ -1,27 +1,15 @@
-import * as characterModel from '../../models/character.model.js';
+import * as replayModel from '../../models/replay.model.js';
 import * as worldModel from '../../models/world.model.js';
-import { Battle, RED_WIN } from '../battle/battle.js';
-import { BOT_COUNT, ELITE_BOTS } from '../data/arena.js';
-import { QUALIFIER, TIMES, WINS_NEEDED, ZONES } from '../data/tournament.js';
-import { sessionFor } from '../roster.js';
 import { WEEK_MS, midnight, weekStart } from '../calendar.js';
+import { QUALIFIER, TIMES } from '../data/tournament.js';
+import { CupRun, OWNER } from './cup-run.js';
 
 const STORE = 'tournament';
 const FIRST_SEASON = new Date(2026, 11, 14).getTime(); // tuần đầu tiên có giải này
-const BOT_KEY = /^bot-(\d+)$/;
-const rankOf = (guid) => Number(BOT_KEY.exec(guid)?.[1] ?? 0);
 const STAGES = TIMES.stages.length;
-const GAP = 6; // chênh lực chiến gấp rưỡi thì gần như chắc thắng
-
-/** Trộn một danh sách. */
-function shuffled(list, random) {
-  const rest = [...list];
-  for (let i = rest.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [rest[i], rest[j]] = [rest[j], rest[i]];
-  }
-  return rest;
-}
+const SLICE_MS = 25; // mỗi lần tính chừng này rồi nhường cho người đang chơi
+const REST_MS = 60;
+const WATCH_MS = 15_000;
 
 /**
  * Giải đấu của cả server, mỗi tuần một kỳ. Hết giờ ghi danh thì tính một lần toàn bộ các trận rồi cất vào database, sau đó cứ tới giờ nào thì
@@ -37,7 +25,7 @@ export class Tournament {
   times(week = weekStart(this.now())) {
     return { from: week, signUpEnds: week + TIMES.signUpEnds, stages: TIMES.stages.map((t) => week + t), next: midnight(week, 7) };
   }
-  season = () => Math.max(1, 1 + Math.round((weekStart(this.now()) - FIRST_SEASON) / WEEK_MS));
+  season = (week = weekStart(this.now())) => Math.max(1, 1 + Math.round((week - FIRST_SEASON) / WEEK_MS));
 
   /** Đang ở đâu trong lịch: { name: 'signUp' }, { name: 'qualifier', round }, { name: 'finals', stage }, hoặc { name: 'over' }. stage: vòng sắp đánh, từ 1. */
   phase() {
@@ -79,82 +67,83 @@ export class Tournament {
   results() {
     const state = this.#state();
     if (state.results || this.now() < this.times().signUpEnds) return state.results;
-    state.results = this.#play(state.signed);
-    worldModel.save(STORE, state);
-    return state.results;
+    return this.#rush(state.week, state.signed);
   }
   /** Kỳ trước: { week, results }, null nếu không có. */
   get last() { return this.#state().last; }
 
   // ---- Đánh cả giải ----
 
-  #entry(guid) {
-    const { arenaBots, data, guilds } = this.game;
-    const rank = rankOf(guid);
-    if (rank) {
-      const { name, level, appr, hero, score } = arenaBots.get(rank);
-      return { guid, name, level, appr, school: hero.school, score: Math.round(score), zone: ZONES[1 + (rank % (ZONES.length - 1))], guild: '' };
-    }
-    const character = characterModel.findById(guid);
-    if (!character) return null;
-    const { team, transform } = sessionFor(this.game, character);
-    const hero = data.ninjas.get(character.heroId);
-    return { guid, name: character.name, level: character.level, appr: transform.form?.appr ?? hero.appr, school: hero.school, score: Math.round(team.score), zone: ZONES[0], guild: guilds.of(guid)?.name ?? '' };
+  /** Kỳ cần tính lúc này: kỳ tuần này khi hết giờ ghi danh; hoặc kỳ tuần trước nếu server chưa từng có giải nào, để có nhà vô địch dựng tượng. */
+  #due() {
+    const { week, signed, results, last } = this.#state();
+    if (!results && this.now() >= this.times(week).signUpEnds) return { week, signed };
+    return results || last ? null : { week: midnight(week, -7), signed: [] };
   }
 
-  /** Một trận: true nếu a thắng. */
-  #fight(a, b) {
-    const [human, bot] = [a, b].map((f) => !rankOf(f.guid));
-    if (human !== bot) {
-      const [player, other] = human ? [a, b] : [b, a];
-      const character = characterModel.findById(player.guid);
-      if (character) {
-        const { team } = sessionFor(this.game, character);
-        const battle = new Battle({ red: team.battleSpecs({ pvp: true }), blue: this.game.arenaBots.fighters(rankOf(other.guid)), arts: team.battleArts(), foeArts: this.game.arenaBots.artsOf(rankOf(other.guid)), data: this.game.data });
-        return (battle.finish() === RED_WIN) === human;
-      }
-    }
-    return this.random() < 1 / (1 + (Math.max(1, b.score) / Math.max(1, a.score)) ** GAP);
+  #begin({ week, signed }) {
+    this.job = { week, steps: new CupRun(this.game, { week, signed, random: this.random }).steps() };
+    return this.job;
   }
 
-  #play(signed) {
-    const players = signed.map((id) => this.#entry(id)).filter(Boolean).slice(0, QUALIFIER.field);
-    const needed = QUALIFIER.field - players.length;
-    const gap = Math.floor((BOT_COUNT * 0.6) / Math.max(1, needed));
-    // Mười người đầu đấu trường không dự giải, có họ thì không ai khác vô địch được.
-    const bots = Array.from({ length: needed }, (_, i) => this.#entry(`bot-${ELITE_BOTS + 1 + i * gap + Math.floor(this.random() * gap)}`));
-    const field = shuffled([...players, ...bots], this.random);
-    const lost = field.map(() => 0);
-    const won = field.map(() => 0);
-    const rounds = [];
-    const alive = () => field.map((_, i) => i).filter((i) => lost[i] < QUALIFIER.losses);
-    while (rounds.length < QUALIFIER.rounds && alive().length > QUALIFIER.places) {
-      const waiting = shuffled(alive(), this.random).sort((a, b) => won[b] - lost[b] - won[a] + lost[a]); // gặp người cùng thành tích
-      const matches = [];
-      for (let i = 0; i + 1 < waiting.length; i += 2) {
-        const [a, b] = [waiting[i], waiting[i + 1]];
-        const winner = this.#fight(field[a], field[b]) ? a : b;
-        won[winner] += 1;
-        lost[winner === a ? b : a] += 1;
-        matches.push([a, b, winner]);
-      }
-      rounds.push(matches);
+  #finish(job, results) {
+    this.job = null;
+    const state = this.#state();
+    if (job.week === state.week) state.results = results;
+    else if (!state.last || state.last.week < job.week) state.last = { week: job.week, results };
+    worldModel.save(STORE, state);
+    replayModel.removeBefore(OWNER, midnight(state.week, -7)); // chỉ giữ kỳ này và kỳ trước
+    return results;
+  }
+
+  /** Tính nốt ngay, vì có người đang cần kết quả. */
+  #rush(week, signed) {
+    if (this.job && this.job.week !== week) this.job = null;
+    const job = this.job ?? this.#begin({ week, signed });
+    for (;;) {
+      const { done, value } = job.steps.next();
+      if (done) return this.#finish(job, value);
     }
-    const best = field.map((_, i) => i).sort((a, b) => lost[a] - lost[b] || won[b] - won[a] || field[b].score - field[a].score).slice(0, QUALIFIER.places);
-    const seeds = shuffled(best, this.random);
-    // bracket: 32 chỗ của vòng 1/16, rồi 16, 8, 4, 2 người thắng, cuối cùng là quán quân. Mỗi ô là số thứ tự trong seeds, từ 1.
-    const bracket = seeds.map((_, i) => i + 1);
-    const games = seeds.map(() => []);
-    for (let from = 0, size = QUALIFIER.places; size > 1; from += size, size /= 2) {
-      for (let i = 0; i < size; i += 2) {
-        const [a, b] = [bracket[from + i], bracket[from + i + 1]];
-        const list = [];
-        while (Math.max(...[0, 1].map((side) => list.filter((g) => g === side).length)) < WINS_NEEDED) list.push(this.#fight(field[seeds[a - 1]], field[seeds[b - 1]]) ? 0 : 1);
-        bracket.push(list.filter((g) => g === 0).length >= WINS_NEEDED ? a : b);
-        games.push(list);
+  }
+
+  /** Tính dần sau lưng, mỗi lần một chút. Xong thì gọi done. */
+  prepare(done = () => {}) {
+    if (this.job) return;
+    const due = this.#due();
+    if (!due) return void done();
+    const job = this.#begin(due);
+    const work = () => {
+      if (this.job !== job) return; // đã có người cần gấp nên tính xong rồi
+      const end = performance.now() + SLICE_MS;
+      while (performance.now() < end) {
+        const step = job.steps.next();
+        if (!step.done) continue;
+        this.#finish(job, step.value);
+        done();
+        return;
       }
-    }
-    return { field, rounds, seeds, bracket, games };
+      this.timer = setTimeout(work, REST_MS).unref();
+    };
+    work();
+  }
+  /** Theo dõi theo giờ: tính sẵn kết quả từng kỳ, và có nhà vô địch mới thì báo cho mọi người. */
+  watch() {
+    this.#look();
+    this.watching ??= setInterval(() => this.#look(), WATCH_MS).unref();
+  }
+  #look = () => this.prepare(() => {
+    const champion = this.champion();
+    if (!champion || champion.week === this.crowned) return;
+    const isNew = this.crowned !== undefined;
+    this.crowned = champion.week;
+    for (const player of this.game.players()) player.championChanged();
+    if (isNew) this.game.herald.crowned(champion);
+  });
+
+  stop() {
+    clearInterval(this.watching);
+    clearTimeout(this.timer);
+    this.job = null;
   }
 
   // ---- Đọc kết quả ----
@@ -168,9 +157,9 @@ export class Tournament {
 
   /** Các trận vòng loại đã xong của một người, tới trước vòng before. */
   record(results, index, before) {
-    return results.rounds.slice(0, before).flatMap((matches, round) => matches.filter(([a, b]) => a === index || b === index).map(([a, b, winner]) => {
+    return results.rounds.slice(0, before).flatMap((matches, round) => matches.filter(([a, b]) => a === index || b === index).map(([a, b, winner, report]) => {
       const other = results.field[a === index ? b : a];
-      return { name: other.name, zone: other.zone, round, stage: 0, win: winner === index, games: [Number(winner !== index)] };
+      return { name: other.name, zone: other.zone, round, stage: 0, win: winner === index, games: [Number(winner !== index)], reports: [report] };
     }));
   }
 
@@ -184,7 +173,7 @@ export class Tournament {
       const other = results.field[results.seeds[results.bracket[from + (at ^ 1)] - 1]];
       const slot = from + size + (at >> 1);
       const isRed = at % 2 === 0;
-      list.push({ name: other.name, zone: other.zone, stage, round: 0, win: results.bracket[slot] === seat, games: results.games[slot].map((g) => (isRed ? g : 1 - g)) });
+      list.push({ name: other.name, zone: other.zone, stage, round: 0, win: results.bracket[slot] === seat, games: results.games[slot].map((g) => (isRed ? g : 1 - g)), reports: results.reports?.[slot] ?? [] });
     }
     return list;
   }
@@ -204,6 +193,18 @@ export class Tournament {
     }
     const game = this.finals(results, guid, stage).find((r) => r.stage === stage);
     return game ? (game.win ? guid : 'other') : null;
+  }
+
+  /** Nhà vô địch gần nhất: { week, season, fighter, second, final: các bản ghi trận chung kết }, null nếu chưa có kỳ nào xong. Kỳ này còn đang tính thì trả về kỳ trước. */
+  champion() {
+    const state = this.#state();
+    const isOver = state.results && this.now() >= this.times(state.week).stages.at(-1);
+    const { week, results } = isOver ? state : state.last ?? {};
+    if (!results) return null;
+    const { field, seeds, bracket, reports } = results;
+    const [one, two] = bracket.slice(-3, -1).map((seat) => field[seeds[seat - 1]]);
+    const fighter = field[seeds[bracket.at(-1) - 1]];
+    return { week, season: this.season(week), fighter, second: fighter === one ? two : one, final: reports?.at(-1) ?? [] };
   }
 
   /** "Giá trị" của một người: theo lực chiến và số tiền được đặt. */

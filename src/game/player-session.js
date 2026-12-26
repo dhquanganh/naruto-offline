@@ -3,6 +3,7 @@ import * as characterService from '../services/character.service.js';
 import { HttpError } from '../utils/http-error.js';
 import { createCharacterSchema, parse } from '../utils/validators.js';
 import { Battle, RED_WIN, ENEMY_BATTLE_ID } from './battle/battle.js';
+import { Recording } from './battle/recording.js';
 import { encodeArtAck, encodeResult, encodeSkillAck, encodeStart, encodeTurn } from './battle/encode.js';
 import { talentBadges } from './battle/badges.js';
 import { traitsOf } from './battle/traits.js';
@@ -38,6 +39,7 @@ import { Guide } from './guide.js';
 import { Holiday } from './holiday.js';
 import { HokageRoad } from './hokage-road.js';
 import { LoginGifts } from './login-gifts.js';
+import { playerOf } from './rivals.js';
 import { plainName } from './text.js';
 import { HIRE_CARD, USABLES, isHireCard } from './usables.js';
 import { Pets, isContract } from './pets.js';
@@ -68,6 +70,7 @@ import { GuildDesk } from './guild/desk.js';
 import { GuildZone } from './guild/zone.js';
 import { LeafWarDesk } from './leaf-war.js';
 import { TournamentDesk } from './tournament/desk.js';
+import { isBehindStatue, statueOf } from './tournament/statue.js';
 import { Shop } from './shop.js';
 import { Story } from './story.js';
 import { Talents } from './talents.js';
@@ -713,7 +716,8 @@ export class PlayerSession {
   enterPlace(key, changes = {}) {
     const place = { ...this.game.places.get(key), ...changes };
     const { map } = place;
-    const saved = key === TOWN ? this.townPosition : null;
+    const statue = key === TOWN && this.tournament ? statueOf(this.game) : null;
+    const saved = key === TOWN && !(statue && isBehindStatue(this.townPosition)) ? this.townPosition : null;
     this.leftFrom = null;
     this.position = saved && map.canStand(saved.x, saved.y) ? saved : cellCenter(...place.spawn);
     this.place = place;
@@ -721,7 +725,7 @@ export class PlayerSession {
     this.#clearTimers();
     this.#clearScene();
 
-    this.npcs = new Map((place.npcs ?? []).map((n, i) => [FIRST_NPC_UID + i, { ...n, uid: FIRST_NPC_UID + i, ...this.#stand(n.appr, n.at) }]));
+    this.npcs = new Map([...(place.npcs ?? []), ...(statue ? [statue] : [])].map((n, i) => [FIRST_NPC_UID + i, { ...n, uid: FIRST_NPC_UID + i, ...this.#stand(n.appr, n.at) }]));
 
     this.send(msg.sceneInfo(place, this.position));
     this.send([S2C.SCENE_NPCS, { npces: [...this.npcs.values()].map((n) => ({ npcId: n.id, x: n.at[0], y: n.at[1] })) }]);
@@ -789,12 +793,21 @@ export class PlayerSession {
   }
 
   /** Thêm một NPC vào bản đồ đang đứng. */
-  showGuide(npc) {
-    const uid = FIRST_NPC_UID + this.npcs.size;
+  showGuide(npc, uid = FIRST_NPC_UID + this.npcs.size) {
     const [x, y] = this.place.map.nearest(npc.at);
     const guide = { ...npc, uid, at: [x, y], ...this.#stand(npc.appr, [x, y]), shown: true, marked: false };
     this.npcs.set(uid, guide);
     this.send(msg.npcAppear(guide, false));
+  }
+
+  /** Giải liên server có nhà vô địch mới: thay tượng giữa làng, trao danh hiệu nếu là mình. */
+  championChanged() {
+    this.tournament?.honor();
+    const statue = this.place?.key === TOWN && statueOf(this.game);
+    if (!statue) return;
+    const [old] = [...this.npcs.values()].filter((n) => n.id === statue.id);
+    if (old?.shown) this.send(msg.npcDisappear(old.uid));
+    this.showGuide(statue, old?.uid);
   }
 
   get foesLeft() {
@@ -1210,9 +1223,9 @@ export class PlayerSession {
    * Mở một trận. foes: đối thủ theo thứ tự ra trận [{ data, card, uid }], data đã có chỉ số ra trận.
    * spoils: trả về { reward, items } khi thắng; won, lost: gọi sau khi client đã nhận kết quả.
    * always: thua hay hòa cũng có spoils; red: chỉnh chỉ số từng người bên mình, trả về false thì người đó không ra trận; maxTurns, timeUp: số lượt tối đa và kết quả khi hết lượt, hết thì hòa;
-   * pvp: đấu với bot như đấu với người chơi; rival, foeArts: chủ của đội đối thủ và cấm thuật của họ, xem sideOf trong rivals.js; drains: hai đội có rút được phần trăm máu của nhau không (quái và boss thì lúc nào cũng được); free: xem nhanh kết quả không tốn tiền; award: hàm viết gói phần thưởng; foes có ready thì data đã đủ thanh kỹ năng và thiên phú.
+   * recorded: ghi lại để xem lại được, bản ghi nằm ở battle.recording; pvp: đấu với bot như đấu với người chơi; rival, foeArts: chủ của đội đối thủ và cấm thuật của họ, xem sideOf trong rivals.js; drains: hai đội có rút được phần trăm máu của nhau không (quái và boss thì lúc nào cũng được); free: xem nhanh kết quả không tốn tiền; award: hàm viết gói phần thưởng; foes có ready thì data đã đủ thanh kỹ năng và thiên phú.
    */
-  fight({ foes, background, spoils, won, lost = () => {}, always = false, free = false, pvp = false, drains = pvp, rival = null, foeArts = null, red = (spec) => spec, maxTurns, timeUp, award = msg.award }) {
+  fight({ foes, background, spoils, won, lost = () => {}, always = false, free = false, pvp = false, drains = pvp, rival = null, foeArts = null, red = (spec) => spec, maxTurns, timeUp, award = msg.award, recorded = false }) {
     if (this.battle) return;
     if (this.team.boosts.expire()) this.#boostsChanged();
     const blue = foes.map(({ data, card, uid, ready }, i) => {
@@ -1229,11 +1242,13 @@ export class PlayerSession {
     });
     this.battle = new Battle({ red: this.team.battleSpecs({ pvp }).map(red).filter(Boolean), blue, arts: this.team.battleArts(), foeArts, drains: { red: drains, blue: drains || !rival }, data: this.game.data, maxTurns, timeUp });
     Object.assign(this.battle, { rival, spoils, won, lost, always, free, award });
+    const effects = this.game.battleEffects.of(this.battle);
+    if (recorded) this.battle.recording = new Recording(this.battle, { red: playerOf(this), blue: rival, effects, background });
     for (const size of [2, 3]) if (this.battle.teams.red.length >= size) this.achievements?.best(`squad:${size}`, 1);
     const { id, name, level } = this.character;
     this.send([
       S2C.BATTLE_DATA,
-      encodeStart(this.battle, { player: { guid: id, name, level, appr: this.look, boosts: this.team.boosts.list() }, rival, effects: this.game.battleEffects.of(this.battle), background }),
+      encodeStart(this.battle, { player: { guid: id, name, level, appr: this.look, boosts: this.team.boosts.list() }, rival, effects, background }),
     ]);
   }
 
@@ -1243,6 +1258,7 @@ export class PlayerSession {
     if (!battle || battle.result !== null) return;
     const attacker = battle.redActs ? battle.red : battle.blue;
     const turn = battle.nextTurn();
+    battle.recording?.add(turn, attacker);
     // Kỹ năng do người chơi bấm đã báo lúc bấm, chỉ báo thêm kỹ năng do máy chọn.
     const packet = encodeTurn(battle, turn, attacker, !turn.isRed || battle.auto, !turn.isRed && Boolean(battle.rival));
     if (battle.result !== null) this.#battleReward();
@@ -1266,12 +1282,14 @@ export class PlayerSession {
   }
 
   #skipBattle() {
+    if (this.duel?.skip) return void this.duel.skip(this);
     if (!this.battle || this.duel || this.battle.result !== null) return;
     if (!this.battle.free && !this.wallet.perk(PERK.SKIP_BATTLE) && !this.team.pay({ gold: SKIP_PRICE })) {
       this.notify('Không đủ nguyên bảo', `Xem nhanh kết quả tốn ${SKIP_PRICE} nguyên bảo hoặc phiếu. Từ VIP 6 thì miễn phí.`);
       return;
     }
-    this.battle.finish();
+    if (this.battle.recording) this.battle.recording.playOut();
+    else this.battle.finish();
     this.#battleReward();
     this.send([S2C.BATTLE_DATA, encodeResult(this.battle.result)]);
     this.#endBattle();

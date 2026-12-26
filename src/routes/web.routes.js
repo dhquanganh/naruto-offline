@@ -16,6 +16,7 @@ export function webRoutes(limiters) {
   router.post('/register', form, limiters.register, launcher.submitForm('register'));
   router.post('/logout', form, launcher.logout);
   router.get('/play', requireAuthPage, launcher.play);
+  router.get('/xem-tran', limiters.general, requireAuthPage, launcher.watch);
   router.get('/nap', requireAuthPage, launcher.showTopUp);
   router.post('/nap', form, requireAuthPage, launcher.topUp);
 

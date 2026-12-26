@@ -832,11 +832,15 @@ export class Battle {
     this.#changeHp(turn, killer, -amount);
   }
 
-  /** Bỏ qua phần xem: tính nốt trận. */
-  finish() {
-    // Đối thủ biết dùng cấm thuật mà không còn ai ngồi bấm cho bên mình, thì máy bấm giúp cho công bằng.
+  /** Không còn ai ngồi bấm: máy cầm mọi bên. Đối thủ biết dùng cấm thuật thì máy cũng bấm cấm thuật giúp bên mình cho công bằng. */
+  letMachinePlay() {
     const { blue } = this.controls;
     for (const control of this.#sides) Object.assign(control, { auto: true, autoArts: Boolean(blue) });
+  }
+
+  /** Bỏ qua phần xem: tính nốt trận. */
+  finish() {
+    this.letMachinePlay();
     while (this.result === null) this.nextTurn();
     return this.result;
   }

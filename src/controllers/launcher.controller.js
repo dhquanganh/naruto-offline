@@ -3,6 +3,7 @@ import { personalResources } from '../middlewares/personal-files.js';
 import * as authService from '../services/auth.service.js';
 import * as sessionService from '../services/session.service.js';
 import { HttpError } from '../utils/http-error.js';
+import { watch as watchReplay } from '../game/replay.js';
 import { loginSchema, parse, registerSchema, topUpSchema } from '../utils/validators.js';
 
 /*
@@ -109,9 +110,19 @@ export function play(req, res) {
     isdebug: '',
     policyfileport: 0,
     rechargeurl: `http://${req.get('host')}/nap`, // nút Nạp trong game
+    // Các nút Xem lại: của giải liên server và của đấu trường. Client ghép mã trận vào cuối.
+    playerurl: `http://${req.get('host')}/xem-tran?id=`,
+    playerurl2: `http://${req.get('host')}/xem-tran?id=`,
   });
   res.set('Cache-Control', 'no-store'); // mỗi lần mở trang cần một vé mới
   // Khi mất kết nối, game tự tải lại trang bằng địa chỉ "javascript:", nên riêng trang này phải cho phép.
   res.set('Content-Security-Policy', `${res.get('Content-Security-Policy')};script-src 'self' 'unsafe-inline'`);
   return res.render('play', { title: 'Vào game', username, gameRoot, swfUrl: `/${gameRoot}/Game/Client.swf`, flashvars: String(flashvars) });
+}
+
+/** Client mở trang này khi người chơi bấm Xem lại: server phát trận ngay trong game đang mở, còn trang thì tự đóng. */
+export function watch(req, res) {
+  const session = req.app.get('game')?.sessionOf(req.user.id);
+  const problem = watchReplay(session, Number.parseInt(req.query.id, 10) || 0);
+  res.set('Cache-Control', 'no-store').render('watch', { title: 'Xem lại trận đấu', problem });
 }

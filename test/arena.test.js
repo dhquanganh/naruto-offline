@@ -209,14 +209,14 @@ describe('đấu trường', () => {
     const said = [];
     const bot = server.game.arenaBots.get(1);
     const session = {
-      game: server.game, character: { level: 60, id: 'a', name: 'A', sex: 0 }, team: bot.session.team, look: 1, hero: bot.hero, send() {}, notify: (title) => said.push(title),
+      game: server.game, character: { level: 60, id: 'a', name: 'A', sex: 0, heroId: 1 }, team: bot.session.team, look: 1, hero: bot.hero, send() {}, notify: (title) => said.push(title),
       features: { get: (key, fallback) => structuredClone(states.get(key) ?? fallback), set: (key, value) => states.set(key, value) },
     };
     session.team.sendWallet = () => {};
     const arena = new Arena(session, { now: () => 25 * 3_600_000, random: () => 0.5 });
     arena.catchUp();
     assert.deepEqual([said.length, arena.state.reports.length], [1, 3]);
-    assert.ok(arena.state.reports.every((r) => !r.own));
+    assert.ok(arena.state.reports.every((r) => !r.own && r.replay > 0), 'xem lại được trận đánh lúc mình vắng mặt');
     arena.send();
     assert.ok(arena.state.prize > 0 && arena.state.day === today());
   });

@@ -39,8 +39,8 @@ export const arenaRanking = (list, { writeItem }) => [S2C.ARENA_RANKING, new Bin
 export const arenaAward = (reward, items, points, { itemObject }) => [S2C.ARENA_AWARD, { award: awardObject(reward, items, itemObject), winpt: points }];
 
 /** Một dòng chiến báo. own: mình đi thách đấu hay bị thách đấu; trend: 1 lên hạng, 2 xuống hạng, 0 giữ nguyên. */
-export const arenaReport = ({ at, name, own, won, points, place, trend }) => [
-  S2C.ARENA_REPORT, { activeTime: at, againstName: name, reportType: 0, type: own ? 0 : 1, suc: won ? 0 : 1, place, seq: 0, trend, url: '', areanpt: points },
+export const arenaReport = ({ at, name, own, won, points, place, trend, replay = 0 }) => [
+  S2C.ARENA_REPORT, { activeTime: at, againstName: name, reportType: 0, type: own ? 0 : 1, suc: won ? 0 : 1, place, seq: replay, trend, url: '', areanpt: points },
 ];
 
 /** streaks: [{ id, state, prize }], state: 0 chưa đủ, 1 nhận được, 2 đã nhận. */

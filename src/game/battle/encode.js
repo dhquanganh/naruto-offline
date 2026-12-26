@@ -127,16 +127,16 @@ function writeTurn(w, turn, attacker) {
 
 const writeResult = (w, result, requested) => w.ints(RESULT, result).str('').int(requested ? 1 : 0);
 const writeLaunchArt = (w, isRed, art) => w.int(LAUNCH_ART).bool(isRed).int(art?.id ?? 0);
-const writeLaunch = (w, isRed, skill) => w.int(LAUNCH_SKILL).bool(isRed).int(skill?.id ?? 0).bool(Boolean(skill) && hasQte(skill));
+const writeLaunch = (w, isRed, skill, withQte = true) => w.int(LAUNCH_SKILL).bool(isRed).int(skill?.id ?? 0).bool(withQte && Boolean(skill) && hasQte(skill));
 
 /** attacker: người ra đòn trong lượt đó (sau khi đổi người thì không còn là battle.red/blue nữa). announceSkill, announceArt: báo trước chiêu do máy chọn, để hiện icon trên đầu. */
-export function encodeTurn(battle, turn, attacker, announceSkill, announceArt = false) {
+export function encodeTurn(battle, turn, attacker, announceSkill, announceArt = false, withQte = true) {
   const first = turn.prior ?? turn;
   const skill = announceSkill ? first.action?.skill : null;
   const art = announceArt ? first.art?.art : null;
   const { result } = battle;
   const w = new BinaryWriter().int(1 + Number(Boolean(skill)) + Number(Boolean(art)) + Number(Boolean(turn.change)) + Number(result !== null));
-  if (skill) writeLaunch(w, turn.isRed, skill);
+  if (skill) writeLaunch(w, turn.isRed, skill, withQte);
   if (art) writeLaunchArt(w, turn.isRed, art);
   writeTurn(w, turn, attacker);
   if (turn.change) writeChange(w, battle, turn.change);

@@ -21,7 +21,7 @@ export function rivalOf(game, id) {
 }
 
 /** Chủ của một đội, để client hiện bùa và cấm thuật của họ trong trận. */
-export const playerOf = ({ character: { id, name, level, heroId }, game, team, transform }) => ({ guid: id, name, level, appr: transform.form?.appr ?? game.data.ninjas.get(heroId).appr, boosts: team.boosts.list() });
+export const playerOf = ({ character: { id, name, level, heroId }, game, team, transform }) => ({ guid: id, name, level, appr: transform?.form?.appr ?? game.data.ninjas.get(heroId).appr, boosts: team.boosts.list() });
 
 /** Một đội do máy cầm, đứng bên xanh, đưa thẳng vào PlayerSession.fight. session: phiên thật, phiên tạm, hoặc phiên của bot; ids: chỉ những người này ra trận. */
 export const sideOf = (session, ids) => ({

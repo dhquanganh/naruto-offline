@@ -74,6 +74,14 @@ export class Herald {
     if (ninja.rank >= 5) this.say(NEWS.MATE[ninja.rank] ?? NEWS.GOT, name, plainName(ninja.name));
   }
 
+  /** Loa báo bằng câu tự viết, khi bảng của game không có câu nào hợp. */
+  #shout(text) { for (const session of this.game.players()) session.send([S2C.ANNOUNCEMENT, { type: IN_CHAT, msg: `<font color="#FFCC00">${text}</font>`, sayType: ALSO_RUNNING }]); }
+
+  /** Giải liên server vừa có nhà vô địch. */
+  crowned({ season, fighter }) { this.#shout(`Giải liên server kỳ ${season} đã kết thúc! Chúc mừng nhà vô địch ${fighter.name} (${fighter.zone}). Tượng của người chiến thắng được dựng giữa Làng Lá.`); }
+  /** Nhà vô địch vừa vào game, như câu 901 trong bảng của bản gốc. */
+  championCame({ season, fighter }) { this.#shout(`Quán quân liên server kỳ ${season}, ${fighter.name}, đã vào game!`); }
+
   bossHurt(key, boss, mark, marks) { this.say(NEWS.FLED[key] + marks.indexOf(mark), boss); }
   /** Câu của Hoang mạc chỉ có chỗ cho một tên. */
   bossKilled(key, boss, killer) { this.say(NEWS.KILLED[key], ...(key === 'desert' ? [killer] : [boss, killer])); }

@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const CELL = 50; // mỗi ô đi được rộng 50px, mỗi ảnh nền 200px
 
-const toCell = (x, y) => [Math.floor(x / CELL), Math.floor((y - 1) / CELL)];
+export const toCell = (x, y) => [Math.floor(x / CELL), Math.floor((y - 1) / CELL)];
 export const cellCenter = (cx, cy) => ({ x: cx * CELL + CELL / 2, y: cy * CELL + CELL / 2 });
 
 /** File <res>.swf trong thư mục map là danh sách ô đi được: int32 số ô, rồi (uint16 x, uint16 y, int8 loại). */

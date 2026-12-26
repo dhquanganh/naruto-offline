@@ -1,0 +1,12 @@
+<%- include('partials/head') %>
+<main class="card">
+<% if (problem) { %>
+  <h1>Chưa xem được</h1>
+  <p><%= problem %></p>
+<% } else { %>
+  <h1>Đang phát trong game</h1>
+  <p>Trận đấu đang chiếu ở cửa sổ game. Bạn có thể đóng cửa sổ này.</p>
+  <script src="/_app/close.js"></script>
+<% } %>
+</main>
+<%- include('partials/foot') %>

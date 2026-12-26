@@ -30,7 +30,7 @@ export const PLACES = {
     name: 'Làng Lá',
     res: 10001,
     ui: MAP_UI.TOWN,
-    spawn: [36, 25],
+    spawn: [37, 32], // ngay trước tượng nhà vô địch, xem STATUE trong data/tournament.js
     worldAt: [630, 390],
     worldIcon: 6,
     npcs: [

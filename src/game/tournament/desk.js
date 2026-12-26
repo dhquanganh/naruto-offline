@@ -1,4 +1,7 @@
-import { FINISHES, OPEN, QUALIFIER, ZONES } from '../data/tournament.js';
+import { FINISHES, LORD, OPEN, QUALIFIER, ZONES } from '../data/tournament.js';
+import { watch } from '../replay.js';
+import { rivalOf } from '../rivals.js';
+import { plainName } from '../text.js';
 import { prizeOf } from '../rewards.js';
 import { weekStart } from '../calendar.js';
 import * as msg from './messages.js';
@@ -14,7 +17,7 @@ export class TournamentDesk {
   }
 
   get #id() { return this.session.character.id; }
-  /** bets: [{ week, stage, round, guid, name, zone, money, won }], won là null khi chưa có kết quả. prizeWeek: kỳ gần nhất đã nhận giải. */
+  /** bets: [{ week, stage, round, guid, name, zone, money, won }], won là null khi chưa có kết quả. prizeWeek: kỳ gần nhất đã nhận giải; lordWeek: kỳ gần nhất đã nhận danh hiệu vô địch. */
   get state() { return { bets: [], prizeWeek: 0, ...this.session.features.get(FEATURE, {}) }; }
   #save(change) { this.session.features.set(FEATURE, { ...this.state, ...change }); }
   get #rules() { return this.session.game.settings.get('tournament'); }
@@ -28,6 +31,21 @@ export class TournamentDesk {
   start() {
     this.levelChanged();
     this.#settleBets();
+    const champion = this.honor();
+    if (champion) this.session.game.herald.championCame(champion);
+  }
+
+  /** Mình là nhà vô địch đương nhiệm thì nhận danh hiệu, mỗi kỳ một lần. Trả về kỳ đang giữ ngôi, null nếu không phải mình. */
+  honor() {
+    const champion = this.cup.champion();
+    if (champion?.fighter.guid !== this.#id) return null;
+    const { boosts } = this.session.team;
+    if (this.state.lordWeek !== champion.week && boosts.data.has(LORD.boost)) {
+      boosts.use(LORD.boost, { force: true });
+      this.#save({ lordWeek: champion.week });
+      this.session.boostsChanged();
+    }
+    return champion;
   }
 
   /** Nút của giải hiện từ cấp được xem đấu. */
@@ -99,11 +117,11 @@ export class TournamentDesk {
   }
 
   #showBracket({ name, stage, until }) {
-    const { field, seeds, bracket, games } = this.cup.results();
+    const { field, seeds, bracket, games, reports = [] } = this.cup.results();
     const over = name === 'over';
     const known = over ? bracket.length : QUALIFIER.places * 2 - QUALIFIER.places / 2 ** (stage - 1); // các ô đã biết tới hết vòng trước
     this.session.send(msg.bracketInfo({
-      stage, over, fighters: seeds.map((i) => ({ ...field[i], ...this.cup.worthOf(field[i]) })), bracket: bracket.map((seat, i) => (i < known ? seat : 0)), games: games.map((list, i) => (i < known ? list : [])),
+      stage, over, fighters: seeds.map((i) => ({ ...field[i], ...this.cup.worthOf(field[i]) })), bracket: bracket.map((seat, i) => (i < known ? seat : 0)), games: games.map((list, i) => (i < known ? list : [])), reports,
       betting: over ? {} : this.#betting(stage, 0), wait: until - this.now(), next: this.cup.times().next,
     }));
   }
@@ -128,9 +146,34 @@ export class TournamentDesk {
   }
 
   /** Xem thông tin một người dự giải. */
-  showFighter({ guid }) {
-    const fighter = this.cup.results()?.field.find((f) => f.guid === guid);
-    if (fighter) this.session.arena.showProfile({ name: fighter.name });
+  showFighter({ guid }) { this.#profile(this.cup.results()?.field.find((f) => f.guid === guid)); }
+  #profile(fighter) {
+    if (!fighter) return;
+    const { arenaBots } = this.session.game;
+    const rank = arenaBots.rankOfGuid(fighter.guid);
+    if (rank) arenaBots.get(rank); // bot của giải chỉ tra được theo tên sau khi đã dựng
+    this.session.arena.showProfile({ name: fighter.name });
+  }
+
+  /** Đội hình của một người dự giải viết thành lời. Bảng thông tin của client chỉ điền đủ khi chính nó hỏi, nên không mở bảng đó từ đây được. */
+  #lineup({ guid, name, level }) {
+    const { game } = this.session;
+    const rank = game.arenaBots.rankOfGuid(guid);
+    const team = (rank ? game.arenaBots.get(rank).session : rivalOf(game, guid))?.team;
+    const mates = team?.battleSpecs().map((f) => plainName(f.name)).filter((n) => n !== name) ?? [];
+    return `${name}, cấp ${level}, ${mates.length ? `ra trận cùng ${mates.join(' và ')}` : 'ra trận một mình'}.`;
+  }
+
+  /** Nói chuyện với tượng nhà vô địch, xem statue.js. */
+  talk(command) {
+    const champion = this.cup.champion();
+    if (!champion) return undefined;
+    const { fighter, final } = champion;
+    if (command === '@tournament_champion') return { tell: this.#lineup(fighter), options: [{ label: 'Quay lại', command: '@main' }] };
+    const chosen = final[Number(/^@tournament_final_(\d+)$/.exec(command)?.[1] ?? NaN)];
+    const problem = chosen && watch(this.session, chosen);
+    if (chosen && !problem) return undefined;
+    return { tell: problem ?? `Trận chung kết đánh ba thắng hai, có ${final.length} ván.`, options: final.map((_, i) => ({ label: `Xem ván ${i + 1}`, command: `@tournament_final_${i}` })) };
   }
 
   // ---- Đặt cược ----

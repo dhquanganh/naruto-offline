@@ -3,6 +3,7 @@ import { Bonds } from './bonds.js';
 import { LOOK, boostWorks } from './boosts.js';
 import { BOT_COUNT, ELITE_BOTS, ELITE_NAMES, FIRST_TITLE, META_BOTS, META_NINJAS, META_TEAMS, NAME_HEADS, NAME_TAILS, START_POINTS, TITLE_POINTS } from './data/arena.js';
 import { isNewStep } from './data/ladder.js';
+import { CUP_POOL, cupNo, cupShare, holdBack, isCupRank } from './cup-bots.js';
 import { ITEM } from './data/tables.js';
 import { ordinaryGem } from './equipment.js';
 import { Features } from './features.js';
@@ -49,6 +50,7 @@ function shuffledNames() {
 
 /** Điểm của người đứng thứ rank: càng lên cao càng cách xa nhau. */
 export function pointsOf(rank) {
+  if (isCupRank(rank)) return pointsOf(1 + Math.round((1 - cupShare(rank)) * 100)); // danh hiệu ngang với người đứng gần đầu bảng
   const climb = (BOT_COUNT - rank) / (BOT_COUNT - 1);
   return Math.round(START_POINTS + LEAD + 4500 * climb ** 2.2 + (rank <= ELITE_BOTS ? 200 * (ELITE_BOTS + 1 - rank) : 0));
 }
@@ -60,7 +62,7 @@ export const titleOf = (points) => FIRST_TITLE + TITLE_POINTS.findLastIndex((fro
  * Không ai được cộng thẳng chỉ số: bot có gì thì người chơi cũng kiếm được thứ đó.
  */
 export function profileOf(rank) {
-  if (rank <= ELITE_BOTS) return { level: MAX_LEVEL, growth: 1 };
+  if (rank <= ELITE_BOTS || isCupRank(rank)) return { level: MAX_LEVEL, growth: 1 };
   const climb = (BOT_COUNT - rank) / (BOT_COUNT - 1);
   return { level: Math.round(LOWEST_LEVEL + (MAX_LEVEL - LOWEST_LEVEL - 1) * climb ** 0.85), growth: 0.85 * climb ** 2.2 };
 }
@@ -94,18 +96,21 @@ export class ArenaBots {
 
   /** Tên theo hạng, không cần dựng cả đội của bot. */
   nameOf = (rank) => this.#nameOf(rank);
-  #nameOf = (rank) => (rank <= ELITE_BOTS ? ELITE_NAMES[rank - 1] : this.names[rank - 1]);
+  #nameOf = (rank) => (rank <= ELITE_BOTS ? ELITE_NAMES[rank - 1] : this.names[isCupRank(rank) ? this.names.length - CUP_POOL + cupNo(rank) : rank - 1]);
 
   size = BOT_COUNT;
 
   rankOfGuid(guid) {
     const rank = Number(/^bot-(\d+)$/.exec(guid)?.[1]);
-    return rank >= 1 && rank <= BOT_COUNT ? rank : 0;
+    return (rank >= 1 && rank <= BOT_COUNT) || (isCupRank(rank) && cupNo(rank) < CUP_POOL) ? rank : 0;
   }
   rankOfName = (name) => this.#names.get(name) ?? 0;
 
   get(rank) {
-    if (!this.#known.has(rank)) this.#known.set(rank, this.#build(rank, rank <= ELITE_BOTS ? this.#eliteSeeds[rank - 1] : rank));
+    if (!this.#known.has(rank)) {
+      this.#known.set(rank, this.#build(rank, rank <= ELITE_BOTS ? this.#eliteSeeds[rank - 1] : rank));
+      if (isCupRank(rank)) this.#names.set(this.#nameOf(rank), rank);
+    }
     return this.#known.get(rank);
   }
 
@@ -122,8 +127,10 @@ export class ArenaBots {
     const { level } = profile;
     const heroId = 1 + Math.floor(random() * HEROES);
     const points = pointsOf(rank);
-    const isElite = rank <= ELITE_BOTS;
-    const mates = this.#mates(profile, random, isElite ? META_TEAMS[seed - 1] : rank <= META_BOTS ? [META_NINJAS[Math.floor(random() * META_NINJAS.length)]] : []);
+    const isCup = isCupRank(rank);
+    const isElite = rank <= ELITE_BOTS || isCup;
+    const anyMeta = () => META_NINJAS[Math.floor(random() * META_NINJAS.length)];
+    const mates = this.#mates(profile, random, isCup ? [...new Set([anyMeta(), anyMeta()])] : isElite ? META_TEAMS[seed - 1] : rank <= META_BOTS ? [anyMeta()] : []);
     const members = [MAIN, ...mates];
     const character = { id: guidOf(rank), name: this.#nameOf(rank), heroId, sex: (heroId - 1) % 2, level, exp: 0, vipExp: 0, silver: 0, gold: 0, gift: 0, fame: 0, arcana: 0, cards: 0, points: 0, tribute: 0, vigour: 0 };
     const transform = this.#transform(profile, random);
@@ -132,7 +139,7 @@ export class ArenaBots {
       formation: [MAIN, ...mates, 0, 0].slice(0, 3),
       skills: this.#skills(profile, random),
       items: (isElite ? [] : members.flatMap((id) => this.#gear(id, profile, random))).map((e, i) => ({ ...e, id: i + 1, count: 1, place: 'worn', refined: null })),
-      boosts: [titleOf(points), ...(isElite ? this.#shopBoosts : []), transform.boost].filter((id) => data.boosts.has(id)).map((id) => ({ id, endsAt: FOREVER })),
+      boosts: [titleOf(points), ...(isElite ? this.#shopBoosts.filter(() => !isCup || random() < cupShare(rank)) : []), transform.boost].filter((id) => data.boosts.has(id)).map((id) => ({ id, endsAt: FOREVER })),
       features: { [UNLOCKED]: level >= THIRD_ART_FROM, transform: transform.state, gates: this.#gates(members, profile), foster: this.#foster(members, profile), pets: this.#pets(members, profile, random), bonds: this.#bonds(members, profile, random) },
     });
     const session = { character, game: this.game, stores, story: null, activity: null, send() {}, notify() {}, sendProgress() {}, appearanceMayChange() {} };
@@ -144,6 +151,7 @@ export class ArenaBots {
     session.pets = new Pets(session);
     session.bonds = new Bonds(session, { free: true });
     if (isElite) this.#perfect(session);
+    if (isCup) holdBack(session, cupShare(rank));
     const hero = data.ninjas.get(heroId);
     return { rank, guid: character.id, name: character.name, sex: character.sex, level, points, hero, appr: session.transform.form?.appr ?? hero.appr, score: session.team.members.reduce((sum, m) => sum + battleScore(m.stats), 0), session };
   }

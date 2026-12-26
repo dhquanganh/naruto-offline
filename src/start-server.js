@@ -31,6 +31,7 @@ async function startGame(config) {
   await game.listen(config.gamePort, config.host).catch((err) => {
     throw listenError(err, config.gamePort);
   });
+  game.tournament.watch();
   console.log(`Game chạy ở cổng ${game.port}`);
   return game;
 }

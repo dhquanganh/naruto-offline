@@ -218,7 +218,11 @@ export const EVENTS = [
   {
     key: 'tournament', name: 'Giải đấu liên server', icon: T.ORDER_GOLD, when: 'Hằng tuần, tối thứ Bảy', note: 'Giải gửi qua hộp thư khi giải kết thúc.',
     defaults: () => TOURNAMENT,
+    check: ({ weakest, strongest }) => (weakest <= strongest ? null : [['strongest'], 'Bot mạnh nhất không được yếu hơn bot yếu nhất']),
     sections: [
+      { title: 'Bot dự giải', hint: 'Bot lấp cho đủ 64 người, mạnh dần đều từ người yếu nhất tới người mạnh nhất. 100% là đã nâng hết mức mọi hệ thống, ngang ba người đầu đấu trường. Áp dụng từ kỳ sau.', fields: {
+        weakest: percent('Bot yếu nhất', { min: 0.1 }), strongest: percent('Bot mạnh nhất', { min: 0.1 }),
+      } },
       { title: 'Giải thưởng', hint: 'Bảng ghi danh trong game chỉ hiện giải của nhà vô địch.', fields: { prizes: rows('Thành tích', { prize: prize('Phần thưởng') }, { names: FINISHES }) } },
       { title: 'Đặt cược', fields: {
         betRate: number('Đoán đúng được trả gấp', { min: 1, max: 100, unit: 'lần tiền cược', hint: 'Trả bằng phiếu. Chữ trong game vẫn ghi gấp đôi.' }),

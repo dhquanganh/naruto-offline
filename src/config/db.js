@@ -188,6 +188,17 @@ const MIGRATIONS = [
   // points: điểm tích lũy (từ máy tìm mỹ vị), tiêu ở trang Đổi điểm của cửa hàng. tribute: cống hiến bang.
   `ALTER TABLE characters ADD COLUMN points INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE characters ADD COLUMN tribute INTEGER NOT NULL DEFAULT 0;`,
+
+  // replays: bản ghi các trận đấu để xem lại, xem models/replay.model.js.
+  `CREATE TABLE replays (
+     id      INTEGER PRIMARY KEY AUTOINCREMENT,
+     owner   TEXT NOT NULL,
+     made_at INTEGER NOT NULL,
+     red     TEXT NOT NULL,
+     blue    TEXT NOT NULL,
+     packets BLOB NOT NULL
+   ) STRICT;
+   CREATE INDEX replays_by_owner ON replays (owner, made_at);`,
 ];
 
 const UNIQUE_VIOLATION = 2067; // SQLITE_CONSTRAINT_UNIQUE

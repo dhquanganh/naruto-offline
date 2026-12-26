@@ -32,6 +32,7 @@ import { rankItems, starItems } from './loot.js';
 import { planPace } from './pace.js';
 import { FlowerBoard } from './events/flowers.js';
 import { LeafWar } from './leaf-war.js';
+import { LORD } from './data/tournament.js';
 import { Tournament } from './tournament/tournament.js';
 import { Guilds } from './guild/guilds.js';
 import { Peaks } from './peaks.js';
@@ -92,6 +93,7 @@ export class GameServer {
     this.clock = clock;
     this.insigniaArt = new InsigniaArt(resourceDir);
     this.effects = new EffectGallery(resourceDir, data);
+    this.#dressLord();
     this.battleEffects = new BattleEffects(resourceDir);
     this.art = new ArtLibrary(resourceDir, [...data.pets.kinds.values()].map(([row]) => row.appr));
     this.portraits = new Portraits(resourceDir);
@@ -152,6 +154,12 @@ export class GameServer {
     return new GameServer({ data, resourceDir, places: new Map(places), ...options });
   }
 
+  /** Danh hiệu của nhà vô địch liên server tự hiện trên đầu; thiếu hình gốc thì mượn hình danh hiệu khác. */
+  #dressLord() {
+    const lord = this.data.boosts.get(LORD.boost);
+    if (lord) Object.assign(lord, { showsItself: true, effect: [lord.effect, ...LORD.looks].find(this.insigniaArt.canShow) ?? lord.effect });
+  }
+
   /** Gắn quái, chỗ đứng và vật phẩm rơi cho từng ải. */
   #withStages(places) {
     const dropsOf = new Map();
@@ -193,6 +201,7 @@ export class GameServer {
   async close() {
     const closed = new Promise((resolve) => this.server.close(resolve));
     this.herald.stop();
+    this.#tournament?.stop();
     for (const [socket, session] of this.#connections) {
       session.dispose();
       socket.destroy();

@@ -67,7 +67,8 @@ function guard(win, partition) {
   webContents.on('new-window', (event, url) => {
     event.preventDefault();
     if (!isOurs(url)) return;
-    const child = new BrowserWindow({ parent: win, width: 920, height: 720, title: NAME, icon: ICON, backgroundColor: '#1f2628', webPreferences: { partition, contextIsolation: true } });
+    const child = new BrowserWindow({ parent: win, width: 920, height: 720, title: NAME, icon: ICON, backgroundColor: '#1f2628', show: false, webPreferences: { partition, contextIsolation: true } });
+    child.once('ready-to-show', () => child.show()); // trang Xem lại tự đóng ngay, đợi vẽ xong mới hiện thì nó không nháy lên
     child.removeMenu();
     guard(child, partition);
     child.webContents.on('will-navigate', (_, next) => { if (new URL(next).pathname === '/play') child.close(); }); // liên kết "Vào game": game đang mở sẵn ở cửa sổ chính
