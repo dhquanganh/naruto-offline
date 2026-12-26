@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import express from 'express';
+import { deflateSync } from 'node:zlib';
+import { GearIcons } from '../src/game/art/gear-icons.js';
+import { RGBA, decodePng, encodePng } from '../src/game/art/png.js';
 import { PET_SKILL_DRAWINGS } from '../src/game/art/substitutes.js';
 import { Icons } from '../src/game/catalog.js';
 import { ITEM } from '../src/game/data/tables.js';
@@ -72,5 +75,45 @@ describe('icon vật phẩm mà cache không có', () => {
     assert.deepEqual([9004, 505, 509, 500].map((id) => icons.item(data.items.get(id))), [
       { url: '/_app/icons/9004.png', exact: false }, { url: '/admin/portraits/head/5002.svg', exact: false }, { url: '/cdn/Resource/icon/508.png', exact: false }, { url: '/cdn/Resource/icon/500.png', exact: true },
     ]);
+  });
+});
+
+describe('icon trang bị dựng từ phẩm khác', () => {
+  const SIDE = 12;
+  /** Nền của năm phẩm, mỗi điểm một màu hơi khác nhau. */
+  const back = (tier, i) => [[120, 120, 120], [30, 160, 40], [20, 50, 220], [170, 60, 210], [250, 170, 30]][tier - 1].map((v, c) => v + ((i * (c + 3)) % 17) - 8);
+  /** Món thứ n che một mảng vuông ở chỗ khác nhau, viền bán trong suốt. */
+  const cover = (n, i) => { const [x, y] = [i % SIDE, Math.floor(i / SIDE)]; const d = Math.max(Math.abs(x - 3 - (n % 3) * 3), Math.abs(y - 3 - (n % 4) * 2)); return d < 3 ? 1 : d === 3 ? 0.5 : 0; };
+  const paint = (n) => [40 + n * 12, 200 - n * 9, 90 + n * 5];
+  const drawn = (n, tier) => Buffer.from(Array.from({ length: SIDE * SIDE }, (_, i) => [...back(tier, i).map((v, c) => Math.round(v + (paint(n)[c] - v) * cover(n, i))), 255]).flat());
+  const iconOf = (n, tier) => 1000 + n * 10 + tier;
+  const gear = new Map(Array.from({ length: 12 }, (_, n) => [1, 2, 3, 4, 5].map((tier) => item(iconOf(n, tier), 'Đồ', { type: ITEM.EQUIP, slot: n % 6, tier, useLevel: n < 6 ? 1 : 20 }))).flat().map((i) => [i.id, i]));
+  let dir;
+  before(async () => { dir = await mkdtemp(path.join(tmpdir(), 'gear-')); });
+  after(() => rm(dir, { recursive: true }));
+
+  it('đúng hình vẽ trên đúng nền của phẩm; hình có sẵn thì không đụng tới', async () => {
+    const lacks = (n, tier) => (tier === 4 && n < 3) || (n === 4 && tier !== 1);
+    for (const [n, tier] of Array.from({ length: 12 }, (_, x) => [1, 2, 3, 4, 5].map((t) => [x, t])).flat()) if (!lacks(n, tier)) await writeFile(path.join(dir, `${iconOf(n, tier)}.png`), encodePng(SIDE, SIDE, RGBA, drawn(n, tier)));
+    const icons = new GearIcons(dir, gear);
+    const off = (n, tier) => { const { rgba } = decodePng(icons.get(iconOf(n, tier))); const real = drawn(n, tier); return real.reduce((sum, v, i) => sum + Math.abs(v - rgba[i]), 0) / real.length; };
+    for (const n of [0, 1, 2]) assert.ok(off(n, 4) < 2, `món ${n} lệch ${off(n, 4)}`);
+    assert.ok(off(4, 4) < 12, `chỉ có một phẩm, lệch ${off(4, 4)}`);
+    assert.equal(icons.get(77), null, 'không phải trang bị theo phẩm');
+  });
+
+  it('không đủ hình hay file hỏng thì thôi, để dùng hình thay thế như cũ', async () => {
+    const poor = await mkdtemp(path.join(tmpdir(), 'gear-'));
+    await writeFile(path.join(poor, `${iconOf(0, 1)}.png`), encodePng(SIDE, SIDE, RGBA, drawn(0, 1)));
+    await writeFile(path.join(poor, `${iconOf(0, 3)}.png`), 'không phải ảnh');
+    assert.equal(new GearIcons(poor, gear).get(iconOf(0, 4)), null);
+    await rm(poor, { recursive: true });
+  });
+
+  it('đọc được PNG dùng bảng màu', () => {
+    const chunk = (name, body) => { const out = Buffer.alloc(body.length + 12); out.writeUInt32BE(body.length, 0); out.write(name, 4, 'latin1'); body.copy(out, 8); return out; };
+    const head = Buffer.from([0, 0, 0, 2, 0, 0, 0, 1, 8, 3, 0, 0, 0]);
+    const file = Buffer.concat([Buffer.alloc(8), chunk('IHDR', head), chunk('PLTE', Buffer.from([1, 2, 3, 4, 5, 6])), chunk('tRNS', Buffer.from([7])), chunk('IDAT', deflateSync(Buffer.from([0, 1, 0]))), chunk('IEND', Buffer.alloc(0))]);
+    assert.deepEqual([...decodePng(file).rgba], [4, 5, 6, 255, 1, 2, 3, 7]);
   });
 });

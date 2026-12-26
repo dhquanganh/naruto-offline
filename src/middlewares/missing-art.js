@@ -61,6 +61,7 @@ export function missingArt(gameFilesDir, { art, icons, portraits, data, buffs, p
     if (existsSync(drawing)) return readFileSync(drawing);
     const source = icons?.forGame(id);
     if (source?.drawing) return readFileSync(path.join(DRAWN_ICONS, `${source.drawing}.png`));
+    if (source?.gear) return icons.gear.get(source.gear);
     if (source?.appr) return portraits.icon(source.appr);
     return source?.icon && source.icon !== id ? readFileSync(path.join(dir, `${source.icon}.png`)) : null;
   };

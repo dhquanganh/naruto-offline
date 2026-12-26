@@ -5,7 +5,8 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { deflateSync, inflateSync } from 'node:zlib';
 import jpegJs from 'jpeg-js';
-import { Portraits, encodePng, jpegSize } from '../src/game/art/portraits.js';
+import { encodePng } from '../src/game/art/png.js';
+import { Portraits, jpegSize } from '../src/game/art/portraits.js';
 import { TAG, buildSwf, parseSwf } from '../src/game/art/swf.js';
 
 const u16 = (v) => Buffer.from([v & 0xff, v >> 8]);

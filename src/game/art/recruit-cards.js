@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { inflateSync } from 'node:zlib';
-import { RGBA, encodePng } from './portraits.js';
+import { RGBA, decodePng, encodePng } from './png.js';
 
 /*
  * Thẻ nhẫn giả trong Sách nhẫn giả của Trại chiêu mộ: Resource/ui/dialog/huobanzhaomu/card/<mã nhẫn giả>.png. Người nào không có ảnh thẻ thì dựng từ ảnh nửa
@@ -11,34 +10,6 @@ const EDGE = 6; // bề dày khung
 const TOP = [214, 226, 205]; // nền sau lưng, từ trên xuống
 const BOTTOM = [222, 212, 170];
 const FADE = [0.68, 0.8]; // từ khoảng này của chiều cao thì hiện dần phần đáy của thẻ mẫu, có chữ ghi hạng
-
-/** Đọc PNG 8 bit RGBA không đan dòng, dạng của mọi ảnh thẻ trong game. */
-export function decodePng(file) {
-  const [width, height] = [file.readUInt32BE(16), file.readUInt32BE(20)];
-  if (file[24] !== 8 || file[25] !== RGBA || file[28]) throw new Error('không phải PNG 8 bit RGBA');
-  const parts = [];
-  for (let o = 8; o + 8 <= file.length;) {
-    const size = file.readUInt32BE(o);
-    if (file.toString('latin1', o + 4, o + 8) === 'IDAT') parts.push(file.subarray(o + 8, o + 8 + size));
-    o += size + 12;
-  }
-  const raw = inflateSync(Buffer.concat(parts));
-  const stride = width * 4;
-  const rgba = Buffer.alloc(stride * height);
-  for (let y = 0; y < height; y += 1) {
-    const filter = raw[y * (stride + 1)];
-    for (let x = 0; x < stride; x += 1) {
-      const left = x >= 4 ? rgba[y * stride + x - 4] : 0;
-      const up = y ? rgba[(y - 1) * stride + x] : 0;
-      const corner = x >= 4 && y ? rgba[(y - 1) * stride + x - 4] : 0;
-      const guess = left + up - corner;
-      const [a, b, c] = [Math.abs(guess - left), Math.abs(guess - up), Math.abs(guess - corner)];
-      const near = a <= b && a <= c ? left : b <= c ? up : corner;
-      rgba[y * stride + x] = raw[y * (stride + 1) + 1 + x] + [0, left, up, (left + up) >> 1, near][filter];
-    }
-  }
-  return { width, height, rgba };
-}
 
 /** frame: thẻ mẫu; bust: ảnh nửa người; keepsRank: đáy của thẻ mẫu có đúng chữ ghi hạng không. */
 export function buildCard(frame, bust, keepsRank) {

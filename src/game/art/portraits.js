@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { crc32, deflateSync, inflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 import jpeg from 'jpeg-js';
+import { GRAY, RGBA, encodePng } from './png.js';
 import { sameHero } from './substitutes.js';
 import { TAG, buildSwf, parseSwf, symbolsOf } from './swf.js';
 
@@ -11,30 +12,6 @@ import { TAG, buildSwf, parseSwf, symbolsOf } from './swf.js';
  */
 /** Kích cỡ -> các file dùng được, hợp nhất đứng trước. 99000: đầu 80px, 99004: đầu 52px, 99003: nửa người 250px. */
 const FILES = { head: ['99000', '99004', '99003'], bust: ['99003', '99000', '99004'] };
-
-const GRAY = 0;
-export const RGBA = 6;
-const CHANNELS = { [GRAY]: 1, [RGBA]: 4 };
-
-/** pixels: các dòng nối liền nhau, mỗi kênh một byte. */
-export function encodePng(width, height, type, pixels) {
-  const stride = width * CHANNELS[type];
-  const rows = Buffer.alloc((stride + 1) * height); // byte đầu mỗi dòng là kiểu lọc, 0 là không lọc
-  for (let y = 0; y < height; y += 1) pixels.copy(rows, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
-  const chunk = (name, body) => {
-    const data = Buffer.concat([Buffer.from(name, 'latin1'), body]);
-    const out = Buffer.alloc(data.length + 8);
-    out.writeUInt32BE(body.length, 0);
-    data.copy(out, 4);
-    out.writeUInt32BE(crc32(data), data.length + 4);
-    return out;
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header.set([8, type], 8);
-  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
-}
 
 /** Đọc kích thước ở khối SOF của file JPEG. */
 export function jpegSize(jpeg) {
@@ -114,7 +91,7 @@ function toIcon({ width, height, data }) {
   const side = Math.min(width, height);
   const left = (width - side) / 2;
   const step = side / ICON;
-  const out = Buffer.alloc(ICON * ICON * CHANNELS[RGBA]);
+  const out = Buffer.alloc(ICON * ICON * 4);
   for (let y = 0; y < ICON; y += 1) {
     for (let x = 0; x < ICON; x += 1) {
       const sum = [0, 0, 0];

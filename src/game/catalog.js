@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { GearIcons } from './art/gear-icons.js';
 import { itemIcons, skillIcons } from './art/substitutes.js';
 import { POTION as ARENA_POTION } from './arena.js';
 import { SLOT_KEY } from './bonds.js';
@@ -92,7 +93,7 @@ const DRAWINGS = new Set(readdirSync(new URL('../public/icons', import.meta.url)
 
 /**
  * Tìm hình cho vật phẩm và kỹ năng, dùng chung cho trang quản lý và client. Cache của launcher chỉ có những icon từng hiện ra, nên thiếu
- * nhiều; thiếu thì lần lượt thử hình vẽ riêng, món cùng loại, chân dung nhẫn giả hay linh thú, món cùng họ, rồi tới hình của cả nhóm.
+ * nhiều; thiếu thì lần lượt thử hình vẽ riêng, trang bị dựng từ phẩm khác của chính món đó, món cùng loại, chân dung nhẫn giả hay linh thú, món cùng họ, rồi tới hình của cả nhóm.
  */
 export class Icons {
   #files;
@@ -109,6 +110,7 @@ export class Icons {
     Object.assign(this, { root, data, portraits });
     this.#files = pngs('icon');
     this.#skills = pngs('icon/skill');
+    this.gear = new GearIcons(path.join(resourceDir, 'icon'), data.items);
     // Tên trơn hoặc tên gọi (từ cuối) của từng nhẫn giả -> người đó. Tên dài đứng trước để "Pain Thiên Đạo" không nhầm thành "Pain".
     this.#names = [...data.ninjas.values()]
       .filter((n) => n.id > HEROES && recruitable.canUse(n.id) && recruitable.familyOf(n.id) === n.id)
@@ -145,15 +147,10 @@ export class Icons {
     return near.filter((pet) => pet.words[0] === best.words[0]).sort((a, b) => Number(b.small === small) - Number(a.small === small)).find((pet) => this.portraits?.icon(pet.appr))?.appr;
   }
 
-  /** Icon của món cùng loại gần giống nhất mà có hình. */
+  /** Icon của trang bị cùng ô, gần cấp nhất mà có hình. */
   #similar(item) {
-    const { items } = this.data;
-    if (item.type === ITEM.SHARD || item.type === ITEM.RECIPE) {
-      const product = items.get(item.makes);
-      return product?.type === ITEM.EQUIP ? this.#source(product).icon : undefined;
-    }
     if (item.type !== ITEM.EQUIP) return undefined;
-    return [...items.values()].filter((i) => i.type === ITEM.EQUIP && i.slot === item.slot && i.tier >= 4 && this.#files.has(i.icon))
+    return [...this.data.items.values()].filter((i) => i.type === ITEM.EQUIP && i.slot === item.slot && i.tier >= 4 && this.#files.has(i.icon))
       .sort((a, b) => Math.abs(a.useLevel - item.useLevel) - Math.abs(b.useLevel - item.useLevel))[0]?.icon;
   }
 
@@ -170,10 +167,11 @@ export class Icons {
     return best?.icon;
   }
 
-  /** Lấy hình ở đâu: { icon } là mã icon của game, { appr } là chân dung, { drawing } là hình vẽ sẵn. */
+  /** Lấy hình ở đâu: { icon } là mã icon của game, { gear } là icon dựng từ phẩm khác, { appr } là chân dung, { drawing } là hình vẽ sẵn. */
   #source(item) {
     if (this.#files.has(item.icon)) return { icon: item.icon };
     if (DRAWINGS.has(String(item.icon))) return { drawing: String(item.icon) };
+    if (this.gear.get(item.icon)) return { gear: item.icon };
     const name = plain(item.name);
     const thing = (list) => list.find(([, match]) => match.test(name))?.[0];
     const sameNumber = this.#firstFile(itemIcons(item.icon));
@@ -182,6 +180,8 @@ export class Icons {
     if (appr && this.portraits?.icon(appr)) return { appr };
     const drawing = thing(PLAIN_THINGS);
     if (drawing) return { drawing };
+    const product = [ITEM.SHARD, ITEM.RECIPE].includes(item.type) ? this.data.items.get(item.makes) : null;
+    if (product?.type === ITEM.EQUIP) return this.#source(product); // mảnh và công thức mượn hình của món nó làm ra
     const icon = this.#similar(item) ?? this.#relative(item);
     return icon ? { icon } : { drawing: thing(GROUP_THINGS) };
   }
@@ -194,7 +194,8 @@ export class Icons {
 
   item(item) {
     if (item.custom || item.repainted) return { url: `${this.root}/Resource/icon/${item.icon}.png`, exact: true };
-    const { icon, appr, drawing } = this.#source(item);
+    const { icon, gear, appr, drawing } = this.#source(item);
+    if (gear) return { url: `${this.root}/Resource/icon/${gear}.png`, exact: gear === item.icon }; // missing-art.js trả hình đã dựng
     const url = icon ? this.#file(icon) : appr ? this.portrait(appr) : `/_app/icons/${drawing}.png`;
     return { url, exact: icon === item.icon };
   }
