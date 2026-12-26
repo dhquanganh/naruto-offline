@@ -5,6 +5,7 @@ import { Battle } from '../src/game/battle/battle.js';
 import { traitDrains } from '../src/game/battle/drains.js';
 import { encodeStart, encodeTurn } from '../src/game/battle/encode.js';
 import { suitTrait } from '../src/game/battle/traits.js';
+import { BOSS_POISON_MAX } from '../src/game/formulas.js';
 import { readBattle } from './game-client.js';
 
 const row = (id, extra) => ({ id, name: `Buff ${id}`, tips: '', icon: id, location: 0, effectId: 0, func: 0, stacks: false, ...extra });
@@ -115,6 +116,16 @@ describe('đồ đỏ: mỗi món một luật riêng', () => {
     };
     assert.deepEqual([share(9034), share(9014)], [[{ type: 'hp', value: -3000 }], []]);
     assert.deepEqual([9034, 9014, 9016, 9001].map((id) => traitDrains({ self: gear(id) })), [false, true, true, false]);
+  });
+
+  it('độc Manda lên boss thế giới tính trên máu thật nhưng mỗi lần trừ tối đa 50 triệu', () => {
+    const poison = (hp, boss = {}) => {
+      const battle = withSkill(duel({ red: worn(9034, { attack: [10, 0, 0], loadout: [{ skill: { ...SKILL, cooldown: 9 } }] }), blue: { hp, attack: [0, 0, 0], ...boss }, drains: { red: false, blue: true } }));
+      battle.nextTurn();
+      return battle.nextTurn().ticks[0].value;
+    };
+    const boss = { rateHp: 9_000_000, poisonMax: BOSS_POISON_MAX };
+    assert.deepEqual([poison(1e10, boss), poison(1e9, boss), poison(1e10)], [-50_000_000, -30_000_000, -300_000_000]);
   });
 
   it('Bình Hổ Phách: phản 20% và có thể đốt người đánh tới 10% máu', () => {

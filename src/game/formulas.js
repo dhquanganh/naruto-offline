@@ -102,6 +102,8 @@ const BOSS_GROWTH = { hp: 1.3, attack: 1, defense: 0.8 };
 const BOSS_SURPLUS_MAX = 50;
 /** Đòn trừ theo phần trăm máu tối đa chỉ tính trên chừng này của mức máu theo sức đội, nếu không thì máu dày bao nhiêu cũng vô nghĩa. */
 const BOSS_RATE_HP = 0.05;
+/** Riêng độc của bộ Manda tính trên máu thật của boss thế giới, mỗi lần trừ nhiều nhất chừng này. */
+export const BOSS_POISON_MAX = 50_000_000;
 /** Từ lượt 30 boss nổi giận: mỗi lượt đòn mạnh thêm 5% và khó né thêm 5%. */
 const BOSS_RAGE = { from: 30, each: 0.05 };
 

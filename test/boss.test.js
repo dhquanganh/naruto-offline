@@ -312,8 +312,9 @@ describe('boss chung của cả server', () => {
     const [boss] = world().bosses;
     const board = bossDamage(6e9, BOSS_HP, [{ name: 'naruto', damage: 6e9 }])[1];
     assert.deepEqual([boss.hp < 7e9 && boss.hp > 6.9e9, board.damage, board.billboard[0].damage], [true, 2 ** 31 - 1, 6e9]);
-    const { rateHp } = server.game.worldBoss('desert').statsOf(boss, world());
+    const { rateHp, poisonMax } = server.game.worldBoss('desert').statsOf(boss, world());
     assert.ok(rateHp < BOSS_HP / 1000, 'đòn trừ theo phần trăm không tính trên mười tỷ');
+    assert.equal(poisonMax, 50_000_000, 'độc Manda tính trên máu thật nhưng có mức tối đa');
   });
 
   it('hai người đánh chung một lượng máu, bảng sát thương có cả hai, người kia thấy ngay', async () => {

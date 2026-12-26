@@ -238,7 +238,7 @@ export class Battle {
 
     // Thiên phú đảo ngược biến mọi hiệu ứng mất máu theo lượt thành hồi máu.
     const lose = (amount) => hp(traits.bleedHeals ? this.#healing(self, enemy, amount) : -amount);
-    for (const b of self.all(FUNC.DAMAGE_OVER_TIME)) lose(cut(applyRate(self.rateHp, b.value), b.cap));
+    for (const b of self.all(FUNC.DAMAGE_OVER_TIME)) lose(cut(applyRate(b.everywhere ? self.maxHp : self.rateHp, b.value), b.cap));
     if (self.poison) lose(self.rateHp * self.poison);
     self.poison = 0;
     if (enemy.traits.auraHp && this.#canDrain(enemy)) lose(self.rateHp * enemy.traits.auraHp);
@@ -401,12 +401,12 @@ export class Battle {
     this.#strike(turn, self, enemy, this.#plan(self, enemy, null, false, side));
   }
 
-  /** Mất một phần máu ở lượt sau. row: dòng buff để hiện icon; everywhere: không phải PvP cũng có tác dụng. */
+  /** Mất một phần máu ở lượt sau. row: dòng buff để hiện icon; everywhere: không phải PvP cũng có tác dụng, và luôn tính trên máu tối đa thật; boss thế giới thì có mức trừ tối đa (poisonMax). */
   #afflict(turn, target, row, value, everywhere = false) {
     if (!everywhere && !this.drains[target.isRed ? 'blue' : 'red']) return;
     const info = { icon: row, ...this.data.buffs.get(row), id: row, func: FUNC.DAMAGE_OVER_TIME, location: 1 };
-    const buff = target.addBuff(info, { value, rounds: 1, chance: 0, cap: 0, effectId: 0 });
-    buff.fromEnemy = true;
+    const buff = target.addBuff(info, { value, rounds: 1, chance: 0, cap: everywhere ? target.spec.poisonMax ?? 0 : 0, effectId: 0 });
+    Object.assign(buff, { fromEnemy: true, everywhere });
     turn.end.push({ red: target.isRed, kind: 'buffAdd', buff });
   }
 

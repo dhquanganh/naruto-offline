@@ -1,6 +1,6 @@
 import * as worldModel from '../models/world.model.js';
 import { BOSS_EVENTS, BOSS_LEVELS, FLEE_AT, SUMMON_MINUTES } from './data/boss.js';
-import { bossRateHp, bossStats } from './formulas.js';
+import { BOSS_POISON_MAX, bossRateHp, bossStats } from './formulas.js';
 import { strongestOf } from './roster.js';
 
 const MINUTE = 60_000;
@@ -88,7 +88,7 @@ export class WorldBoss {
   /** Chỉ số ra trận của một boss, ai vào đánh cũng gặp đúng như nhau. */
   statsOf(boss, { champion }) {
     const stats = bossStats(this.dataOf(boss), champion.strength, this.tuning);
-    return { ...stats, hp: boss.maxHp, startHp: boss.hp, rateHp: bossRateHp(stats.hp * this.rules.toughness) };
+    return { ...stats, hp: boss.maxHp, startHp: boss.hp, rateHp: bossRateHp(stats.hp * this.rules.toughness), poisonMax: BOSS_POISON_MAX };
   }
 
   /** Một boss tiêu biểu khi người này là người mạnh nhất, để xem trước ở trang quản lý. */
