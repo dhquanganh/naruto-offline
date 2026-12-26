@@ -219,6 +219,7 @@ describe('sửa Nhẫn giới ở trang quản lý', () => {
     assert.deepEqual(start.blue.map((f) => f.maxHp), [5_000_000, 5_000_000]);
     const { battle } = server.game.players().find((p) => p.battle);
     assert.deepEqual(battle.drains, { red: false, blue: true }, 'quái giữ mỏ không bị rút phần trăm máu');
+    assert.deepEqual(battle.teams.blue.map((f) => [f.traits, f.badges]), [[{}, []], [{}, []]], 'quái giữ mỏ không có thiên phú');
     assert.deepEqual(battle.teams.blue.map(({ base }) => [base.attack0, base.attack2, base.dodge]), [[777, 777, 3500], [777, 777, 3500]]);
     assert.deepEqual(server.game.warMap.yieldOf(pointAt(109), 2), { reward: { gold: 14 }, items: [] });
     assert.deepEqual(server.game.warMap.guards(pointAt(109), 1, 50).map(({ data, card }) => [data.startHp, card]), [[2_500_000, false], [2_500_000, true]], 'máu còn lại giữ theo phần trăm');

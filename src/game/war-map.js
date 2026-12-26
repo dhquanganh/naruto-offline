@@ -106,7 +106,8 @@ export class WarMap {
 
   /**
    * Quái trấn giữ một mỏ, theo thứ tự ra trận. Chống cả đội nên mạnh hơn quái cùng cấp trong ải, càng về làng sau càng khó, và mạnh thêm một phần
-   * theo đội vượt mức dự kiến; đông quái thì chia máu ra. Chỉ số nào ghi sẵn ở trang quản lý thì dùng đúng số đó. hp: phần trăm máu còn lại.
+   * theo đội vượt mức dự kiến; đông quái thì chia máu ra. Chỉ số nào ghi sẵn ở trang quản lý thì dùng đúng số đó.
+   * Quái lấy hình và chiêu của nhẫn giả nhưng không có thiên phú. hp: phần trăm máu còn lại.
    */
   guards({ foes, level, boss, village }, strength, hp = 100) {
     const surplus = Math.max(1, strength / expectedStrength(level)) ** 0.6;
@@ -120,7 +121,7 @@ export class WarMap {
         hp: life ?? Math.round(auto.hp / foes.length ** 0.85), attack: same(attack, auto.attack), defense: same(defense, auto.defense), specialAttack: special ?? auto.specialAttack, specialDefense: specialDefense ?? auto.specialDefense,
       };
       // Kỹ năng của nhẫn giả mạnh dần theo cấp, còn quái thì bảng của game đã ghi đúng từng chiêu.
-      return { data: { ...stats, name: plain(record.name), startHp: Math.max(1, Math.round((stats.hp * hp) / 100)) }, card: kind === 'ninja' };
+      return { data: { ...stats, name: plain(record.name), talents: [], startHp: Math.max(1, Math.round((stats.hp * hp) / 100)) }, card: kind === 'ninja' };
     });
   }
 
