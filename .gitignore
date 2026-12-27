@@ -4,6 +4,7 @@ captures/
 /data/
 /build/
 /launcher-path.txt
+/khoa-du-lieu.txt
 game-files/*
 !game-files/.gitkeep
 

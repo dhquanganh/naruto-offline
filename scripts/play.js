@@ -6,10 +6,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { ROOT } from '../src/config/env.js';
 import { StartError, startServer, stopOnExit } from '../src/start-server.js';
 import { chooseAccounts } from './accounts.js';
+import { flashDir, isUnfinished, restoreBundle } from './bundle.js';
 import { copyGameFolder, findGameFolder, missingFiles } from './game-files.js';
 import { restoreLauncher } from './hosts.js';
 import { addFromLauncher } from './import-cache.js';
-import { ask, findLauncher, getLauncher } from './launcher.js';
+import { ask, findLauncher } from './launcher.js';
 import { alreadyRunning, prepareConfig } from './running.js';
 import { BUILD, EXE, PACKAGE, downloadElectron, hasShell, placeShell } from './shell.js';
 
@@ -22,6 +23,9 @@ const isDir = (p) => statSync(p, { throwIfNoEntry: false })?.isDirectory() ?? fa
 
 async function prepareGameFiles(config, launcherDirOf) {
   const gameDir = path.join(config.gameFilesDir, config.gameRoot);
+  const isNewPc = missingFiles(gameDir).length > 0;
+  // Có launcher ở cạnh thì không hỏi khóa, chỉ dùng gói dữ liệu khi đã có sẵn file khóa.
+  if (isNewPc || isUnfinished()) await restoreBundle({ gameDir, ask, mayAsk: !findLauncher() });
   if (!missingFiles(gameDir).length) {
     // Chơi thêm bằng launcher gốc thì hình mới tự được bổ sung.
     const launcher = findLauncher();
@@ -75,7 +79,7 @@ async function runClient(exe, config) {
 
 async function main() {
   const config = prepareConfig();
-  const launcherDir = async () => path.dirname(await getLauncher());
+  const launcherDir = flashDir;
   await prepareGameFiles(config, launcherDir);
   restoreLauncher();
 

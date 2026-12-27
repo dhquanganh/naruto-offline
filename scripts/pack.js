@@ -14,9 +14,10 @@ import path from 'node:path';
 import { ROOT } from '../src/config/env.js';
 import { StartError } from '../src/start-server.js';
 import { copyDatabase } from './accounts.js';
+import { flashDir } from './bundle.js';
 import { missingFiles } from './game-files.js';
 import { addFromLauncher } from './import-cache.js';
-import { ask, findLauncher, getLauncher } from './launcher.js';
+import { ask, findLauncher } from './launcher.js';
 import { prepareConfig } from './running.js';
 import { BUILD, EXE, PACKAGE, downloadElectron, placeShell } from './shell.js';
 
@@ -90,7 +91,7 @@ async function main() {
   const launcher = findLauncher();
   if (launcher) await addFromLauncher(path.dirname(launcher), config);
   const exe = await pack({
-    out: PACKAGE, config, launcherDir: async () => path.dirname(await getLauncher()), electronZip: downloadElectron, nodeExe: process.execPath,
+    out: PACKAGE, config, launcherDir: flashDir, electronZip: downloadElectron, nodeExe: process.execPath,
     wantsAccounts: async () => !/^(k|n)/i.test(await ask('\nChép cả tài khoản và nhân vật đang có sang bản đóng gói? Đưa cho người khác thì nên chọn không.\n(Enter = có, k = không)\n> ')),
   });
   await writeFile(path.join(PACKAGE, 'server', 'game-files', 'DOC-TRUOC.txt'), 'File game và Flash có bản quyền của nhà phát hành. Chỉ dùng riêng, đừng đăng lên mạng.\r\n');

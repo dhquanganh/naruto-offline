@@ -18,8 +18,8 @@ const ELECTRON = {
 export const BUILD = path.join(ROOT, 'build');
 export const PACKAGE = path.join(BUILD, 'NarutoOffline'); // do dong-goi.bat tạo
 export const EXE = 'Naruto Offline.exe';
-const FLASH = 'pepflashplayer.dll';
-const ICON = 'Page_icon.ico'; // hình của launcher
+export const FLASH = 'pepflashplayer.dll';
+export const ICON = 'Page_icon.ico'; // hình của launcher
 const LOCALES = /^locales\/(?!en-US|vi)/; // bản dịch giao diện trình duyệt, chỉ giữ hai thứ tiếng
 
 async function hashOf(file) {

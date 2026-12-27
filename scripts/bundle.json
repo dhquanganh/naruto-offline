@@ -1,0 +1,57 @@
+{
+  "id": "e353ab7c33e00374",
+  "proof": "uJslEvi6VUtom7hHZzB1fC9PuPAJNSXzAyGxM7xa+EtOgwjXKFQHb3aN",
+  "size": 471395264,
+  "parts": [
+    {
+      "name": "e353ab7c33e00374-01.bin",
+      "size": 47185948,
+      "sha256": "6af5d4bbf8a060135b9eddff0454986dc652e4dc243c387fe8d5638c53db1d45"
+    },
+    {
+      "name": "e353ab7c33e00374-02.bin",
+      "size": 47185948,
+      "sha256": "b7ea7b9170e5c9ea476ab708810ce04b9782d052c6cabe8a279b6ca1cb44bfbe"
+    },
+    {
+      "name": "e353ab7c33e00374-03.bin",
+      "size": 47185948,
+      "sha256": "d0e1340fc37aa067b228908bd44de70bf1feff50c8307d341b8b14931d594c61"
+    },
+    {
+      "name": "e353ab7c33e00374-04.bin",
+      "size": 47185948,
+      "sha256": "1c5b85a2892b42f00872715550e319d28ee2e59dcaf2ef1d493313d07351f4b6"
+    },
+    {
+      "name": "e353ab7c33e00374-05.bin",
+      "size": 47185948,
+      "sha256": "8dca12a40c95ea06e637140a97458f3cdff798f99d6557787e03de8510616bd5"
+    },
+    {
+      "name": "e353ab7c33e00374-06.bin",
+      "size": 47185948,
+      "sha256": "56482f1623b4b3e4ae63c55ce4a75806aed129f9ac1f98c3d2169d93ac1aa763"
+    },
+    {
+      "name": "e353ab7c33e00374-07.bin",
+      "size": 47185948,
+      "sha256": "3b63a6ebfa8f3e9c15ea2b372ce3a9cb0b82545549621b48ef46b138aa89c14d"
+    },
+    {
+      "name": "e353ab7c33e00374-08.bin",
+      "size": 47185948,
+      "sha256": "8f01a8100a00118d756db8850bb90488269b05ca7c2f83e571ef2c2611beed82"
+    },
+    {
+      "name": "e353ab7c33e00374-09.bin",
+      "size": 47185948,
+      "sha256": "f4db9c2c84e9117f317330bf8de49a6756f435c8ac5768e14b8fceb489a345d2"
+    },
+    {
+      "name": "e353ab7c33e00374-10.bin",
+      "size": 47145849,
+      "sha256": "890c51ecdd9d50df16bd603920d0dae20397de8719e26058ef22a2fd12b793e1"
+    }
+  ]
+}

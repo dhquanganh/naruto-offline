@@ -20,6 +20,8 @@ Game mở trong **client riêng** (*Naruto Offline*), không dùng cửa sổ c�
 - **File game:** cần **cả hai nguồn**. Phần lấy từ cache của launcher là tự động. Phần còn lại, gồm bản đồ làng và màn hình tạo nhân vật, thì bạn kéo thư mục `cdn_rus` (trong `swf_cache`) thả vào.
 - **Client riêng:** tự tải Electron (75 MB) rồi dựng vào `build/client`, khoảng 210 MB.
 
+**Máy mới, nhanh nhất:** clone repo, chép file `khoa-du-lieu.txt` vào thư mục vừa clone rồi bấm `play.bat`. File game và Flash nằm sẵn trong nhánh `du-lieu` (khoảng 450 MB, đã mã hóa), tự giải mã trong lần chạy đầu, không cần launcher hay cache. Không chép file khóa thì cửa sổ lệnh sẽ hỏi, dán khóa vào là được. Ai có khóa thì mở được dữ liệu, nên đừng đưa khóa lên mạng; mất khóa thì phải tạo gói mới. Muốn cập nhật gói bằng `game-files` của máy bạn: `npm run bundle -- "C:\đường\dẫn\launcher"`, rồi đẩy các file trong `build/goi-moi` lên nhánh `du-lieu` và commit `scripts/bundle.json`.
+
 **Máy mới, đã có một máy chơi được:** chép hai thư mục `game-files` và `build` sang thư mục vừa clone rồi bấm `play.bat`. Không cần launcher hay cache. Muốn giữ nhân vật thì tắt game rồi chép thêm thư mục `data`.
 
 Từ lần sau chỉ cần bấm đúp. Giữ cửa sổ lệnh mở khi chơi, nó tự đóng khi bạn thoát game. Đăng nhập được client nhớ lại; tài khoản và nhân vật vẫn nằm trong `data/game.db`.
