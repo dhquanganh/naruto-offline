@@ -130,7 +130,7 @@ function frontOf(sheet) {
 }
 
 /** Phóng phần thân trên thành ảnh nửa người. model: một file 99003.swf bất kỳ để mượn khung; sheet: 01.swf của nhân vật. */
-export function buildBust(model, sheet) {
+function buildBust(model, sheet) {
   const { width, height, data, opacity } = frontOf(sheet);
   let [left, right, top, bottom] = [width, -1, height, -1];
   for (let i = 0; i < opacity.length; i += 1) {

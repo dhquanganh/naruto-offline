@@ -20,6 +20,17 @@ import { COMPRESS_XML, MATE, MATE_NEXT, SCROLL } from './fixtures.js';
 
 const data = parseGameData(splitTables(COMPRESS_XML));
 
+describe('ghi gói tin', () => {
+  it('đủ mọi kiểu, dài hơn vùng nhớ ban đầu vẫn đúng', () => {
+    const long = 'Bạc'.repeat(500);
+    const body = new BinaryWriter().int(-5).int(9e12).ushort(65_535).byte(-1).bool(true).float(1.5).str(long).list([1, 2], (w, n) => w.str(n)).end();
+    const size = Buffer.byteLength(long);
+    assert.deepEqual([body.readInt32LE(0), body.readInt32LE(4), body.readUInt16LE(8), body.readInt8(10), body.readInt8(11), body.readFloatLE(12), body.readInt32LE(16)], [-5, 2 ** 31 - 1, 65_535, -1, 1, 1.5, size]);
+    assert.equal(body.toString('utf8', 20, 20 + size), long);
+    assert.deepEqual([...body.subarray(20 + size)], [2, 0, 0, 0, 1, 0, 0, 0, 49, 1, 0, 0, 0, 50]);
+  });
+});
+
 describe('gói tin', () => {
   const frame = (cmd, text) => {
     const b = Buffer.alloc(4 + Buffer.byteLength(text));

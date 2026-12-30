@@ -13,7 +13,7 @@ const EVERYONE = 'all';
 const NOBODY = '';
 
 const unitOf = (seconds) => UNITS.findLast(([size]) => seconds % size === 0) ?? UNITS[0];
-export const durationText = ({ forever, seconds }) => {
+const durationText = ({ forever, seconds }) => {
   if (forever) return 'Vĩnh viễn';
   const [size, name] = unitOf(seconds);
   return `${number(seconds / size)} ${name}`;

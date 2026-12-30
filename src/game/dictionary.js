@@ -146,7 +146,16 @@ const TALENT_TEXTS = [
 /** Dòng cộng dồn công của cả ba hệ cũng bị ghi là "Tấn Công Kỹ Năng". */
 const withStackName = (xml) => xml.replace(/(<编号>100048<\/编号>\s*<名称>)[^<]*/, '$1Cộng dồn tăng Công');
 function withTalentTexts(xml) {
-  const change = (text, tag, key, id, from, to) => text.replace(new RegExp(`(<${tag}>\\s*<${key}>${id}</${key}>(?:(?!</${tag}>)[\\s\\S])*?<tips>)([^<]*)`), (_, head, tips) => head + (from ? tips.replace(from, to) : escape(to)));
+  // Tìm bằng indexOf: bảng này dài hơn năm triệu chữ, biểu thức chính quy phải thử lại ở từng dòng.
+  const change = (text, tag, key, id, from, to) => {
+    const mark = `<${key}>${id}</${key}>`;
+    let at = text.indexOf(mark);
+    while (at >= 0 && !text.slice(Math.max(0, at - 40), at).trimEnd().endsWith(`<${tag}>`)) at = text.indexOf(mark, at + 1);
+    const start = at < 0 ? -1 : text.indexOf('<tips>', at) + '<tips>'.length;
+    if (start < '<tips>'.length || start > text.indexOf(`</${tag}>`, at)) return text;
+    const end = text.indexOf('<', start);
+    return text.slice(0, start) + (from ? text.slice(start, end).replace(from, to) : escape(to)) + text.slice(end);
+  };
   return TALENT_TEXTS.reduce((text, [talent, rows, from, to]) => rows.reduce((t, row) => change(t, 'Buff', '编号', row, from, to), talent ? change(text, 'talent', 'index', talent, from, to) : text), xml);
 }
 
@@ -233,6 +242,8 @@ export class Dictionary {
 
   /** Giá và số lượt của sự kiện được ghi thẳng trong lời hướng dẫn, sửa ở trang quản lý thì lời cũng phải đổi theo. */
   #withEventNumbers = (notice) => this.game.settings.phrases().reduce((text, [from, to]) => text.replace(from, to), notice);
+  /** Dựng sẵn phần chung, để người đầu tiên vào game không phải đợi. Hỏng thì lần cần tới sẽ thử lại và báo lỗi ở đó. */
+  warmUp() { (this.#base ??= this.#load()).catch(() => { this.#base = null; }); }
   /** Người vào game sau lúc này nhận bảng chữ mới. */
   refresh() { this.#base = null; }
 

@@ -11,7 +11,7 @@ import { checkPicture, pictureFile } from './pictures.js';
 const STORE = 'customBuffs';
 /** Mã của buff, của món đồ và của hình đi kèm. Bảng gốc không dùng khoảng này. */
 export const FIRST_BUFF = 880_001;
-export const MOST_BUFFS = 200;
+const MOST_BUFFS = 200;
 /** Buff tự tạo cũng chọn làm huy chương được. Bảng gốc không có hình huy chương nào từ mã này. */
 const [FIRST_MEDAL, MEDALS] = [39_000, 1000];
 export const MOST_EFFECTS = 10; // client chỉ đọc chừng này dòng

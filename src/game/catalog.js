@@ -171,7 +171,7 @@ export class Icons {
   #source(item) {
     if (this.#files.has(item.icon)) return { icon: item.icon };
     if (DRAWINGS.has(String(item.icon))) return { drawing: String(item.icon) };
-    if (this.gear.get(item.icon)) return { gear: item.icon };
+    if (this.gear.canBuild(item.icon)) return { gear: item.icon };
     const name = plain(item.name);
     const thing = (list) => list.find(([, match]) => match.test(name))?.[0];
     const sameNumber = this.#firstFile(itemIcons(item.icon));

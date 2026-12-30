@@ -16,7 +16,7 @@ const STATUS = { ASKING: 1, ASKED: 2, CLOSE: 3 };
 const invitation = (status, name = '') => [S2C.DUEL_STATUS, new BinaryWriter().int(status).str(name).end()];
 
 /** Trận đấu tập giữa hai người chơi. Mỗi bên bấm kỹ năng của đội mình; server tính lượt kế tiếp khi cả hai client đã diễn xong lượt trước. */
-export class Duel {
+class Duel {
   constructor(red, blue) {
     this.sides = { red, blue };
     this.ready = new Set();

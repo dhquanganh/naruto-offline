@@ -1,4 +1,4 @@
-import { ITEM } from './data/tables.js';
+import { gemAt } from './equipment.js';
 import { fosterCap } from './foster.js';
 import { GATE_COUNT, MAX_RANK } from './gates.js';
 import { ALL_POINTS } from './kekkei.js';
@@ -35,7 +35,7 @@ export function holdBack(session, share) {
   session.transform.put({ level: Math.max(1, Math.round(session.transform.maxLevel * share)) });
   const gemOf = (id) => {
     const best = data.items.get(id);
-    return best && [...data.items.values()].find((i) => i.type === ITEM.GEM && i.family === best.family && i.level === Math.max(1, Math.round(best.level * share)))?.id;
+    return best && gemAt(data, best.family, Math.max(1, Math.round(best.level * share)))?.id;
   };
   for (const wearer of team.formation.filter(Boolean)) {
     for (const entry of team.inventory.wornBy(wearer)) {

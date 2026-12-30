@@ -19,7 +19,7 @@ export class Talents {
   }
 
   /** Bậc cao nhất đang có của từng nhẫn giả: gốc -> số lần thăng cấp. */
-  get #steps() {
+  get steps() {
     const { team, game: { recruitable } } = this.session;
     const steps = new Map();
     for (const id of team.owned) steps.set(recruitable.familyOf(id), Math.max(recruitable.stepOf(id), steps.get(recruitable.familyOf(id)) ?? 0));
@@ -27,7 +27,7 @@ export class Talents {
   }
 
   /** Những thiên phú đang bật của một người. */
-  activeOf(id, ninja, steps = this.#steps) {
+  activeOf(id, ninja, steps = this.steps) {
     const { recruitable, data } = this.session.game;
     const level = this.session.kekkei?.levelOf(id) ?? 0;
     return ninja.talents.filter((t) => {
@@ -39,7 +39,7 @@ export class Talents {
   /** Thiên phú có điều kiện đang bật của cả đội: "mã người:mã thiên phú" -> câu để thông báo. */
   #listOn() {
     const { team, game: { data, recruitable } } = this.session;
-    const steps = this.#steps;
+    const { steps } = this;
     const on = new Map();
     for (const id of [MAIN_FIGHTER_ID, ...team.owned]) {
       const ninja = team.recordOf(id);

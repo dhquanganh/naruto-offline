@@ -48,7 +48,7 @@ function spread(colors, width) {
 }
 
 /** Tìm tấm nền của từng phẩm. gears: danh sách Map: phẩm -> ảnh. Trả về Map: phẩm -> màu từng điểm; phẩm nào không đủ hình thì không có. */
-export function findBackdrops(gears) {
+function findBackdrops(gears) {
   const backdrops = new Map();
   const pairs = gears.filter((g) => g.has(GRAY_TIER) && g.has(BLUE_TIER));
   if (pairs.length < FEWEST) return backdrops;
@@ -89,7 +89,7 @@ function compare(gear, backdrops, a, b) {
 }
 
 /** Dựng một phẩm của món này. gear: Map: phẩm -> ảnh đang có. Trả về ảnh RGBA, null nếu không đủ hình. */
-export function buildGear(gear, tier, backdrops) {
+function buildGear(gear, tier, backdrops) {
   const have = TIERS.filter((t) => t !== tier && gear.has(t) && backdrops.has(t));
   const back = backdrops.get(tier);
   if (!back || !have.length) return null;
@@ -135,6 +135,14 @@ export class GearIcons {
     for (const gear of all.values()) for (const [tier, image] of gear) if (`${image.width}x${image.height}` !== usual) gear.delete(tier);
     this.#gears = all;
     this.#backdrops = findBackdrops([...all.values()]);
+  }
+
+  /** Có dựng được icon này không, mà chưa cần dựng. */
+  canBuild(icon) {
+    const place = this.places.get(icon);
+    if (!place) return false;
+    if (!this.#gears) this.#load();
+    return this.#backdrops.has(place.tier) && [...this.#gears.get(place.key).keys()].some((tier) => tier !== place.tier && this.#backdrops.has(tier));
   }
 
   /** Ảnh PNG, null nếu mã này không phải trang bị theo phẩm hoặc máy này không đủ hình để dựng. */

@@ -1,12 +1,12 @@
 import { ENEMY_BATTLE_ID } from './battle/battle.js';
+import { upgraded } from './best-gear.js';
 import { Bonds } from './bonds.js';
 import { isBotBoost } from './boosts.js';
 import { BOT_COUNT, ELITE_BOTS, ELITE_NAMES, FIRST_TITLE, META_BOTS, META_NINJAS, META_TEAMS, NAME_HEADS, NAME_TAILS, START_POINTS, TITLE_POINTS } from './data/arena.js';
 import { isNewStep } from './data/ladder.js';
 import { CUP_POOL, cupNo, cupShare, holdBack, isCupRank } from './cup-bots.js';
 import { ITEM } from './data/tables.js';
-import { upgraded } from './best-gear.js';
-import { ordinaryGem } from './equipment.js';
+import { gemAt, ordinaryGem } from './equipment.js';
 import { Features } from './features.js';
 import { MAX_LEVEL, battleScore, ninjaStats } from './formulas.js';
 import { Foster, fosterCap } from './foster.js';
@@ -84,6 +84,8 @@ function memoryStores({ ninjas, formation, skills, items, boosts, features }) {
 /** Dựng và nhớ các tài khoản bot của đấu trường. Bot dùng đúng nhẫn giả, trang bị, bát môn, linh thú... như người chơi. */
 export class ArenaBots {
   #known = new Map();
+  #steps = new Map(); // gốc -> các bậc có sẵn trong bảng gốc
+  #powers = new Map(); // cấp -> (bậc -> lực chiến khi chưa nâng gì)
   #names = new Map();
 
   constructor(game) {
@@ -209,7 +211,18 @@ export class ArenaBots {
   }
 
   /** Các bậc của một nhẫn giả trong bảng gốc: sức của bot đã cân theo thang này, không tính các bậc dựng thêm. */
-  #stepsOf = (root) => this.game.recruitable.stepsFrom(root).filter((id) => !isNewStep(id) && this.game.recruitable.canUse(id));
+  #stepsOf(root) {
+    const { recruitable } = this.game;
+    if (!this.#steps.has(root)) this.#steps.set(root, recruitable.stepsFrom(root).filter((id) => !isNewStep(id) && recruitable.canUse(id)));
+    return this.#steps.get(root);
+  }
+
+  #powerOf(id, level) {
+    if (!this.#powers.has(level)) this.#powers.set(level, new Map());
+    const known = this.#powers.get(level);
+    if (!known.has(id)) known.set(id, battleScore(ninjaStats(this.game.data.ninjas.get(id), level)));
+    return known.get(id);
+  }
 
   /**
    * Hai đồng đội. first: những người chắc chắn có mặt, nếu bảng của game có họ. Còn lại chọn đều trong mọi người mà cấp này chiêu mộ được, trừ những
@@ -219,7 +232,7 @@ export class ArenaBots {
     const { ninjas, recruits } = this.game.data;
     const known = this.partners.filter((id) => (recruits.get(id)?.level ?? 0) <= level);
     known.sort((a, b) => ninjas.get(b).rank - ninjas.get(a).rank || (recruits.get(b).level - recruits.get(a).level));
-    const powerOf = (id) => battleScore(ninjaStats(ninjas.get(id), level));
+    const powerOf = (id) => this.#powerOf(id, level);
     // Mức sức cần có: người đứng giữa trong nhóm mạnh nhất, nâng tới bậc hợp với mức nâng cấp.
     const best = known.slice(0, Math.round(6 + 10 * (1 - growth))).map((id) => { const steps = this.#stepsOf(id); return powerOf(steps[Math.round(growth * (steps.length - 1))]); }).sort((a, b) => a - b);
     const target = best[Math.floor(best.length / 2)];
@@ -273,7 +286,7 @@ export class ArenaBots {
   #gems(count, gemLevel, random) {
     const families = [...this.gemFamilies];
     const picked = Array.from({ length: Math.min(count, families.length) }, () => families.splice(Math.floor(random() * families.length), 1)[0]);
-    return picked.map((family) => [...this.game.data.items.values()].find((i) => i.type === ITEM.GEM && i.family === family && i.level === gemLevel)?.id).filter(Boolean);
+    return picked.map((family) => gemAt(this.game.data, family, gemLevel)?.id).filter(Boolean);
   }
 
   #key = (id) => this.game.recruitable.familyOf(id);

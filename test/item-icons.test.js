@@ -99,6 +99,7 @@ describe('icon trang bị dựng từ phẩm khác', () => {
     const off = (n, tier) => { const { rgba } = decodePng(icons.get(iconOf(n, tier))); const real = drawn(n, tier); return real.reduce((sum, v, i) => sum + Math.abs(v - rgba[i]), 0) / real.length; };
     for (const n of [0, 1, 2]) assert.ok(off(n, 4) < 2, `món ${n} lệch ${off(n, 4)}`);
     assert.ok(off(4, 4) < 12, `chỉ có một phẩm, lệch ${off(4, 4)}`);
+    assert.deepEqual([iconOf(0, 4), iconOf(4, 5), 77].map((id) => icons.canBuild(id)), [true, true, false]);
     assert.equal(icons.get(77), null, 'không phải trang bị theo phẩm');
   });
 
@@ -107,6 +108,7 @@ describe('icon trang bị dựng từ phẩm khác', () => {
     await writeFile(path.join(poor, `${iconOf(0, 1)}.png`), encodePng(SIDE, SIDE, RGBA, drawn(0, 1)));
     await writeFile(path.join(poor, `${iconOf(0, 3)}.png`), 'không phải ảnh');
     assert.equal(new GearIcons(poor, gear).get(iconOf(0, 4)), null);
+    assert.equal(new GearIcons(poor, gear).canBuild(iconOf(0, 4)), false);
     await rm(poor, { recursive: true });
   });
 

@@ -32,6 +32,7 @@ async function startGame(config) {
     throw listenError(err, config.gamePort);
   });
   game.tournament.watch();
+  game.dictionary.warmUp();
   console.log(`Game chạy ở cổng ${game.port}`);
   return game;
 }

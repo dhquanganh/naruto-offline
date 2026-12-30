@@ -33,7 +33,7 @@ const sumOf = (list, key) => list.reduce((sum, row) => sum + row[key], 0);
 const TRIBUTE = 16; // mã tiền cống hiến trong bảng hàng của game
 
 /** Trang nào của Cửa hàng nhận thêm hàng: khung của client đã đủ mười trang nên không mở trang mới được. */
-export const SHOP_TABS = { boost: 'Bùa, bình', goods: 'Đạo cụ' };
+const SHOP_TABS = { boost: 'Bùa, bình', goods: 'Đạo cụ' };
 const twice = (list) => list.findIndex((row, i) => list.findIndex((other) => other.id === row.id) < i);
 
 export const EVENTS = [

@@ -1,5 +1,6 @@
 import { STAT_FUNCS } from './battle/buffs.js';
 import { combine, suitTrait } from './battle/traits.js';
+import { ITEM } from './data/tables.js';
 import { battleScore } from './formulas.js';
 
 export const EQUIP_SLOTS = 6;
@@ -17,6 +18,13 @@ export const propAt = (prop, level) => Math.round(prop.base + prop.growth * leve
 
 /** ƯỚC LƯỢNG: bảng dữ liệu chỉ có hệ số theo bậc trang bị, không có giá bạc. */
 export const strengthenCost = ({ costFactor }, level) => Math.round(75 * (level + 1) * Math.sqrt(costFactor / 3));
+
+const gemTables = new WeakMap();
+/** Viên ngọc của một họ ở một cấp, undefined nếu không có. */
+export function gemAt({ items }, family, level) {
+  if (!gemTables.has(items)) gemTables.set(items, new Map([...items.values()].filter((i) => i.type === ITEM.GEM).reverse().map((i) => [`${i.family}/${i.level}`, i])));
+  return gemTables.get(items).get(`${family}/${level}`);
+}
 
 /** Tổng số bạc đã bỏ ra để cường hóa tới cấp này. */
 export function strengthenSpent(item, level) {

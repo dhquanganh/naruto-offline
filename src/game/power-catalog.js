@@ -10,7 +10,7 @@ import { plainText as plain } from './text.js';
 const count = (n) => n.toLocaleString('vi');
 const percent = (n) => `${Number((n * 100).toFixed(2)).toLocaleString('vi')}%`;
 
-export const STAT_NAMES = {
+const STAT_NAMES = {
   hp: 'Máu', attack0: 'Công thể thuật', attack1: 'Công nhẫn thuật', attack2: 'Công ảo thuật', defense0: 'Thủ thể thuật', defense1: 'Thủ nhẫn thuật', defense2: 'Thủ ảo thuật',
   specialAttack: 'Công đặc biệt', specialDefense: 'Thủ đặc biệt', speed: 'Tốc độ', chakra: 'Chakra', hit: 'Chính xác', dodge: 'Né tránh', crit: 'Bạo kích', toughness: 'Dẻo dai', block: 'Đỡ đòn', pierce: 'Xuyên phá', lethal: 'Sát thương bạo kích',
   body: 'Thể', ninjutsu: 'Nhẫn', genjutsu: 'Ảo', special: 'Kỹ năng',

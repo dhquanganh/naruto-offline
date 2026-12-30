@@ -6,7 +6,7 @@ import * as msg from './messages.js';
 import { plainName } from './text.js';
 import { PERK } from './vip.js';
 
-export const BENCH_SLOTS = 5;
+const BENCH_SLOTS = 5;
 const CENTER = 5; // ô giữa: món được nâng phẩm
 const LEVEL_GAP = 20;
 const FAMED_COLOR = 4; // đồ từ màu tím trở lên thì cả server biết

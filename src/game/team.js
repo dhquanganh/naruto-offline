@@ -66,15 +66,18 @@ export class Team {
     return { traits, stats: ninjaStats(ninja, this.character.level, combine(...list.map((s) => s.bonus ?? {})), traits) };
   }
 
+  /** Những phần cả đội dùng chung: tính một lần rồi truyền cho từng người. */
+  #shared = () => ({ skills: this.book.bonus, boost: this.boosts.effects(), steps: this.session.talents?.steps });
+
   /** pvp: trận với bot, có thêm những tác dụng chỉ dành cho đấu người chơi. */
-  #parts(id, { skills = this.book.bonus, boost = this.boosts.effects(), pvp = false, worn = this.inventory.wornBy(id) } = {}) {
+  #parts(id, { skills, boost, steps, pvp = false, worn = this.inventory.wornBy(id) } = {}) {
     const ninja = this.#record(id);
-    const active = this.session.talents?.activeOf(id, ninja) ?? ninja.talents; // thiên phú của bot luôn bật
+    const active = this.session.talents?.activeOf(id, ninja, steps) ?? ninja.talents; // thiên phú của bot luôn bật
     const gear = wornEffects(worn, this.game.data);
     return { ninja, active, worn, gear, sources: this.#sourcesOf(id, { active, gear, skills, boost, pvp }) };
   }
 
-  #member(id, options = {}) {
+  #member(id, options = this.#shared()) {
     const { kekkei } = this.session;
     const { ninja, active, worn, gear, sources } = this.#parts(id, options);
     const { traits, stats } = this.#total(ninja, sources);
@@ -99,7 +102,7 @@ export class Team {
 
   /** Hàm tính lực chiến của một người nếu mặc những món truyền vào. Dùng để thử nhiều bộ đồ, nên những phần không đổi chỉ tính một lần. */
   scorerOf(id) {
-    const { ninja, sources } = this.#parts(id);
+    const { ninja, sources } = this.#parts(id, this.#shared());
     return (worn) => {
       const gear = wornEffects(worn, this.game.data);
       return battleScore(this.#total(ninja, { ...sources, gear: { bonus: gear.bonus, traits: [gear.traits] } }).stats);
@@ -108,7 +111,7 @@ export class Team {
 
   /** Sức của mọi người cho trang quản lý. shares: bỏ riêng một hệ thống thì mất chừng nào lực chiến; active: thiên phú đang bật. */
   powers() {
-    const shared = { skills: this.book.bonus, boost: this.boosts.effects() };
+    const shared = this.#shared();
     return this.everyone.map((id) => {
       const { ninja, active, sources } = this.#parts(id, shared);
       const { stats } = this.#total(ninja, sources);
@@ -122,15 +125,16 @@ export class Team {
 
   /** Mọi người đang có, nhân vật chính đứng đầu. */
   get members() {
-    const shared = { skills: this.book.bonus, boost: this.boosts.effects() };
+    const shared = this.#shared();
     return this.everyone.map((id) => this.#member(id, shared));
   }
 
   /** Những người ra trận, theo thứ tự vị trí. ids: mã từng người, mặc định là đội hình. */
   battleSpecs({ pvp = false, ids = this.formation } = {}) {
     const { levels } = this.book;
+    const shared = { ...this.#shared(), pvp };
     return ids.filter(Boolean).map((id) => {
-      const { ninja, name, stats, traits, badges } = this.#member(id, { pvp });
+      const { ninja, name, stats, traits, badges } = this.#member(id, shared);
       const fighter = { ...ninja, ...(id === MAIN && this.session.transform?.fighter(ninja)) };
       return { ...fighter, ...stats, battleId: id, name, level: this.character.level, traits, badges: badges(), loadout: loadoutOf(fighter, this.game, levels), pet: this.session.pets?.inBattle(id) };
     });
@@ -141,12 +145,14 @@ export class Team {
   /** Người mạnh nhất trong đội hình gấp mấy lần nhân vật chính khi chưa nâng gì. */
   get strength() {
     const plain = battleScore(ninjaStats(this.#record(MAIN), this.character.level));
-    return Math.max(...this.formation.filter(Boolean).map((id) => battleScore(this.#member(id).stats))) / plain;
+    const shared = this.#shared();
+    return Math.max(...this.formation.filter(Boolean).map((id) => battleScore(this.#member(id, shared).stats))) / plain;
   }
 
   /** Lực chiến của những người ra trận. */
   get score() {
-    return this.formation.filter(Boolean).reduce((sum, id) => sum + battleScore(this.#member(id).stats), 0);
+    const shared = this.#shared();
+    return this.formation.filter(Boolean).reduce((sum, id) => sum + battleScore(this.#member(id, shared).stats), 0);
   }
 
   // ---- Kỹ năng ----

@@ -12,7 +12,7 @@ const MODEL = 31_201; // Huy hiệu Konoha: mượn khung file này để dựng
 const CENTER = { x: -82, y: 4 }; // giữa đồng xu trong file mẫu
 
 /** Dựng huy chương tròn từ một icon PNG. model: file .swf của huy chương mẫu. */
-export function buildMedal(model, png) {
+function buildMedal(model, png) {
   const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
   const swf = parseSwf(model);
   const tags = swf.tags.map((tag) => {

@@ -6,7 +6,7 @@ const GEM_ORDER = [3, 45, 47, 21, 114, 13];
 const SHORTLIST = 8; // số món mỗi ô được đem thử khi đã có cả bộ
 
 /** Bộ ngọc mạnh nhất cho một món có chừng này lỗ. */
-export function bestGems(sockets, data) {
+function bestGems(sockets, data) {
   const gems = [...data.items.values()].filter((i) => i.type === ITEM.GEM && knownProp(i.prop.type)).sort((a, b) => a.level - b.level);
   const strongest = [...new Map(gems.map((g) => [g.family, g])).values()]; // mỗi loại chỉ đính được một viên
   const order = ({ prop }) => (GEM_ORDER.includes(prop.type) ? GEM_ORDER.indexOf(prop.type) : GEM_ORDER.length);

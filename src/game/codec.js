@@ -53,26 +53,50 @@ export function hpUnit(maxHp) {
 
 /** Ghi dữ liệu nhị phân theo đúng kiểu mà client đọc. */
 export class BinaryWriter {
-  #parts = [];
+  #buffer = Buffer.allocUnsafe(256);
+  #size = 0;
 
-  #fixed(size, write) {
-    const b = Buffer.alloc(size);
-    write(b);
-    this.#parts.push(b);
-    return this;
+  /** Chừa chỗ cho chừng này byte, trả về vị trí bắt đầu ghi. Hết chỗ thì đổi sang vùng nhớ gấp đôi. */
+  #take(bytes) {
+    const at = this.#size;
+    this.#size += bytes;
+    if (this.#size > this.#buffer.length) {
+      const bigger = Buffer.allocUnsafe(Math.max(this.#size, this.#buffer.length * 2));
+      this.#buffer.copy(bigger, 0, 0, at);
+      this.#buffer = bigger;
+    }
+    return at;
   }
 
   /** Số quá lớn thì gửi số lớn nhất mà client đọc được. */
-  int(v) { return this.#fixed(4, (b) => b.writeInt32LE(Math.max(-INT_MAX, Math.min(INT_MAX, Math.trunc(v))))); }
-  ushort(v) { return this.#fixed(2, (b) => b.writeUInt16LE(v)); }
-  byte(v) { return this.#fixed(1, (b) => b.writeInt8(v)); }
+  int(v) {
+    const at = this.#take(4);
+    this.#buffer.writeInt32LE(Math.max(-INT_MAX, Math.min(INT_MAX, Math.trunc(v))), at);
+    return this;
+  }
+  ushort(v) {
+    const at = this.#take(2);
+    this.#buffer.writeUInt16LE(v, at);
+    return this;
+  }
+  byte(v) {
+    const at = this.#take(1);
+    this.#buffer.writeInt8(v, at);
+    return this;
+  }
   bool(v) { return this.byte(v ? 1 : 0); }
-  float(v) { return this.#fixed(4, (b) => b.writeFloatLE(v)); }
+  float(v) {
+    const at = this.#take(4);
+    this.#buffer.writeFloatLE(v, at);
+    return this;
+  }
 
   str(v) {
-    const b = Buffer.from(String(v));
-    this.int(b.length);
-    this.#parts.push(b);
+    const text = String(v);
+    const bytes = Buffer.byteLength(text);
+    this.int(bytes);
+    const at = this.#take(bytes);
+    this.#buffer.write(text, at);
     return this;
   }
 
@@ -88,5 +112,5 @@ export class BinaryWriter {
     return this;
   }
 
-  end() { return Buffer.concat(this.#parts); }
+  end() { return Buffer.from(this.#buffer.subarray(0, this.#size)); }
 }

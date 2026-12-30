@@ -14,7 +14,7 @@ import { StartError } from '../src/start-server.js';
 import { getLauncher } from './launcher.js';
 import { BUILD, FLASH, ICON } from './shell.js';
 
-export const BRANCH = 'du-lieu';
+const BRANCH = 'du-lieu';
 const HOST = `https://raw.githubusercontent.com/dhquanganh/naruto-offline/${BRANCH}`;
 const MANIFEST = path.join(import.meta.dirname, 'bundle.json');
 const KEY_FILE = path.join(ROOT, 'khoa-du-lieu.txt');

@@ -1,6 +1,6 @@
 import { DID } from './activity.js';
 import { ITEM } from './data/tables.js';
-import { rollQuality, strengthenCost } from './equipment.js';
+import { gemAt, rollQuality, strengthenCost } from './equipment.js';
 import { NEWS } from './herald.js';
 import { plainName } from './text.js';
 import { PERK } from './vip.js';
@@ -136,7 +136,7 @@ export class Workshop {
     const gem = this.inventory.find(guid, 'bag');
     if (gem?.item.type !== ITEM.GEM || !Number.isInteger(count) || count < 1) return;
     const { item } = gem;
-    const next = [...this.inventory.data.items.values()].find((i) => i.type === ITEM.GEM && i.family === item.family && i.level === item.level + 1);
+    const next = gemAt(this.inventory.data, item.family, item.level + 1);
     if (!next || this.inventory.count(item.id) < count * GEMS_PER_MERGE || !this.pay({ silver: count * item.mergeCost })) return;
     this.inventory.take(item.id, count * GEMS_PER_MERGE);
     this.inventory.add(next, count);
