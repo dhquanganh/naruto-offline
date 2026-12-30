@@ -123,6 +123,9 @@ export class GameServer {
     this.server = net.createServer((socket) => this.#accept(socket));
   }
 
+  /** Buff của bot hay một buff tự tạo vừa đổi: dựng lại bot ở lần cần tới kế tiếp. */
+  forgetBots() { this.#bots?.forget(); }
+
   /** Bot của đấu trường, dựng khi có người cần tới. */
   get arenaBots() {
     this.#bots ??= new ArenaBots(this);

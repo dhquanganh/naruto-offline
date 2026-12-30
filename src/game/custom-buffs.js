@@ -88,6 +88,7 @@ export class CustomBuffs {
     this.#changedAt.set(buff.id, this.#changes);
     this.game.dictionary.refresh();
     this.game.forgetCatalog();
+    this.game.forgetBots();
   }
 
   // ---- Client của ai đã biết buff nào ----

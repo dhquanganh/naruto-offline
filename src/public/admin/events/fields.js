@@ -37,6 +37,21 @@ const DRAW = {
     things: [...Object.entries(value.reward).map(([money, count]) => ({ money, count })), ...value.items.map(([id, count]) => ({ id, count }))],
     save: (list) => set({ reward: Object.fromEntries(list.filter((t) => t.money).map((t) => [t.money, t.count])), items: list.filter((t) => !t.money).map((t) => [t.id, t.count]) }),
   }),
+  boosts({ field, value, set, ctx }) {
+    const el = h('div', { className: 'buff-list' });
+    const update = (list) => { value = list; set(list); draw(); };
+    const add = () => pickThing(ctx, { title: 'Thêm buff', accept: (item) => item.buff && !value.includes(item.id), onpick: ({ id }) => update([...value, id]) });
+    function draw() {
+      el.replaceChildren(...value.map((id) => {
+        const face = faceOf(ctx, { id });
+        return h('div', { className: 'buff-line' }, h('span', { className: `slot q${face.color}` }, picture(face)), h('span', { className: `good-text q${face.color}` }, h('b', {}, face.name), face.note && h('small', {}, face.note)),
+          h('button', { type: 'button', className: 'quiet drop', title: `Bỏ ${face.name}`, 'aria-label': `Bỏ ${face.name}`, onclick: () => update(value.filter((other) => other !== id)) }, '✕'));
+      }), ...(value.length < field.max ? [h('button', { type: 'button', className: 'slot add', title: 'Thêm buff', 'aria-label': 'Thêm buff', onclick: add }, '+')] : []));
+      if (!value.length) el.prepend(h('span', { className: 'hint' }, 'Chưa có buff nào.'));
+    }
+    draw();
+    return el;
+  },
   good({ field, value, set, ctx }) {
     const el = h('div');
     const draw = (id) => {
@@ -111,7 +126,7 @@ function slots({ field, ctx, things, save, withMoney = false }) {
 }
 
 /** Giá trị ban đầu của một dòng mới, khi chưa có dòng nào để chép theo. */
-const blank = { number: (f) => Math.max(1, f.min), percent: (f) => f.min, toggle: () => false, text: () => '', choice: (f) => Object.keys(f.options)[0], things: () => [], prize: () => ({ reward: {}, items: [] }), good: () => 0, ninja: () => 0, fighter: () => '', stat: () => null, serial: () => 1, rows: () => [] };
+const blank = { number: (f) => Math.max(1, f.min), percent: (f) => f.min, toggle: () => false, text: () => '', choice: (f) => Object.keys(f.options)[0], things: () => [], boosts: () => [], prize: () => ({ reward: {}, items: [] }), good: () => 0, ninja: () => 0, fighter: () => '', stat: () => null, serial: () => 1, rows: () => [] };
 const blankRow = (fields) => Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, blank[field.kind](field)]));
 
 const nameOf = (field, i) => field.names?.[i] ?? `${field.name} ${i + 1}`;

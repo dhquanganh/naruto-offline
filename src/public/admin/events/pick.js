@@ -16,7 +16,7 @@ export const faceOf = (ctx, { id, money }) => (money
   : ctx.items.get(id) ?? { ...UNKNOWN, name: `Mã ${id}, không có trong game` });
 
 /** Mở danh mục để chọn. money: những loại tiền còn chọn được; bỏ trống thì chỉ có vật phẩm. */
-export function pickThing(ctx, { title, money = [], onpick }) {
+export function pickThing(ctx, { title, money = [], accept, onpick }) {
   const choose = (thing) => {
     dialog.close();
     onpick(thing);
@@ -24,7 +24,7 @@ export function pickThing(ctx, { title, money = [], onpick }) {
   const dialog = openDialog((close) => [
     h('div', { className: 'section-head' }, h('h2', {}, title), h('button', { type: 'button', onclick: close }, 'Đóng')),
     money.length > 0 && h('div', { className: 'coins' }, money.map((key) => h('button', { type: 'button', onclick: () => choose({ money: key }) }, h('img', { src: ctx.catalog.currencies[key], alt: '' }), ctx.money[key]))),
-    itemShelf(ctx.catalog, { hint: 'Bấm vào món muốn chọn.', onpick: (item) => choose({ id: item.id }) }),
+    itemShelf(ctx.catalog, { hint: 'Bấm vào món muốn chọn.', accept, onpick: (item) => choose({ id: item.id }) }),
   ], () => {}, { wide: true });
 }
 

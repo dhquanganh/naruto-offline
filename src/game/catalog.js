@@ -5,7 +5,7 @@ import { itemIcons, skillIcons } from './art/substitutes.js';
 import { POTION as ARENA_POTION } from './arena.js';
 import { SLOT_KEY } from './bonds.js';
 import { WAR_ITEMS } from './data/ninja-war.js';
-import { boostWorks } from './boosts.js';
+import { boostWorks, isBotBoost } from './boosts.js';
 import { CURRENCY } from './currency.js';
 import { CHAPTERS } from './data/chapters.js';
 import { ELITES } from './data/elites.js';
@@ -236,6 +236,7 @@ export function buildCatalog({ data, recruitable, icons, portraits, art }) {
     return {
       id: item.id, name, icon: url, exact, group: groupOf(item, name, works), color: item.color, level: item.useLevel, stack: item.maxStack,
       note: plain(item.tips), works, repainted: Boolean(item.repainted), custom: Boolean(item.custom),
+      ...(isBotBoost(data.boosts.get(item.boost)) && { buff: true }), // gán được cho bot
       ...(item.type === ITEM.EQUIP && { slot: item.slot, tier: item.tier, qualities: item.qualities, sockets: item.sockets ?? 0 }),
     };
   });

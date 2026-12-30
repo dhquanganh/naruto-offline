@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isBotBoost } from '../boosts.js';
 import { fighterOf } from '../fighters.js';
 
 /*
@@ -29,6 +30,8 @@ export const choice = (label, options, { hint } = {}) => ({ kind: 'choice', labe
 export const things = (label, { min = 1, max = 10, slots, hint } = {}) => ({ kind: 'things', label, min: slots?.length ?? min, max: slots?.length ?? max, slots, hint });
 /** Phần thưởng gồm cả tiền lẫn vật phẩm. max: bảng của client vẽ được mấy ô, tiền cũng chiếm ô. */
 export const prize = (label, { max = 10, hint } = {}) => ({ kind: 'prize', label, max, hint });
+/** Danh sách bùa hay buff, ghi bằng mã món đồ của chúng. */
+export const boosts = (label, { max = 20, hint } = {}) => ({ kind: 'boosts', label, max, hint });
 /** Một món hàng, chỉ có mã. */
 export const good = (label) => ({ kind: 'good', label });
 /** Một nhẫn giả, 0 là để tự chọn. */
@@ -69,6 +72,8 @@ const SCHEMAS = {
     return z.string({ error: message }).trim().normalize('NFC').min(min, message).max(max, message).regex(/^[^<>/@|\p{Cc}]*$/u, `${label}: không dùng được các dấu < > / @ |`);
   },
   good: ({ label }, data) => z.number({ error: `${label}: hãy chọn một vật phẩm` }).refine((id) => data.items.has(id), `${label}: game không có vật phẩm này`),
+  boosts: ({ label, max }, data) => z.array(z.number().refine((id) => isBotBoost(data.boosts.get(data.items.get(id)?.boost)), `${label}: có món không phải là buff dùng được`), { error: `${label}: thiếu dữ liệu` })
+    .max(max, `${label}: tối đa ${max} buff`).transform((ids) => [...new Set(ids)]),
   ninja: ({ label }, data) => z.number({ error: `${label}: hãy chọn một nhẫn giả` }).refine((id) => id === 0 || data.recruits.has(id), `${label}: không chiêu mộ được nhẫn giả này`),
   fighter: ({ label }, data) => z.string({ error: `${label}: hãy chọn một quái` }).refine((key) => fighterOf(key, data), `${label}: game không có quái này`),
   stat: ({ label, min, max, rate }) => {

@@ -29,8 +29,8 @@ export function countField(value, max, choices) {
   return { input, el: field('Số lượng', h('div', { className: 'pick' }, input.el, presets(input, choices.filter((n) => n <= max)))) };
 }
 
-/** Danh mục vật phẩm có ô tìm và bộ lọc. onpick(item): bấm vào một món. */
-export function itemShelf(catalog, { hint, onpick }) {
+/** Danh mục vật phẩm có ô tìm và bộ lọc. onpick(item): bấm vào một món; accept(item): chỉ hiện những món này. */
+export function itemShelf(catalog, { hint, onpick, accept = () => true }) {
   const filter = { text: '', group: 'all', slot: '', color: '', idle: false };
   const shelf = h('div', { className: 'shelf' });
   const result = h('p', { className: 'hint', role: 'status' });
@@ -45,7 +45,8 @@ export function itemShelf(catalog, { hint, onpick }) {
   };
   new IntersectionObserver((seen) => { if (seen[0].isIntersecting && drawn < found.length) drawMore(); }, { rootMargin: '600px' }).observe(bottom);
 
-  const searchable = catalog.items.map((item) => ({ item, text: `${fold(item.name)} ${item.id}` }));
+  const offered = catalog.items.filter(accept);
+  const searchable = offered.map((item) => ({ item, text: `${fold(item.name)} ${item.id}` }));
   const apply = () => {
     const words = fold(filter.text).split(/\s+/).filter(Boolean);
     found = searchable.filter(({ item, text }) =>
@@ -61,7 +62,7 @@ export function itemShelf(catalog, { hint, onpick }) {
   };
   const choose = (key, first, options) => h('select', { 'aria-label': first, onchange: (e) => { filter[key] = e.target.value; apply(); } }, h('option', { value: '' }, first), options.map(([value, name]) => h('option', { value }, name)));
   const slot = choose('slot', 'Mọi vị trí', SLOTS.map((name, i) => [i, name]));
-  const groups = h('div', { className: 'groups' }, [['all', 'Tất cả'], ...Object.entries(catalog.groups)].map(([key, name]) => {
+  const groups = h('div', { className: 'groups' }, [['all', 'Tất cả'], ...Object.entries(catalog.groups).filter(([key]) => offered.some((item) => item.group === key))].map(([key, name]) => {
     const button = h('button', { type: 'button', onclick: () => { filter.group = key; filter.slot = ''; slot.value = ''; apply(); } }, name);
     button.dataset.group = key;
     return button;

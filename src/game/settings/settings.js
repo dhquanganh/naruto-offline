@@ -3,6 +3,7 @@ import * as worldModel from '../../models/world.model.js';
 import { HttpError } from '../../utils/http-error.js';
 import { parse } from '../../utils/validators.js';
 import { BOSS_SETTINGS } from './boss.js';
+import { BOT_SETTINGS } from './bots.js';
 import { DUMMY_SETTINGS } from './dummy.js';
 import { EVENTS } from './events.js';
 import { schemaOf } from './fields.js';
@@ -10,7 +11,7 @@ import { WAR_SETTINGS } from './war.js';
 
 const storeOf = (key) => `event:${key}`;
 const [SHOP, ...OTHERS] = EVENTS;
-const ALL = [SHOP, BOSS_SETTINGS, ...OTHERS, ...WAR_SETTINGS, DUMMY_SETTINGS];
+const ALL = [SHOP, BOSS_SETTINGS, ...OTHERS, ...WAR_SETTINGS, DUMMY_SETTINGS, BOT_SETTINGS];
 const fieldsOf = (event) => Object.assign({}, ...event.sections.map((s) => s.fields));
 
 /**
@@ -89,6 +90,7 @@ export class EventSettings {
   /** Những phần client giữ sẵn từ lúc vào game thì phải gửi lại cho người đang chơi. */
   #tell(key) {
     this.version += 1;
+    if (key === BOT_SETTINGS.key) this.game.forgetBots();
     if (this.events.get(key).phrases) this.game.dictionary.refresh();
     for (const player of this.game.players()) player.eventsChanged();
   }

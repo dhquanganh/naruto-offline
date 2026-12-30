@@ -13,6 +13,9 @@ const known = ({ type }) => statsOfProp(type).length > 0 || traitsOfProps([{ typ
 /** Bùa này có tác dụng gì trong bản offline không. */
 export const boostWorks = (boost) => Boolean(boost?.seconds && boost.effects.some(known));
 
+/** Bot dùng được những bùa nào: trừ bùa mượn hình nhẫn giả khác, vì bot đã có hình biến thân riêng. */
+export const isBotBoost = (boost) => boostWorks(boost) && !boost.retired && !boost.effects.some((e) => e.type === LOOK);
+
 /** Bùa tăng sức có thời hạn của một người chơi, có tác dụng với cả đội. */
 export class Boosts {
   constructor(session, { store = boostModel, now = Date.now } = {}) {

@@ -15,6 +15,7 @@ const EVENTS = 'su-kien'; // phần sự kiện: #/su-kien/<tên>
 const BUFFS = 'buff'; // phần buff: #/buff/<mã>
 const WAR = 'nhan-gioi'; // phần Nhẫn giới: #/nhan-gioi/<làng>
 const DUMMY = 'bao-cat'; // phần bao cát thử trận: #/bao-cat
+const BOTS = 'bot'; // phần buff của bot: #/bot
 const PAGE = 50;
 const REFRESH_MS = 15_000;
 const TABS = [
@@ -39,6 +40,7 @@ let catalog = loadCatalog();
 const events = new EventsPage({ list: document.querySelector('#events'), main, catalog, hash: EVENTS });
 const war = new EventsPage({ list: document.querySelector('#war'), main, catalog, hash: WAR, group: 'war' });
 const dummy = new EventsPage({ list: document.querySelector('#dummy'), main, catalog, hash: DUMMY, group: 'dummy' });
+const bots = new EventsPage({ list: document.querySelector('#bots'), main, catalog, hash: BOTS, group: 'bots' });
 /** Mỗi buff kèm một món đồ, nên buff đổi thì danh mục phải tải lại. */
 const buffs = new BuffsPage({ list: document.querySelector('#buffs'), main, catalog, onchange: () => {
   catalog = loadCatalog();
@@ -46,9 +48,10 @@ const buffs = new BuffsPage({ list: document.querySelector('#buffs'), main, cata
   events.useCatalog(catalog);
   war.useCatalog(catalog);
   dummy.useCatalog(catalog);
+  bots.useCatalog(catalog);
 } });
 /** Các phần ngoài danh sách tài khoản. */
-const SECTIONS = { [EVENTS]: events, [WAR]: war, [DUMMY]: dummy, [BUFFS]: buffs };
+const SECTIONS = { [EVENTS]: events, [WAR]: war, [DUMMY]: dummy, [BOTS]: bots, [BUFFS]: buffs };
 
 // ---- Danh sách tài khoản ----
 

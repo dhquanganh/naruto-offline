@@ -1,19 +1,21 @@
 import { ENEMY_BATTLE_ID } from './battle/battle.js';
 import { Bonds } from './bonds.js';
-import { LOOK, boostWorks } from './boosts.js';
+import { isBotBoost } from './boosts.js';
 import { BOT_COUNT, ELITE_BOTS, ELITE_NAMES, FIRST_TITLE, META_BOTS, META_NINJAS, META_TEAMS, NAME_HEADS, NAME_TAILS, START_POINTS, TITLE_POINTS } from './data/arena.js';
 import { isNewStep } from './data/ladder.js';
 import { CUP_POOL, cupNo, cupShare, holdBack, isCupRank } from './cup-bots.js';
 import { ITEM } from './data/tables.js';
+import { upgraded } from './best-gear.js';
 import { ordinaryGem } from './equipment.js';
 import { Features } from './features.js';
 import { MAX_LEVEL, battleScore, ninjaStats } from './formulas.js';
 import { Foster, fosterCap } from './foster.js';
+import { mixedSet, redPieces } from './gear-mix.js';
 import { Gates, MAX_RANK, gateLimit } from './gates.js';
 import { Kekkei } from './kekkei.js';
 import { MAIN_FIGHTER_ID as MAIN } from './messages.js';
 import { Pets, petPower } from './pets.js';
-import { PowerDesk } from './power-desk.js';
+import { PowerDesk, SYSTEMS } from './power-desk.js';
 import { sideOf } from './rivals.js';
 import { ART_SLOT_LEVELS, SKILL_LIMITS, UNLOCKED } from './skill-book.js';
 import { Team } from './team.js';
@@ -114,6 +116,12 @@ export class ArenaBots {
     return this.#known.get(rank);
   }
 
+  /** Buff vừa đổi ở trang quản lý. */
+  forget() {
+    this.#known.clear();
+    this.eliteSeeds = null;
+  }
+
   /** Mười người đầu đều đã nâng hết mức, chỉ khác nhau ở đồng đội, linh thú, hình biến thân: ai mạnh hơn thì đứng trên. */
   get #eliteSeeds() {
     this.eliteSeeds ??= Array.from({ length: ELITE_BOTS }, (_, i) => ({ seed: i + 1, score: this.#build(ELITE_BOTS, i + 1).score })).sort((a, b) => b.score - a.score).map((e) => e.seed);
@@ -138,8 +146,8 @@ export class ArenaBots {
       ninjas: mates,
       formation: [MAIN, ...mates, 0, 0].slice(0, 3),
       skills: this.#skills(profile, random),
-      items: (isElite ? [] : members.flatMap((id) => this.#gear(id, profile, random))).map((e, i) => ({ ...e, id: i + 1, count: 1, place: 'worn', refined: null })),
-      boosts: [titleOf(points), ...(isElite ? this.#shopBoosts.filter(() => !isCup || random() < cupShare(rank)) : []), transform.boost].filter((id) => data.boosts.has(id)).map((id) => ({ id, endsAt: FOREVER })),
+      items: (isElite ? [] : members.flatMap((id) => this.#gear(id, profile, random, heroId))).map((e, i) => ({ ...e, id: i + 1, count: 1, place: 'worn', refined: null })),
+      boosts: [titleOf(points), ...this.#boostsOf(rank, random), transform.boost].filter((id) => data.boosts.has(id)).map((id) => ({ id, endsAt: FOREVER })),
       features: { [UNLOCKED]: level >= THIRD_ART_FROM, transform: transform.state, gates: this.#gates(members, profile), foster: this.#foster(members, profile), pets: this.#pets(members, profile, random), bonds: this.#bonds(members, profile, random) },
     });
     const session = { character, game: this.game, stores, story: null, activity: null, send() {}, notify() {}, sendProgress() {}, appearanceMayChange() {} };
@@ -150,23 +158,54 @@ export class ArenaBots {
     session.foster = new Foster(session);
     session.pets = new Pets(session);
     session.bonds = new Bonds(session, { free: true });
-    if (isElite) this.#perfect(session);
+    if (isElite) this.#perfect(session, isCup ? cupShare(rank) : 1);
     if (isCup) holdBack(session, cupShare(rank));
     const hero = data.ninjas.get(heroId);
     return { rank, guid: character.id, name: character.name, sex: character.sex, level, points, hero, appr: session.transform.form?.appr ?? hero.appr, score: session.team.members.reduce((sum, m) => sum + battleScore(m.stats), 0), session };
   }
 
-  /** Nâng hết mức mọi hệ thống, như nút "Nâng tất cả" ở trang quản lý: đồng đội SSS+50, bộ đồ mạnh nhất, huyết kế, bát môn, bồi dưỡng, linh thú, ràng buộc. */
-  #perfect(session) {
+  /** growth: sau đó sẽ hạ xuống còn chừng nào, để chọn cách phối đồ cho hợp. Nâng hết mức mọi hệ thống, như nút "Nâng tất cả" ở trang quản lý: đồng đội SSS+50, bộ đồ mạnh nhất, huyết kế, bát môn, bồi dưỡng, linh thú, ràng buộc. */
+  #perfect(session, growth) {
     session.kekkei = new Kekkei(session);
-    new PowerDesk(session).setAll({ goal: 'best' });
+    const desk = new PowerDesk(session);
+    desk.setAll({ goal: 'best', systems: SYSTEMS.filter((s) => s !== 'gear') });
+    const { team, character: { level, heroId } } = session;
+    const { data } = this.game;
+    for (const id of team.formation.filter(Boolean)) {
+      const set = mixedSet(this.#who(id, heroId), { level, growth }, data);
+      if (set) for (const item of set) team.inventory.dressNew(item, id, upgraded(item, level, data));
+      else desk.setAll({ goal: 'best', systems: ['gear'], who: id }); // bộ file game không có đủ đồ đỏ
+    }
+    team.refresh();
   }
 
-  /** Mọi bùa bán sẵn ở Cửa hàng, loại nào có nhiều cấp thì lấy cấp cao nhất. Bùa của sự kiện theo mùa và buff do người quản lý tạo thì không tính, vì không phải lúc nào cũng kiếm được. */
-  get #shopBoosts() {
-    const { items, boosts, sales } = this.game.data;
-    const sold = (sales.Buffshop ?? []).map(({ id }) => boosts.get(items.get(id)?.boost)).filter((b) => boostWorks(b) && !b.effects.some((e) => e.type === LOOK));
-    return [...Map.groupBy(sold, (b) => b.kind).values()].map((same) => same.reduce((best, b) => (b.level > best.level ? b : best)).id);
+  #who = (id, heroId) => (id === MAIN ? { heroId } : { family: this.#key(id) });
+
+  /** Mã các bùa của một bot, theo phần Buff của bot ở trang quản lý. Hai bùa cùng loại thì giữ cái cấp cao hơn, như khi người chơi dùng. */
+  #boostsOf(rank, random) {
+    const { arena, cupBuffs, cupByShare } = this.game.settings.get('bots');
+    if (!isCupRank(rank)) return this.#strongest(arena.filter((r) => r.from <= rank && rank <= r.to).flatMap((r) => r.buffs));
+    return this.#strongest(cupBuffs).filter(() => !cupByShare || random() < cupShare(rank));
+  }
+
+  #strongest(ids) {
+    const { items, boosts } = this.game.data;
+    const all = ids.map((id) => boosts.get(items.get(id)?.boost)).filter(isBotBoost);
+    return [...Map.groupBy(all, (b) => b.kind).values()].map((same) => same.reduce((best, b) => (b.level > best.level ? b : best)).id);
+  }
+
+  /** Lực chiến của một bot nếu có những bùa này, và nếu không có bùa nào, để xem trước ở trang quản lý. */
+  sample(rank, ids) {
+    const { name, session: { team } } = this.get(rank);
+    const { boosts } = team;
+    const own = boosts.active;
+    const granted = new Set(this.#boostsOf(rank));
+    const kept = own.filter((b) => !granted.has(b.id));
+    const scoreWith = (active) => { boosts.active = active; team.refresh(); return Math.round(team.score); };
+    const plain = scoreWith(kept);
+    const buffed = scoreWith([...kept, ...this.#strongest(ids).map((id) => ({ id, endsAt: FOREVER }))]);
+    scoreWith(own);
+    return { name, plain, buffed };
   }
 
   /** Các bậc của một nhẫn giả trong bảng gốc: sức của bot đã cân theo thang này, không tính các bậc dựng thêm. */
@@ -210,7 +249,8 @@ export class ArenaBots {
   }
 
   /** Sáu món đồ tốt nhất hợp với cấp và mức nâng cấp. */
-  #gear(wearer, { level, growth }, random) {
+  #gear(wearer, { level, growth }, random, heroId) {
+    const red = redPieces(this.#who(wearer, heroId), { level, growth }, this.game.data);
     const tier = 1 + Math.floor(growth * 4.99);
     const worn = [];
     const pieces = growth < 0.002 ? 3 : growth < 0.01 ? 4 : growth < 0.03 ? 5 : EQUIP_SLOTS; // người mới chưa đủ đồ
@@ -220,7 +260,7 @@ export class ArenaBots {
       if (!pool.length) continue;
       const best = Math.max(...pool.map((i) => i.useLevel));
       const choices = pool.filter((i) => i.useLevel === best);
-      const item = choices[Math.floor(random() * choices.length)];
+      const item = red.get(slot) ?? choices[Math.floor(random() * choices.length)];
       const sockets = Math.round((item.sockets ?? 0) * Math.min(1, growth * 1.3));
       worn.push({
         itemId: item.id, wearer, pos: slot, level: Math.round(level * (0.3 + 0.7 * growth)),

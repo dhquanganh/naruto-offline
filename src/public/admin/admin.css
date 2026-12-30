@@ -353,6 +353,9 @@ h4 { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; color: var(
 .gifts { display: flex; flex-wrap: wrap; gap: 6px; }
 .gift { display: grid; justify-items: center; gap: 3px; color: var(--soft); }
 .gift-line { display: flex; align-items: center; gap: 10px; }
+.buff-list { display: grid; gap: 6px; max-width: 640px; }
+.buff-line { display: flex; align-items: center; gap: 10px; }
+.buff-line .good-text { flex: 1; }
 .slot.add { border-style: dashed; color: var(--soft); font-size: 22px; font-weight: 400; }
 .wrong { outline: 2px solid var(--bad); outline-offset: 5px; border-radius: 4px; }
 .save .error { flex: 1; padding: 7px 12px; }
