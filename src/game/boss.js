@@ -1,11 +1,13 @@
 import { DID } from './activity.js';
 import * as msg from './boss-messages.js';
 import { twoDigits } from './calendar.js';
-import { BOSS_EVENTS, OPEN_LEVEL, PRICE } from './data/boss.js';
+import { BOSS_EVENTS, OPEN_LEVEL, PRICE, REVIVE_ITEM } from './data/boss.js';
 import { COINS, JADES } from './data/festival.js';
 import { TOWN } from './data/world.js';
-import { monsterReward } from './formulas.js';
+import { desertMobStats, monsterReward } from './formulas.js';
+import { monsterAppear } from './messages.js';
 import { thingsOf } from './rewards.js';
+import { plainName } from './text.js';
 import { WorldBoss } from './world-boss.js';
 
 const REVIVE_MS = 30_000;
@@ -19,6 +21,7 @@ const CHEER_MAX = 10;
 const KILL_WORTH = 25; // bạc và uy danh của cả con boss bằng chừng này trận cùng cấp
 const MAX_TURNS = 2000; // đánh tới khi một bên gục; chỉ để chặn trận hai bên cùng hồi máu mãi không xong
 const WATCH_MS = 20_000;
+const MOB_GAP = 9; // ô; quái nhỏ không đứng sát nhau, sát boss hay sát chỗ vào
 const clock = (minutes) => `${Math.floor(minutes / 60)}:${twoDigits(minutes % 60)}`;
 
 /** Phần của lượt này mà mỗi người một khác. team: phần máu còn lại của từng nhẫn giả. */
@@ -131,7 +134,78 @@ export class BossEvent {
     const { spots } = this.rules;
     const { map, spawn } = this.session.place;
     const area = map.connected(spawn);
-    this.session.showSquads(alive.map((b) => ({ data: this.world.dataOf(b), at: map.nearest(spots[b.spot % spots.length], area), bossIndex: b.i })));
+    const shownBosses = alive.map((b) => ({ data: this.world.dataOf(b), at: map.nearest(spots[b.spot % spots.length], area), bossIndex: b.i }));
+    this.session.showSquads([...shownBosses, ...this.#mobs(area, [spawn, ...spots])]);
+  }
+
+  // ---- Quái nhỏ: của riêng mỗi người chơi, không chung như boss ----
+
+  /** Chọn quái hợp cấp và chỗ đứng cho chúng. area: những ô đi tới được; taken: những chỗ phải tránh. */
+  #mobs(area, taken) {
+    const { mobs } = this.rules;
+    if (!mobs) return [];
+    const all = mobs.ids.map((id) => this.game.data.monsters.get(id)).filter(Boolean);
+    const near = all.filter((m) => m.level <= this.session.character.level + mobs.above).slice(-mobs.kinds);
+    if (!near.length) return [];
+    const cells = [...area].map((cell) => cell.split(',').map(Number));
+    const used = [...taken];
+    const found = [];
+    for (let tries = 0; found.length < mobs.count && tries < mobs.count * 30; tries += 1) {
+      const at = cells[Math.floor(this.random() * cells.length)];
+      if (used.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < MOB_GAP)) continue;
+      used.push(at);
+      found.push({ data: near[found.length % near.length], at, isMob: true });
+    }
+    return found;
+  }
+
+  #bringBackMobs() {
+    for (const mob of this.session.monsters.values()) {
+      if (!mob.isMob || mob.alive || mob.backAt > this.#time()) continue;
+      mob.alive = true;
+      this.session.send(monsterAppear(mob));
+    }
+  }
+
+  #fightMob(mob) {
+    const { session, game, random } = this;
+    const { mobs } = this.rules;
+    this.#rest();
+    if (this.state.reviveAt) return this.send();
+    return session.fight({
+      foes: [{ data: desertMobStats(mob.data, session.team.strength), uid: mob.uid }],
+      background: session.place.map.background,
+      red: this.#tired(),
+      spoils: () => {
+        const reward = { ...session.battleSpoils(mob.data), ...mobs.reward };
+        const drops = mobs.drops.filter((d) => random() < d.chance).map((d) => [d.ids[Math.floor(random() * d.ids.length)], 1]);
+        return { reward: session.holiday?.boost(this.key, reward) ?? reward, items: thingsOf(game, drops) };
+      },
+      won: (battle) => {
+        session.removeMonster(mob);
+        mob.backAt = this.#time() + mobs.backSeconds * 1000;
+        this.#keepTeam(battle);
+        this.send();
+      },
+      lost: (battle) => {
+        this.#keepTeam(battle);
+        this.send();
+      },
+    });
+  }
+
+  /** Đội ra trận với phần máu còn lại từ các trận trước, cộng sức cổ vũ. Người đã gục thì ở ngoài. */
+  #tired() {
+    const { cheers } = this.state;
+    const left = Object.fromEntries(this.#team().map((f) => [f.id, f.hp]));
+    return (spec) => left[spec.battleId] > 0 && { ...spec, startHp: left[spec.battleId], attack: spec.attack.map((v) => v + CHEER.attack * cheers), specialAttack: spec.specialAttack + CHEER.specialAttack * cheers };
+  }
+
+  #keepTeam({ teams }) {
+    const { team } = this.state;
+    for (const id of Object.keys(team)) if (!this.session.team.has(Number(id))) delete team[id];
+    for (const f of teams.red) team[f.id] = f.hp / f.maxHp;
+    this.#save();
   }
 
   /**
@@ -152,6 +226,7 @@ export class BossEvent {
     if (!round) return;
     this.#rest();
     this.#showBosses(round);
+    this.#bringBackMobs();
     const shown = [...session.monsters.values()];
     round.bosses.forEach((boss, i) => {
       const { x, y } = shown.find((m) => m.bossIndex === i) ?? session.position;
@@ -172,19 +247,17 @@ export class BossEvent {
     const { session, state } = this;
     const round = this.#round();
     if (!round) return this.#close();
+    if (monster.isMob) return this.#fightMob(monster);
     const index = monster.bossIndex;
     const boss = round.bosses[index];
     this.#rest();
     if (state.reviveAt || !boss || boss.hp <= 0) return this.send(round);
-    const startHp = Object.fromEntries(this.#team().map((f) => [f.id, f.hp]));
     const dealt = (battle) => boss.hp - battle.teams.blue[0].hp;
     const after = (battle) => this.#after({ key: round.key, index, damage: dealt(battle) }, battle);
     return session.fight({
       foes: [{ data: this.world.statsOf(boss, round) }],
       background: session.place.map.background,
-      red: (spec) => startHp[spec.battleId] > 0 && {
-        ...spec, startHp: startHp[spec.battleId], attack: spec.attack.map((v) => v + CHEER.attack * state.cheers), specialAttack: spec.specialAttack + CHEER.specialAttack * state.cheers,
-      },
+      red: this.#tired(),
       maxTurns: MAX_TURNS,
       spoils: () => ({ reward: {}, items: [] }), // hạ được boss mới có thưởng, gửi qua thư
       won: after,
@@ -204,12 +277,10 @@ export class BossEvent {
 
   /** hunt: { key, index, damage } của trận vừa xong. */
   #after(hunt, battle) {
-    const { session, state, world } = this;
+    const { session, world } = this;
     const { character } = session;
     const hit = world.hit({ ...hunt, character });
-    for (const id of Object.keys(state.team)) if (!session.team.has(Number(id))) delete state.team[id];
-    for (const f of battle.teams.red) state.team[f.id] = f.hp / f.maxHp;
-    this.#save();
+    this.#keepTeam(battle);
     if (hit) {
       session.metrics?.add('bossDamage', hunt.damage);
       const { boss, killed, fled } = hit;
@@ -292,6 +363,18 @@ export class BossEvent {
     this.session.enterPlace(TOWN);
   }
 
+  /** Nút Mô tả phần thưởng trên bảng xếp hạng sát thương. */
+  tellPrizes() {
+    const { reward, transformRanks, mobs, loot } = this.rules;
+    const named = (list) => thingsOf(this.game, list).map(({ item, count }) => `${plainName(item.name)}${count > 1 ? ` x${count}` : ''}`).join(', ');
+    const count = (value) => value.toLocaleString('vi');
+    this.session.notify(this.rules.name, [
+      `<b>Hạ boss</b> (ai góp sát thương cũng có): bạc ${count(reward.silver)}${reward.exp ? `, kinh nghiệm ${count(reward.exp)}` : ''}${reward.transform ? `, sức mạnh biến hình ${count(reward.transform)}` : ''}, ${named(loot.fixed)}.`,
+      transformRanks && `<b>Theo hạng sát thương</b>: sức mạnh biến hình ${transformRanks.slice(0, 3).map((v, i) => `hạng ${i + 1} ${count(v)}`).join(', ')}, giảm dần tới ${count(transformRanks.at(-1))}.`,
+      mobs && `<b>Quái Lục Đạo</b>: bấm vào để đánh, được kinh nghiệm, bạc, ${mobs.reward.transform} sức mạnh biến hình; có thể rơi ${named([[REVIVE_ITEM, 1]])} (để hồi sinh ngay) và tinh linh vĩ thú.`,
+    ].filter(Boolean).join('<br>'));
+  }
+
   // ---- Thuốc, dịch chuyển, hồi sinh, cổ vũ ----
 
   #paid(price) {
@@ -309,8 +392,12 @@ export class BossEvent {
     this.send();
   }
 
-  revive() {
-    if (!this.#left(this.state.reviveAt) || !this.#paid(PRICE.REVIVE)) return;
+  /** useItem: client thấy có trái hồi sinh trong túi thì dùng luôn, không hỏi mua. */
+  revive({ useItem } = {}) {
+    if (!this.#here || this.session.battle || !this.#left(this.state.reviveAt)) return;
+    const { inventory } = this.session.team;
+    if (useItem === true && inventory.count(REVIVE_ITEM)) inventory.take(REVIVE_ITEM, 1);
+    else if (!this.#paid(PRICE.REVIVE)) return;
     Object.assign(this.state, { team: {}, reviveAt: 0 });
     this.#save();
     this.#achieve('revive');

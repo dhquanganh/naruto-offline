@@ -134,6 +134,15 @@ export function bossStats(boss, strength, tuning = BOSS_TUNING) {
   };
 }
 
+/** Quái nhỏ ở hoang mạc: như quái trong ải, nhưng đội mạnh hơn mức dự kiến thì quái cũng mạnh theo để không chết trong một đòn. Đội vừa nâng đều tay thì không khác gì trong ải. */
+export function desertMobStats(monster, strength) {
+  const { level } = monster;
+  const stats = stageStats(monster, { level }, strength);
+  const surplus = Math.min(BOSS_SURPLUS_MAX, Math.max(1, strength / expectedStrength(level)));
+  const attack = surplus ** 1.15;
+  return { ...stats, hp: Math.round(stats.hp * surplus ** 1.7), attack: stats.attack.map((v) => Math.round(v * attack)), specialAttack: Math.round(stats.specialAttack * attack) };
+}
+
 /** Đối thủ trong trận cuối khu cấm địa của bang: như boss thế giới nhưng theo sức của đội đang đánh, và máu vừa sức một đội. rates: máu, công, thủ nhân với bao nhiêu. */
 export function zoneLordStats(boss, { hp, attack, defense }, strength) {
   const stats = bossStats(boss, strength, { attack, defense, rate: 0 });

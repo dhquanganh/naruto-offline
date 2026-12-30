@@ -48,7 +48,7 @@ const SPECIAL = {
   1108: { self: { regenHp: 0.05 } },
   1109: { self: { takeChakraOnKill: true, drainOnHit: 0.05 } },
   1110: { self: { surviveNormal: true, normalTaken: 0.5 } },
-  1111: { self: { resetCooldown: 1 } },
+  1111: { self: { resetCooldown: true } },
   1112: { self: { randomStance: 0.15, stanceRounds: 3 } },
   1201: { self: { vsSchool: 1, vsSchoolBonus: 0.2 }, team: { toughness: 1000 } },
   1202: { self: { vsSchool: 0, vsSchoolBonus: 0.2 }, team: { block: 1000 } },
@@ -56,7 +56,7 @@ const SPECIAL = {
   1204: { self: { vsSchool: 0, vsSchoolBonus: 0.2 }, team: { lethal: 1000 } },
   1205: { self: { vsSchool: 2, vsSchoolBonus: 0.2 }, team: { hit: 1000 } },
   1206: { self: { regenHp: 0.08, regenHpCap: 30_000 }, team: { izanagiChance: 0.1, rebirthChance: 0.1 } },
-  1207: { self: { resetCooldown: Infinity, startChakra: 100 }, team: { regenChakra: 20 } },
+  1207: { self: { resetCooldown: true, startChakra: 100 }, team: { regenChakra: 20 } },
   1211: { pvp: { self: { auraHp: 0.05, lethal: 5000 } } }, // bạo kích gốc gấp rưỡi, thêm 50% tất sát là gấp đôi
   1212: { self: { damageTaken: -0.15 } },
   1213: { pvp: { self: { enemyNoHealRate: 0.5, witherAttack: 0.05, witherMax: 3 } } },

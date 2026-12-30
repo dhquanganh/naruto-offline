@@ -85,6 +85,7 @@ const CONFIRMED = 'confirmed';
 const CONFIRM_MOST = 10_000;
 const RENAME_BOOK = 295_113;
 const WAR_HELP = 'ziyuanzhan'; // nút giới thiệu trên bản đồ Đại chiến Nhẫn giả
+const BOSS_HELP = ['liudaoprize', 'xiao']; // nút Mô tả phần thưởng ở hoang mạc và ở căn cứ Akatsuki
 const NOTICE_WAIT_MS = 7000;
 const HIRE_MS = 24 * 3_600_000; // thẻ chiêu mộ tạm thời thuê được một ngày
 const RELOAD_DELAY_MS = 300; // đủ để client nhận xong kết quả thăng cấp
@@ -129,7 +130,7 @@ export class PlayerSession {
     [C2S.HIDEOUT_ENTER]: () => this.battle || this.akatsuki?.enter(),
     [C2S.BOSS_POLL]: () => this.#bossEvent?.poll(),
     [C2S.BOSS_POTION]: () => this.#bossEvent?.potion(),
-    [C2S.BOSS_REVIVE]: () => this.#bossEvent?.revive(),
+    [C2S.BOSS_REVIVE]: (data) => this.#bossEvent?.revive(data),
     [C2S.BOSS_JUMP]: () => this.#bossEvent?.jump(),
     [C2S.BOSS_CHEER]: () => this.#bossEvent?.cheer(),
     [C2S.WAR_OPEN]: () => this.war?.open(),
@@ -916,6 +917,7 @@ export class PlayerSession {
 
   #callFunction({ guide }) {
     if (guide === WAR_HELP) return this.war?.help();
+    if (BOSS_HELP.includes(guide)) return this.#bossEvent?.tellPrizes();
     return this.battle || this.story?.callFunction(guide);
   }
 
@@ -1211,7 +1213,7 @@ export class PlayerSession {
   /** Đánh một quái trên bản đồ. */
   #fight(monster) {
     const { data, card } = monster;
-    if (monster.bossIndex !== undefined) return this.#bossEvent.fight(monster);
+    if (monster.bossIndex !== undefined || monster.isMob) return this.#bossEvent.fight(monster);
     if (monster.squad !== undefined) return (this.place.zone ? this.zone : this.expeditions).fight(monster);
     this.fight({
       foes: [{ data, card, uid: monster.uid }],

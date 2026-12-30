@@ -134,6 +134,7 @@ const withFusionTexts = (notice) => append(Object.entries(FUSION_WARNINGS).reduc
  * [mã thiên phú, các dòng buff hiện trong trận, chữ cũ (null là thay cả câu), chữ mới].
  */
 const TALENT_TEXTS = [
+  [1111, [], null, 'Cuối mỗi lượt của mình, một kỹ năng ngẫu nhiên đang hồi chiêu được dùng lại ngay. Có tác dụng suốt thời gian còn đứng trên sân.'],
   [1201, [], 'Kháng tính', 'Dẻo dai'], [2060, [1004, 1010, 1011, 22], 'Chống đỡ', 'Dẻo dai'], [null, [100_022], 'kháng tính', 'dẻo dai'],
   [2018, [3018], 'kháng của', 'dẻo dai của'], [2027, [3027], 'Kháng của', 'Dẻo dai của'], [2020, [3020], 'Kháng > Tấn công của', 'Chống đỡ > Phá kích của'],
   [2005, [3005], null, 'Khi sắp trúng một đòn chí mạng, tiêu hết chakra để đỡ đòn đó và không mất HP. Cần ít nhất 50 chakra, tối đa hai lần mỗi trận.'],

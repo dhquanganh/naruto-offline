@@ -729,12 +729,12 @@ export class Battle {
     for (const fighter of [this.red, this.blue]) {
       for (const id of fighter.tickBuffs()) turn.end.push({ red: fighter.isRed, kind: 'buffRemove', id });
     }
-    const { resetCooldown = 0, resetOdds = 0 } = self.traits;
-    if (self.alive && resetCooldown > 0 && this.#resetSkill(turn, self)) self.traits.resetCooldown -= 1;
+    const { resetCooldown, resetOdds = 0 } = self.traits;
+    if (self.alive && resetCooldown) this.#resetSkill(turn, self);
     if (self.alive && resetOdds && this.random() < resetOdds) this.#resetSkill(turn, self);
   }
 
-  /** Xóa hồi chiêu của một kỹ năng ngẫu nhiên. Trả về false nếu không có gì đang hồi. */
+  /** Xóa hồi chiêu của một kỹ năng ngẫu nhiên đang hồi. Trả về false nếu không có gì đang hồi. */
   #resetSkill(turn, fighter) {
     const waiting = fighter.skills.filter((s) => s.readyIn > 0);
     if (!waiting.length) return false;

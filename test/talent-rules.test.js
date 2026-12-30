@@ -126,6 +126,18 @@ describe('luật của thiên phú trong trận', () => {
     assert.deepEqual([reset.blue.hp, reset.blue.skills[0].readyIn], [301, 0]);
   });
 
+  it('thiên phú Thiên của Pain: cuối lượt nào của mình cũng hết hồi chiêu một kỹ năng, suốt cả trận', () => {
+    const b = duel({ ...self({ resetCooldown: true }), loadout: [skill([]), skill([], { id: 8 })] }, {});
+    for (let round = 0; round < 12; round += 1) {
+      for (const slot of b.red.skills) slot.readyIn = 9;
+      const turn = b.nextTurn();
+      assert.equal(turn.end.filter((f) => f.red && f.kind === 'clearCooldown').length, 1, `lượt ${round + 1}`);
+      assert.equal(b.red.skills.filter((s) => s.readyIn === 0).length, 1);
+      b.nextTurn(); // lượt của đối thủ thì không
+      assert.ok(b.red.skills.some((s) => s.readyIn > 0));
+    }
+  });
+
   it('gai: càng ít máu phản lại càng nhiều; làm yếu dần: công giảm 5% mỗi lượt, tối đa ba lần', () => {
     const b = duel({}, self({ thorns: 0.05 }));
     b.nextTurn();

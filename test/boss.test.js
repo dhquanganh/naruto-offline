@@ -261,6 +261,53 @@ describe('boss thế giới', () => {
     assert.deepEqual([now.alive, damage.damage], [false, 5]);
   });
 
+  it('quái Lục Đạo ở hoang mạc: hợp cấp, hạ được thì có thưởng rồi một lúc sau ra lại; máu đội dùng chung với trận boss', async () => {
+    const c = await player();
+    const { info } = await arrive(c);
+    const session = server.game.players()[0];
+    const mobs = () => [...session.monsters.values()].filter((m) => m.isMob);
+    assert.ok(mobs().length >= 6 && mobs().every((m) => m.data.id >= 8000 && m.data.level <= 69));
+    assert.equal(session.monsters.get(1000).bossIndex, 0);
+    const [mob] = mobs();
+    const begin = () => { c.send(C2S.MOVE_END, { x: mob.x, y: mob.y, at: '0', pet: false }); c.send(C2S.BATTLE_REQUEST, { id: mob.uid, drama: 0 }); };
+    session.desert.random = () => 0; // món nào cũng rơi
+    session.desert.state.team = { 1: 0.5 };
+    begin();
+    await c.expect(S2C.BATTLE_DATA);
+    session.battle.teams.blue[0].hp = 1;
+    const [hero] = session.battle.teams.red;
+    assert.equal(hero.hp, Math.round(hero.maxHp / 2), 'mang theo số máu còn lại');
+    c.send(C2S.BATTLE_SKIP);
+    const { award } = await c.json(S2C.AWARD);
+    assert.ok(Number(award.silver) > 0 && Number(award.exp) > 0);
+    assert.ok(award.awards.some((a) => a.item.id === 119_004));
+    const after = await poll(c);
+    assert.equal(after.team[0].hp, hero.hp, 'đánh xong còn bao nhiêu thì giữ bấy nhiêu');
+    assert.equal(after.info.hp, info.hp, 'không đụng tới boss');
+    assert.equal(mob.alive, false);
+    mob.backAt = 0;
+    await poll(c);
+    assert.equal(mob.alive, true);
+  });
+
+  it('có trái hồi sinh thì dùng nó thay cho nguyên bảo; nút mô tả phần thưởng có lời', async () => {
+    const c = await player({ gold: 20 });
+    await arrive(c);
+    const session = server.game.players()[0];
+    const { inventory } = session.team;
+    inventory.add(server.game.data.items.get(119_004), 1);
+    for (const left of [20, 15]) {
+      session.desert.state.team = { 1: 0 };
+      session.desert.state.reviveAt = 0;
+      assert.ok((await poll(c)).timers.rcdt > 0);
+      c.send(C2S.BOSS_REVIVE, { useItem: true });
+      assert.equal((await poll(c)).timers.rcdt, 0);
+      assert.deepEqual([inventory.count(119_004), saved('naruto').gold], [0, left]);
+    }
+    c.send(C2S.CALL_FUNCTION, { guide: 'liudaoprize' });
+    assert.match((await c.json(S2C.MESSAGE_BOX)).tell, /Quái Lục Đạo/);
+  });
+
   it('mỗi boss Akatsuki bị hạ thì ai góp sức cũng được 10 triệu kinh nghiệm', async () => {
     const c = await player({ level: 60 });
     const session = server.game.players()[0];
